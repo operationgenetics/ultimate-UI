@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { ConnectButton } from "@rainbow-me/rainbowkit";
-import { DAOS } from "@/lib/contracts";
+import { DAOS, OBS_IMAGE_URL } from "@/lib/contracts";
 
 const LINKS = [
   { href: "/", label: "Dashboard" },
@@ -25,9 +26,14 @@ export function AppNav() {
     <header className="sticky top-0 z-40 border-b border-ink-700/70 bg-ink-950/80 backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-[1600px] items-center gap-6 px-4 sm:px-6">
         <Link href="/" className="group flex items-center gap-2.5">
-          <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-emerald-400 to-violet-500 text-sm font-black text-ink-950 shadow-[0_8px_25px_-10px_rgb(52_211_153)]">
-            Ω
-          </span>
+          <Image
+            src={OBS_IMAGE_URL}
+            alt="OBS token"
+            width={36}
+            height={36}
+            unoptimized
+            className="h-9 w-9 rounded-xl border border-ink-700 object-cover shadow-[0_8px_25px_-10px_rgb(52_211_153)]"
+          />
           <span className="hidden flex-col leading-none sm:flex">
             <span className="text-sm font-bold tracking-tight">OBSCURA</span>
             <span className="text-[11px] text-ink-400">OBS · DAO · Lending · PoS</span>

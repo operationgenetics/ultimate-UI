@@ -78,6 +78,14 @@ Offline tests (no RPC needed):
 pnpm test:db    # SQLite transfer/leaderboard query regressions
 pnpm test:qr    # QR / EIP-681 payload parsing (camera scanner)
 pnpm test:wots  # frozen WOTS+ derivation/signature vectors
+```
+
+Backend API smoke test (against a running server — every route and its
+validation branches, including a bounded live sync):
+
+```bash
+pnpm start       # one shell
+pnpm test:api    # another; FULL_SYNC=1 also runs POST /api/sync
 ``` The report is written to
 `reverse-engineering/chain-probe-report.json`.
 
