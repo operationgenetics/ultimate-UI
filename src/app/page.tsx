@@ -1,0 +1,308 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo } from "react";
+import { useAccount, useBlockNumber, useChainId } from "wagmi";
+import { CONTRACTS, DAOS } from "@/lib/contracts";
+import { useRead, useReadMany } from "@/lib/hooks";
+import { fmt, shortAddr } from "@/lib/format";
+import {
+  Card,
+  LinkPill,
+  PageHeader,
+  SectionTitle,
+  Stat,
+  StatGrid,
+} from "@/components/ui";
+import { DaoQuickLinks } from "@/components/app-nav";
+
+function NetworkBanner() {
+  const chainId = useChainId();
+  const { isConnected } = useAccount();
+  if (chainId === 42161 && isConnected) return null;
+  return (
+    <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
+      <span>
+        {isConnected
+          ? "Your wallet is on another network. Switch to Arbitrum One to write transactions."
+          : "Connect a wallet to trade OBS, join a DAO, vote, lend or operate the POS terminal."}
+      </span>
+      <span className="chip chip-warn">Target chain · 42161</span>
+    </div>
+  );
+}
+
+function TokenSnapshot() {
+  const { address } = useAccount();
+  const { data: name } = useRead<string>("obs", "name");
+  const { data: symbol } = useRead<string>("obs", "symbol");
+  const { data: supply } = useRead<bigint>("obs", "totalSupply");
+  const { data: price } = useRead<bigint>("obs", "currentPrice");
+  const { data: reserve } = useRead<bigint>("obs", "daiReserve");
+  const { data: votes } = useRead<bigint>("obs", "getVotes", [address ?? CONTRACTS.obs.address]);
+  const { data: remaining } = useRead<bigint>("obs", "remainingMintable");
+
+  return (
+    <Card className="relative overflow-hidden lg:col-span-2" hover>
+      <div className="absolute -right-14 -top-20 h-56 w-56 rounded-full bg-emerald-500/10 blur-3xl" />
+      <div className="relative flex items-start justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <div className="grid h-12 w-12 place-items-center rounded-2xl border border-emerald-400/30 bg-emerald-400/10 text-lg font-bold text-emerald-300">
+            ◈
+          </div>
+          <div>
+            <div className="label">Bonding-curve asset</div>
+            <h2 className="mt-1 text-xl font-bold">{name ?? "Obscura"} <span className="text-emerald-300">{symbol ?? "OBS"}</span></h2>
+          </div>
+        </div>
+        <span className="chip chip-ok">Live</span>
+      </div>
+      <div className="relative mt-7 grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4">
+        <div>
+          <div className="label">Spot price</div>
+          <div className="mono mt-1 text-lg text-ink-50">{fmt(price, 18, 8)} <span className="text-xs text-ink-400">DAI</span></div>
+        </div>
+        <div>
+          <div className="label">Supply</div>
+          <div className="mono mt-1 text-lg text-ink-50">{fmt(supply, 18, 2)}</div>
+        </div>
+        <div>
+          <div className="label">DAI reserve</div>
+          <div className="mono mt-1 text-lg text-ink-50">{fmt(reserve, 18, 2)}</div>
+        </div>
+        <div>
+          <div className="label">Your voting power</div>
+          <div className="mono mt-1 text-lg text-violet-300">{fmt(votes, 18, 2)}</div>
+        </div>
+      </div>
+      <div className="relative mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-ink-700/70 pt-4">
+        <span className="text-xs text-ink-400">{fmt(remaining, 18, 0)} OBS remaining to mint</span>
+        <div className="flex gap-2">
+          <LinkPill href="/token">Trade OBS</LinkPill>
+          <LinkPill href="/lp">Vote with LP</LinkPill>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+function DaoPulse() {
+  const cards = DAOS.map((dao) => {
+    const calls =
+      dao.key === "bee"
+        ? [{ fn: "getProposalCount" }, { fn: "getProjectCount" }, { fn: "getVaultBalance" }]
+        : dao.key === "corral"
+          ? [{ fn: "proposalCount" }, { fn: "memberCount" }, { fn: "vaultBalance" }]
+          : dao.key === "dac"
+            ? [{ fn: "proposalCount" }, { fn: "memberCount" }, { fn: "currentEpoch" }]
+            : dao.key === "iskon"
+              ? [{ fn: "proposalCount" }, { fn: "getMemberCount" }, { fn: "getCurrentMonth" }]
+              : dao.key === "forest"
+                ? [{ fn: "proposalCount" }, { fn: "getCurrentMonthId" }]
+                : dao.key === "ant"
+                  ? [{ fn: "proposalCount" }, { fn: "currentEpoch" }, { fn: "totalDaiRaised" }]
+                  : [{ fn: "proposalCount" }, { fn: "memberCount" }];
+    return { dao, calls };
+  });
+
+  return (
+    <Card className="lg:col-span-2">
+      <SectionTitle right={<LinkPill href="/daos">All DAOs</LinkPill>}>DAO pulse</SectionTitle>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {cards.map(({ dao, calls }) => (
+          <DaoPulseCard key={dao.key} dao={dao} calls={calls} />
+        ))}
+      </div>
+    </Card>
+  );
+}
+
+function DaoPulseCard({
+  dao,
+  calls,
+}: {
+  dao: (typeof DAOS)[number];
+  calls: { fn: string }[];
+}) {
+  const { data, isLoading } = useReadMany(dao.key, calls);
+  const first = data?.[calls[0].fn];
+  return (
+    <Link
+      href={`/daos/${dao.key}`}
+      className="group flex items-center justify-between rounded-xl border border-ink-800 bg-ink-900/60 p-3 transition hover:border-emerald-500/40 hover:bg-ink-800/80"
+    >
+      <div className="flex min-w-0 items-center gap-3">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-ink-800 text-xs font-bold text-emerald-300 ring-1 ring-ink-700">
+          {dao.short.slice(0, 2)}
+        </span>
+        <div className="min-w-0">
+          <div className="truncate text-sm font-semibold text-ink-100">{dao.name}</div>
+          <div className="mt-0.5 truncate text-xs text-ink-400">{dao.role}</div>
+        </div>
+      </div>
+      <div className="text-right">
+        {isLoading ? (
+          <span className="skeleton inline-block h-5 w-12" />
+        ) : (
+          <div className="mono text-sm text-ink-50">{typeof first === "bigint" ? first.toString() : "—"}</div>
+        )}
+        <div className="text-[10px] text-ink-400">{calls[0].fn.replace(/^get/, "").replace(/Count$/, "")}</div>
+      </div>
+      <span className="ml-3 text-ink-600 transition group-hover:translate-x-0.5 group-hover:text-emerald-400">›</span>
+    </Link>
+  );
+}
+
+function ArchitectureCard() {
+  return (
+    <Card className="overflow-hidden">
+      <SectionTitle>One interface, eleven contracts</SectionTitle>
+      <p className="text-sm leading-6 text-ink-300">
+        Ultimate UI keeps every read and write pointed at the live Arbitrum deployments.
+        No mock balances, no hidden backend signer: your wallet signs every state change.
+      </p>
+      <div className="mt-5 space-y-3">
+        {[
+          ["01", "OBS curve", "Buy / exit / delegate", "text-emerald-300"],
+          ["02", "DAC LP", "Monthly voting weight", "text-fuchsia-300"],
+          ["03", "PQC layer", "WOTS+ consent proofs", "text-violet-300"],
+          ["04", "Index API", "Events, proposals, votes", "text-cyan-300"],
+        ].map(([n, title, copy, tone]) => (
+          <div key={n} className="flex items-center gap-3 rounded-lg border border-ink-800 bg-ink-900/50 px-3 py-2.5">
+            <span className={`mono text-xs ${tone}`}>{n}</span>
+            <span className="text-sm font-semibold text-ink-100">{title}</span>
+            <span className="ml-auto text-xs text-ink-400">{copy}</span>
+          </div>
+        ))}
+      </div>
+      <div className="mt-5 flex flex-wrap gap-2">
+        <span className="chip chip-ok">Arbitrum One</span>
+        <span className="chip chip-violet">Wagmi + Viem</span>
+        <span className="chip">SQLite indexer</span>
+      </div>
+    </Card>
+  );
+}
+
+function ActivityCard() {
+  const { data, isLoading } = useReadMany("obs", [
+    { fn: "totalMinted" },
+    { fn: "totalExited" },
+    { fn: "totalBurned" },
+    { fn: "exitCount" },
+  ]);
+  return (
+    <Card>
+      <SectionTitle right={<LinkPill href="/activity">Explore</LinkPill>}>Protocol activity</SectionTitle>
+      <div className="space-y-1">
+        {([
+          ["Total minted", data?.totalMinted, "OBS"],
+          ["Total exited", data?.totalExited, "OBS"],
+          ["Total burned", data?.totalBurned, "OBS"],
+          ["Exit operations", data?.exitCount, "events"],
+        ] as [string, unknown, string][]).map(([label, value, unit]) => (
+          <div key={label as string} className="flex items-center justify-between border-b border-ink-800/70 py-2.5 last:border-0">
+            <span className="text-sm text-ink-400">{label}</span>
+            {isLoading ? <span className="skeleton h-4 w-20" /> : <span className="mono text-sm text-ink-50">{fmt(value as bigint, unit === "OBS" ? 18 : 0, 2)} <span className="text-xs text-ink-400">{unit}</span></span>}
+          </div>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
+export default function Home() {
+  const { address } = useAccount();
+  const { data: block } = useBlockNumber({ watch: true });
+  const { data: stats } = useReadMany("obs", [
+    { fn: "totalSupply" },
+    { fn: "MAX_SUPPLY" },
+    { fn: "currentPrice" },
+  ]);
+
+  const capProgress = useMemo(() => {
+    const supply = stats?.totalSupply as bigint | undefined;
+    const cap = stats?.MAX_SUPPLY as bigint | undefined;
+    if (!supply || !cap || cap === 0n) return 0;
+    return Math.min(100, Number((supply * 10000n) / cap) / 100);
+  }, [stats]);
+
+  return (
+    <div>
+      <NetworkBanner />
+      <PageHeader
+        title={
+          <span className="flex flex-wrap items-center gap-3">
+            <span>Command center</span>
+            <span className="chip chip-ok">Live protocol</span>
+          </span>
+        }
+        subtitle="A transparent operating layer for OBS, community treasuries, post-quantum payments and monthly DAO decisions."
+        right={
+          <div className="flex items-center gap-2">
+            <span className="chip mono">block {block?.toString() ?? "—"}</span>
+            {address && <span className="chip mono">{shortAddr(address, 5)}</span>}
+          </div>
+        }
+      />
+
+      <div className="mb-5 overflow-hidden rounded-2xl border border-emerald-500/20 bg-gradient-to-br from-emerald-500/10 via-ink-900/70 to-violet-500/10 p-5 sm:p-7">
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+          <div className="max-w-3xl">
+            <div className="label text-emerald-300">OBS ecosystem terminal</div>
+            <h1 className="mt-2 text-3xl font-bold tracking-tight text-ink-50 sm:text-5xl">
+              Ship value. <span className="text-emerald-300">Vote monthly.</span> Stay verifiable.
+            </h1>
+            <p className="mt-3 max-w-2xl text-sm leading-6 text-ink-300 sm:text-base">
+              Trade the OBS curve, route capital through DAOs, use the DAC LP share as the
+              voting rail and verify merchant consent with a post-quantum signature.
+            </p>
+          </div>
+          <div className="flex shrink-0 flex-wrap gap-2">
+            <Link href="/token" className="btn btn-primary">Open OBS terminal</Link>
+            <Link href="/daos" className="btn btn-ghost">Enter governance</Link>
+          </div>
+        </div>
+        <div className="mt-6 grid gap-2 sm:grid-cols-3">
+          <div className="rounded-xl border border-ink-700/60 bg-ink-950/30 p-3">
+            <div className="label">Wallet-aware</div>
+            <div className="mt-1 text-sm text-ink-200">Reads live for everyone; writes require your signature.</div>
+          </div>
+          <div className="rounded-xl border border-ink-700/60 bg-ink-950/30 p-3">
+            <div className="label">One chain</div>
+            <div className="mt-1 text-sm text-ink-200">Arbitrum One · 42161 · low-cost governance.</div>
+          </div>
+          <div className="rounded-xl border border-ink-700/60 bg-ink-950/30 p-3">
+            <div className="label">Indexed</div>
+            <div className="mt-1 text-sm text-ink-200">Events, votes and transfers are queryable through the API.</div>
+          </div>
+        </div>
+      </div>
+
+      <StatGrid>
+        <Stat label="OBS supply" value={fmt(stats?.totalSupply as bigint, 18, 0)} sub={`${capProgress.toFixed(2)}% of cap`} tone="ok" />
+        <Stat label="OBS price" value={`${fmt(stats?.currentPrice as bigint, 18, 7)} DAI`} sub="Bonding curve quote" tone="violet" />
+        <Stat label="DAOs online" value={`${DAOS.length} / ${DAOS.length}`} sub="Treasuries + governance" tone="ok" />
+        <Stat label="Chain" value="42161" sub="Arbitrum One" tone="warn" />
+      </StatGrid>
+
+      <div className="mt-5 grid gap-5 lg:grid-cols-4">
+        <TokenSnapshot />
+        <ArchitectureCard />
+      </div>
+
+      <div className="mt-5 grid gap-5 lg:grid-cols-4">
+        <DaoPulse />
+        <ActivityCard />
+      </div>
+
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-ink-800 pt-5">
+        <div>
+          <div className="label">Governance rail</div>
+          <p className="mt-1 text-sm text-ink-300">DAC LP is the monthly vote token across the DAO suite.</p>
+        </div>
+        <DaoQuickLinks />
+      </div>
+    </div>
+  );
+}

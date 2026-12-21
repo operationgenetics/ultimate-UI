@@ -1,0 +1,8 @@
+allowBuilds:
+  sharp: false
+  unrs-resolver: false
+  esbuild: true
+  # Optional native accelerators — pure-JS fallbacks are used instead.
+  bufferutil: false
+  keccak: false
+  utf-8-validate: false

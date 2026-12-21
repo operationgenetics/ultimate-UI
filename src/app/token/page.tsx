@@ -1,0 +1,321 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import { encodeFunctionData, parseUnits, type Hex } from "viem";
+import { useAccount, useReadContract } from "wagmi";
+import { ActionBanner, Card, Field, PageHeader, Row, SectionTitle, Stat, StatGrid, Tabs } from "@/components/ui";
+import { CONTRACTS } from "@/lib/contracts";
+import { useAction, useRead, useReadMany } from "@/lib/hooks";
+import { fmt, bytesToString, shortAddr } from "@/lib/format";
+import { ARB_DAI, erc20Abi } from "@/lib/external";
+
+function parseAmount(value: string, decimals = 18) {
+  try {
+    return value.trim() ? parseUnits(value, decimals) : 0n;
+  } catch {
+    return 0n;
+  }
+}
+
+function TokenBalances() {
+  const { address } = useAccount();
+  const { data: obs } = useRead<bigint>("obs", "balanceOf", [address ?? CONTRACTS.obs.address]);
+  const dai = useReadContract({
+    address: ARB_DAI,
+    abi: erc20Abi,
+    functionName: "balanceOf",
+    args: address ? [address] : undefined,
+  });
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      <Stat label="Your OBS" value={fmt(obs, 18, 4)} sub={address ? shortAddr(address) : "Connect a wallet"} tone="ok" />
+      <Stat label="Your DAI" value={fmt(dai.data as bigint | undefined, 18, 4)} sub="Arbitrum DAI" tone="violet" />
+    </div>
+  );
+}
+
+function BuyPanel() {
+  const { address } = useAccount();
+  const [amount, setAmount] = useState("");
+  const [slippage, setSlippage] = useState("1");
+  const tokens = parseAmount(amount);
+  const { data: cost, isFetching: quoteLoading } = useRead<bigint>(
+    "obs",
+    "getCostForTokens",
+    [tokens],
+    { enabled: tokens > 0n, staleTime: 3_000 },
+  );
+  const allowance = useReadContract({
+    address: ARB_DAI,
+    abi: erc20Abi,
+    functionName: "allowance",
+    args: address ? [address, CONTRACTS.obs.address] : undefined,
+  });
+  const approve = useAction();
+  const buy = useAction();
+  const maxDai = useMemo(() => {
+    if (!cost) return 0n;
+    return (cost * BigInt(100 + Math.max(0, Math.min(50, Number(slippage) || 0)))) / 100n;
+  }, [cost, slippage]);
+  const needsApproval = !allowance.data || (allowance.data as bigint) < maxDai;
+
+  const approveDai = async () => {
+    if (!maxDai) return;
+    await approve.write({
+      contract: "obs",
+      fn: "approve",
+      to: ARB_DAI,
+      data: encodeFunctionData({
+        abi: erc20Abi,
+        functionName: "approve",
+        args: [CONTRACTS.obs.address, maxDai],
+      }),
+    });
+    void allowance.refetch();
+  };
+
+  const buyObs = async () => {
+    if (!tokens || !maxDai) return;
+    // 0x78c01a9a is the recovered selector for buyWithDAI(uint256,uint256).
+    await buy.write({
+      contract: "obs",
+      fn: "Unresolved_78c01a9a",
+      args: [tokens, maxDai],
+    });
+  };
+
+  return (
+    <Card>
+      <SectionTitle right={<span className="chip chip-ok">DAI → OBS</span>}>Buy OBS</SectionTitle>
+      <p className="mb-5 text-sm leading-5 text-ink-400">
+        Preview the curve cost, approve canonical Arbitrum DAI, then submit the buy with a
+        max-cost guard. Both steps are wallet transactions.
+      </p>
+      <div className="space-y-4">
+        <Field label="OBS amount" hint="18 decimals">
+          <div className="relative">
+            <input className="input pr-16" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))} placeholder="1000" inputMode="decimal" />
+            <span className="absolute right-3 top-2.5 text-xs text-ink-400">OBS</span>
+          </div>
+        </Field>
+        <Field label="Slippage guard" hint="max buy cost">
+          <div className="relative">
+            <input className="input pr-10" value={slippage} onChange={(e) => setSlippage(e.target.value.replace(/[^0-9.]/g, ""))} placeholder="1" inputMode="decimal" />
+            <span className="absolute right-3 top-2.5 text-xs text-ink-400">%</span>
+          </div>
+        </Field>
+        <div className="rounded-xl border border-ink-800 bg-ink-950/40 p-3">
+          <Row k="Curve quote" v={quoteLoading ? "quoting…" : `${fmt(cost, 18, 8)} DAI`} />
+          <Row k="Max spend" v={`${fmt(maxDai, 18, 8)} DAI`} />
+          <Row k="DAI allowance" v={fmt(allowance.data as bigint | undefined, 18, 4)} />
+        </div>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <button className="btn btn-ghost w-full" disabled={!maxDai || approve.isPending} onClick={approveDai}>
+            {approve.isPending ? "Approving…" : needsApproval ? "1 · Approve DAI" : "✓ DAI approved"}
+          </button>
+          <button className="btn btn-primary w-full" disabled={needsApproval || !tokens || buy.isPending} onClick={buyObs}>
+            {buy.isPending ? "Buying…" : "2 · Buy OBS"}
+          </button>
+        </div>
+      </div>
+      <ActionBanner {...approve} onReset={approve.reset} successText="DAI allowance updated" />
+      <ActionBanner {...buy} onReset={buy.reset} successText="OBS purchased" />
+      <div className="mt-4 text-[11px] leading-5 text-ink-500">
+        Contract: <span className="mono">{CONTRACTS.obs.address}</span>
+        <br />DAI: <span className="mono">{ARB_DAI}</span>
+      </div>
+    </Card>
+  );
+}
+
+function ExitPanel() {
+  const { address } = useAccount();
+  const [amount, setAmount] = useState("");
+  const tokens = parseAmount(amount);
+  const { data: balance } = useRead<bigint>("obs", "balanceOf", [address ?? CONTRACTS.obs.address]);
+  const { data: quote } = useRead<Hex>("obs", "quoteExit", [tokens], {
+    enabled: tokens > 0n,
+    staleTime: 3_000,
+  });
+  const action = useAction();
+
+  return (
+    <Card>
+      <SectionTitle right={<span className="chip chip-warn">OBS → DAI</span>}>Exit OBS</SectionTitle>
+      <p className="mb-5 text-sm leading-5 text-ink-400">
+        Burn OBS and receive DAI from the curve reserve. The contract checks your balance
+        and calculates the payout at execution time.
+      </p>
+      <div className="space-y-4">
+        <Field label="OBS amount" hint={`balance ${fmt(balance, 18, 4)}`}>
+          <div className="relative">
+            <input className="input pr-16" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))} placeholder="100" inputMode="decimal" />
+            <span className="absolute right-3 top-2.5 text-xs text-ink-400">OBS</span>
+          </div>
+        </Field>
+        <div className="rounded-xl border border-ink-800 bg-ink-950/40 p-3">
+          <Row k="Quote payload" v={quote ? `${bytesToString(quote) || "available"} · live` : "Enter an amount"} />
+          <Row k="Recovered exit selector" v="0xf6eaa120" />
+        </div>
+        <button
+          className="btn btn-danger w-full"
+          disabled={!tokens || !balance || tokens > balance || action.isPending}
+          onClick={() =>
+            void action.write({
+              contract: "obs",
+              fn: "Unresolved_f6eaa120",
+              args: [tokens, 0n],
+            })
+          }
+        >
+          {action.isPending ? "Exiting…" : "Exit to DAI"}
+        </button>
+      </div>
+      <ActionBanner {...action} onReset={action.reset} successText="OBS exited and burned" />
+    </Card>
+  );
+}
+
+function GovernancePanel() {
+  const { address } = useAccount();
+  const [delegate, setDelegate] = useState("");
+  const { data } = useReadMany("obs", [
+    { fn: "delegates", args: [address ?? CONTRACTS.obs.address] },
+    { fn: "getVotes", args: [address ?? CONTRACTS.obs.address] },
+    { fn: "nonces", args: [address ?? CONTRACTS.obs.address] },
+  ]);
+  const action = useAction();
+  return (
+    <Card>
+      <SectionTitle right={<span className="chip chip-violet">ERC-20 Votes</span>}>Governance identity</SectionTitle>
+      <p className="mb-4 text-sm leading-5 text-ink-400">
+        Delegate OBS voting power to yourself or another address. Delegation is on-chain and
+        enables the DAO interfaces to read your historical vote weight.
+      </p>
+      <div className="rounded-xl border border-ink-800 bg-ink-950/40 p-3">
+        <Row k="Current delegate" v={<span title={String(data?.delegates ?? "")}>{shortAddr(String(data?.delegates ?? ""), 6)}</span>} />
+        <Row k="Current votes" v={`${fmt(data?.getVotes as bigint, 18, 4)} OBS`} />
+        <Row k="Permit nonce" v={String(data?.nonces ?? "—")} />
+      </div>
+      <div className="mt-4">
+        <Field label="Delegate address" hint="0x…">
+          <input className="input" value={delegate} onChange={(e) => setDelegate(e.target.value)} placeholder={address ?? "0x0000…"} />
+        </Field>
+        <button
+          className="btn btn-violet mt-3 w-full"
+          disabled={!/^0x[0-9a-fA-F]{40}$/.test(delegate) || action.isPending}
+          onClick={() => void action.write({ contract: "obs", fn: "delegate", args: [delegate] })}
+        >
+          {action.isPending ? "Delegating…" : "Delegate votes"}
+        </button>
+      </div>
+      <ActionBanner {...action} onReset={action.reset} successText="Voting power delegated" />
+    </Card>
+  );
+}
+
+export default function TokenPage() {
+  const { data, isLoading } = useReadMany("obs", [
+    { fn: "name" },
+    { fn: "symbol" },
+    { fn: "decimals" },
+    { fn: "totalSupply" },
+    { fn: "MAX_SUPPLY" },
+    { fn: "remainingMintable" },
+    { fn: "currentPrice" },
+    { fn: "daiReserve" },
+    { fn: "totalMinted" },
+    { fn: "totalExited" },
+    { fn: "totalBurned" },
+    { fn: "BASE_PRICE" },
+    { fn: "SLOPE" },
+    { fn: "pqVerifier" },
+  ]);
+  const [tab, setTab] = useState("trade");
+
+  return (
+    <div>
+      <PageHeader
+        title="OBS token terminal"
+        subtitle="Obscura is the ecosystem asset: a capped ERC-20 with DAI bonding-curve minting, exits, permit approvals and delegated voting."
+        right={
+          <a className="btn btn-ghost btn-sm" href={`https://arbiscan.io/address/${CONTRACTS.obs.address}`} target="_blank" rel="noreferrer">
+            View contract ↗
+          </a>
+        }
+      />
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <Tabs tabs={[{ id: "trade", label: "Trade" }, { id: "governance", label: "Delegation" }, { id: "contract", label: "Contract facts" }]} active={tab} onChange={setTab} />
+        <span className="chip chip-ok">Arbitrum One · 42161</span>
+      </div>
+
+      <StatGrid>
+        <Stat label="Total supply" value={fmt(data?.totalSupply as bigint, 18, 2)} sub={`${data?.symbol ?? "OBS"}`} tone="ok" />
+        <Stat label="Current price" value={`${fmt(data?.currentPrice as bigint, 18, 8)} DAI`} sub="Live curve read" tone="violet" />
+        <Stat label="DAI reserve" value={fmt(data?.daiReserve as bigint, 18, 2)} sub="Liquidity backing" tone="warn" />
+        <Stat label="Remaining mintable" value={fmt(data?.remainingMintable as bigint, 18, 2)} sub={`cap ${fmt(data?.MAX_SUPPLY as bigint, 18, 0)}`} />
+      </StatGrid>
+
+      <div className="mt-5">
+        <TokenBalances />
+      </div>
+
+      {tab === "trade" && (
+        <div className="mt-5 grid gap-5 lg:grid-cols-2">
+          <BuyPanel />
+          <ExitPanel />
+        </div>
+      )}
+      {tab === "governance" && (
+        <div className="mt-5 grid gap-5 lg:grid-cols-2">
+          <GovernancePanel />
+          <Card>
+            <SectionTitle>Why delegation matters</SectionTitle>
+            <p className="text-sm leading-6 text-ink-300">
+              OBS exposes OpenZeppelin-style delegation and vote checkpoints. Delegate
+              before a proposal snapshot to make voting power available to the governance
+              layer without transferring your tokens.
+            </p>
+            <div className="mt-5 space-y-2 text-sm text-ink-400">
+              <Row k="Permit" v="EIP-2612" />
+              <Row k="Votes" v="ERC-5805 style checkpoints" />
+              <Row k="PQC hook" v="Linked verifier" />
+            </div>
+          </Card>
+        </div>
+      )}
+      {tab === "contract" && (
+        <div className="mt-5 grid gap-5 lg:grid-cols-2">
+          <Card>
+            <SectionTitle>On-chain facts</SectionTitle>
+            <Row k="Name" v={String(data?.name ?? "—")} />
+            <Row k="Symbol" v={String(data?.symbol ?? "—")} />
+            <Row k="Decimals" v={String(data?.decimals ?? "—")} />
+            <Row k="Base price" v={fmt(data?.BASE_PRICE as bigint, 18, 8)} />
+            <Row k="Slope" v={fmt(data?.SLOPE as bigint, 18, 8)} />
+            <Row k="Total minted" v={fmt(data?.totalMinted as bigint, 18, 2)} />
+            <Row k="Total exited" v={fmt(data?.totalExited as bigint, 18, 2)} />
+            <Row k="Total burned" v={fmt(data?.totalBurned as bigint, 18, 2)} />
+          </Card>
+          <Card>
+            <SectionTitle>Addresses</SectionTitle>
+            <Row k="OBS" v={<span className="mono text-xs">{CONTRACTS.obs.address}</span>} />
+            <Row k="DAI" v={<span className="mono text-xs">{ARB_DAI}</span>} />
+            <Row k="PQC verifier" v={<span className="mono text-xs">{String(data?.pqVerifier ?? "linked on-chain")}</span>} />
+            <p className="mt-5 text-xs leading-5 text-ink-500">
+              Reads are decoded against the recovered ABI. Unresolved bytecode selectors
+              are preserved and called by their exact 4-byte selector.
+            </p>
+          </Card>
+        </div>
+      )}
+      {isLoading && <div className="mt-4 text-xs text-ink-500">Refreshing live contract reads…</div>}
+      <div className="mt-6 flex flex-wrap gap-2">
+        <Link href="/loans" className="chip">Use OBS as lending collateral →</Link>
+        <Link href="/lp" className="chip">See DAC LP voting →</Link>
+        <Link href="/pqc" className="chip chip-violet">Open PQC lab →</Link>
+      </div>
+    </div>
+  );
+}

@@ -1,1 +1,164 @@
-# ultimate-UI
+# Ultimate UI
+
+Production-ready control surface for the live OBS / Obscura ecosystem on
+**Arbitrum One (chain ID 42161)**:
+
+- OBS ERC-20 + DAI bonding curve + delegated voting
+- PQC WOTS+ verifier and consent-proof lab
+- OBS lending market
+- Point-of-sale merchant registry
+- Bee, Corral Farm, USA Vertical Grow, Off-Grid Iskon, DAC, Arizona
+  Forestation and Antarctica DAOs
+- DAC LP monthly-voting dashboard
+- SQLite event indexer and JSON API
+- raw recovered-ABI contract console for every function and selector
+
+## Contract addresses
+
+The canonical address registry is in `src/lib/contracts.ts`. The ABI/source
+recovery artifacts are in `reverse-engineering/`. All contracts are on
+Arbitrum One.
+
+The source was not verified by the explorer. ABI entries named
+`Unresolved_<selector>` are preserved intentionally: the app calls them using
+their real recorded 4-byte selector rather than guessing a function name.
+
+## Local development
+
+Requirements: Node 24+, pnpm.
+
+```bash
+pnpm install
+pnpm dev
+```
+
+Open <http://localhost:3000>. Set `NEXT_PUBLIC_RPC_URL` to an Arbitrum RPC
+endpoint if you do not want to use the public default.
+
+WalletConnect (mobile/QR wallets) needs a real project ID from
+<https://cloud.walletconnect.com>; injected/browser wallets work without one:
+
+```bash
+cp .env.example .env.local
+# set NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID
+```
+
+Reads work without a wallet. A wallet is required for writes. The UI never
+holds a private key or uses a backend signer. Every write is gas-simulated
+first, blocked when the wallet is not on Arbitrum One, and a mined-but-reverted
+receipt is reported as a failure, never as success.
+
+## Live verification (read-only)
+
+The chain suite has been run successfully against the live deployments:
+
+```bash
+pnpm test:chain
+pnpm probe
+```
+
+`test:chain` checks chain identity, bytecode at all 11 addresses, selector
+presence, OBS supply/price/cap invariants, WOTS constants, lending reads, POS
+state and DAO counters. `probe` calls every recovered ABI function with safe
+zero/dummy arguments; view functions use `eth_call` and writes use
+`eth_estimateGas`. It never broadcasts a transaction. The report is written to
+`reverse-engineering/chain-probe-report.json`.
+
+Latest probe: **750 functions**, **616 successful**, **134 reverted under safe
+zero/dummy inputs**, **0 unsupported**, and **0 selectors absent from runtime
+bytecode** (Arbitrum block `535234055`).
+
+## Backend indexer
+
+Route handlers:
+
+| Route | Purpose |
+|---|---|
+| `GET /api/status` | cursor, event/proposal/vote counts and last event |
+| `GET/POST /api/sync` | bounded incremental scan of all 11 contracts |
+| `GET /api/events` | decoded event feed; `contract` (comma-separated for several), `name`, `q`, `limit`, `offset` filters |
+| `GET /api/proposals` | indexed proposals with vote tallies |
+| `GET /api/transfers` | OBS transfer history and exact-uint256 holder leaderboard |
+| `GET /api/stats` | live OBS stats plus index aggregates |
+
+All routes wait for a real request (`connection()`), validate query params
+(400 on bad input, never an unbounded dump), and return structured JSON errors.
+Events are decoded against the ABI of the emitting contract address, so
+identical event signatures on different DAOs are never misattributed.
+
+The indexer starts at block `535218100` (the deployment window) and stores
+data in `data/indexer.db`. `node:sqlite` is built into Node 24; use a
+persistent disk in production. For a stateless/serverless deployment, the
+wallet UI and live reads still work, but the historical API needs an external
+database or a persistent Node host.
+
+Operational notes:
+
+- **Backfill before serving:** `pnpm indexer` scans from the deployment window
+  to chain head and exits; `pnpm indexer --watch` follows the head every 15s
+  (a cron alternative). API requests only ever run a *bounded* top-up pass, so
+  a fresh deploy never blocks a request on a full backfill.
+- **Reorg guard:** block hashes are stored; if the indexed tip hash no longer
+  matches the canonical chain, the indexer rewinds 128 blocks and re-scans.
+- **Gaps are recorded:** ranges the RPC refuses to return are logged in the
+  `skippedRanges` meta key instead of silently advancing the cursor.
+- `INDEXER_RPC_URL` optionally points the backend at a dedicated/private RPC
+  (never exposed to the browser bundle).
+- `INDEXER_SYNC_SECRET` optionally protects `/api/sync` (send as `?secret=` or
+  the `x-sync-secret` header). Both sync methods are block-capped regardless.
+
+## Deployment
+
+### Vercel / static UI
+
+```bash
+pnpm build
+```
+
+Set `NEXT_PUBLIC_RPC_URL` and `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID`. For
+Vercel, configure an external persistent indexer separately or deploy the
+indexer routes on a Node host with a mounted `INDEXER_DB`.
+
+### Persistent Node host
+
+```bash
+pnpm install --frozen-lockfile
+pnpm build
+INDEXER_DB=/var/lib/ultimate-ui/indexer.db pnpm indexer   # initial backfill
+INDEXER_DB=/var/lib/ultimate-ui/indexer.db pnpm start
+```
+
+Mount `/var/lib/ultimate-ui` as persistent storage and keep the service on
+Node 24+ (enforced via `engines`). Follow the head with `pnpm indexer --watch`,
+a cron hitting `/api/sync`, or the Activity page's “Sync now” button.
+
+### Docker (standalone, non-root)
+
+```bash
+docker build \
+  --build-arg NEXT_PUBLIC_RPC_URL=https://your-arbitrum-rpc \
+  --build-arg NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID=your-wc-id \
+  -t ultimate-ui .
+docker run -p 3000:3000 -v ultimate-data:/data ultimate-ui
+```
+
+The image runs `node server.js` from Next's standalone output as the `node`
+user, stores SQLite in the `/data` volume, and has a healthcheck on
+`/api/status`. `NEXT_PUBLIC_*` values are inlined at build time — pass them as
+build args, not runtime env. `.dockerignore` keeps `.env*`, the local DB,
+`node_modules` and `.next` out of the image.
+
+## Safety
+
+- Never put a private key in this repository or an environment variable used
+  by the web app.
+- The raw contract console requires an explicit confirmation before any
+  unresolved-selector write, and blocks execution on malformed arguments.
+  Verify argument semantics in `reverse-engineering/*-decompiled.sol` first.
+- Writes are refused while the wallet is on any chain other than Arbitrum One.
+- Token deposits require an ERC-20 approval before the DAO/loan contract can
+  transfer funds.
+- WOTS is one-time signature material. Do not reuse a WOTS key for multiple
+  messages.
+- PQC application verification does not make Arbitrum consensus
+  post-quantum.

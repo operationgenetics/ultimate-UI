@@ -1,0 +1,78 @@
+import { NextResponse, connection } from "next/server";
+import { ensureFresh } from "@/lib/indexer";
+import { getDb } from "@/lib/db";
+import { apiError, escapeLike, parseLimit, parseOffset } from "@/lib/api-utils";
+
+/**
+ * GET /api/events
+ *   ?contract=obs|bee|...   filter by contract key (comma-separated for several)
+ *   ?name=Voted             filter by event name (exact)
+ *   ?q=0xabc                match tx hash / address inside the decoded args
+ *   ?limit=50&offset=0
+ */
+export async function GET(request: Request) {
+  try {
+    // Wait for a real request: SQLite reads must never run during prerender.
+    await connection();
+    const url = new URL(request.url);
+    const contract = url.searchParams.get("contract");
+    const name = url.searchParams.get("name");
+    const q = url.searchParams.get("q");
+    const limit = parseLimit(url.searchParams.get("limit"));
+    const offset = parseOffset(url.searchParams.get("offset"));
+
+    await ensureFresh(15_000);
+
+    const where: string[] = [];
+    const params: (string | number)[] = [];
+    const contracts = (contract ?? "")
+      .split(",")
+      .map((c) => c.trim())
+      .filter((c) => /^[a-z0-9_-]{1,32}$/i.test(c));
+    if (contracts.length === 1) {
+      where.push("contract = ?");
+      params.push(contracts[0]);
+    } else if (contracts.length > 1) {
+      where.push(`contract IN (${contracts.map(() => "?").join(", ")})`);
+      params.push(...contracts);
+    }
+    if (name) {
+      where.push("name = ?");
+      params.push(name.slice(0, 128));
+    }
+    if (q) {
+      const needle = `%${escapeLike(q.slice(0, 256))}%`;
+      where.push("(tx_hash LIKE ? ESCAPE '\\' OR args LIKE ? ESCAPE '\\' OR address LIKE ? ESCAPE '\\')");
+      params.push(needle, needle, needle);
+    }
+    const clause = where.length ? `WHERE ${where.join(" AND ")}` : "";
+
+    const db = getDb();
+    const total = (
+      db.prepare(`SELECT COUNT(*) AS n FROM events ${clause}`).get(...params) as { n: number }
+    ).n;
+
+    const rows = db
+      .prepare(
+        `SELECT contract, name, topic0, tx_hash AS txHash, block_number AS blockNumber,
+                log_index AS logIndex, address, args
+           FROM events ${clause}
+          ORDER BY block_number DESC, log_index DESC
+          LIMIT ? OFFSET ?`,
+      )
+      .all(...params, limit, offset) as Array<Record<string, unknown>>;
+
+    return NextResponse.json({
+      ok: true,
+      total,
+      limit,
+      offset,
+      items: rows.map((r) => ({
+        ...r,
+        args: JSON.parse(String(r.args)) as unknown,
+      })),
+    });
+  } catch (e) {
+    return apiError(e);
+  }
+}

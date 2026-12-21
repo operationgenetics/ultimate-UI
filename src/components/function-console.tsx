@@ -1,0 +1,272 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { usePublicClient } from "wagmi";
+import type { Address, AbiFunction, Hex } from "viem";
+import { getContractAbi, decodeResult, encodeCall, functionSelector, isPlaceholderFn } from "@/lib/abi-utils";
+import { CONTRACT_LIST, type ContractKey } from "@/lib/contracts";
+import { useAction } from "@/lib/hooks";
+import { ActionBanner, Card, Field, PageHeader, Row, SectionTitle, Tabs } from "@/components/ui";
+
+const zeroAddress = "0x0000000000000000000000000000000000000001";
+function formatValue(value: unknown): string {
+  return JSON.stringify(value, (_, v) => (typeof v === "bigint" ? `${v.toString()}n` : v), 2) ?? String(value);
+}
+
+function parseValue(type: string, value: string): unknown {
+  // Arrays: accept a JSON array or a comma-separated list of base values.
+  if (type.endsWith("[]")) {
+    const base = type.slice(0, -2);
+    if (!value.trim()) return [];
+    let parts: unknown[];
+    try {
+      const parsed = JSON.parse(value) as unknown;
+      parts = Array.isArray(parsed) ? parsed : value.split(",");
+    } catch {
+      parts = value.split(",");
+    }
+    return parts.map((p) => parseValue(base, String(p).trim()));
+  }
+  if (type.startsWith("tuple")) {
+    throw new Error("Tuple arguments are not supported in the console yet — encode calldata manually.");
+  }
+  if (type.startsWith("uint") || type.startsWith("int")) {
+    try {
+      return BigInt(value.trim() || "0");
+    } catch {
+      throw new Error(`Invalid ${type} value: "${value}" (expected an integer).`);
+    }
+  }
+  if (type === "bool") return value === "true";
+  if (type === "address") {
+    const v = value.trim() || zeroAddress;
+    if (!/^0x[0-9a-fA-F]{40}$/.test(v)) throw new Error(`Invalid address: "${value}".`);
+    return v as Address;
+  }
+  if (type.startsWith("bytes")) {
+    if (value) {
+      if (!/^0x[0-9a-fA-F]*$/.test(value)) throw new Error(`Invalid ${type} value: "${value}".`);
+      return value as Hex;
+    }
+    const size = Number(type.slice(5));
+    return (size > 0 && size <= 32 ? `0x${"00".repeat(size)}` : "0x") as Hex;
+  }
+  return value;
+}
+
+function inputHint(type: string) {
+  if (type.startsWith("uint") || type.startsWith("int")) return "integer / wei";
+  if (type === "address") return "0x address";
+  if (type === "bool") return "true or false";
+  if (type.startsWith("bytes")) return type;
+  return type;
+}
+
+function functionLabel(fn: AbiFunction) {
+  return `${fn.name}(${fn.inputs.map((i) => i.type).join(",")})`;
+}
+
+export function FunctionConsole({ initialContract = "obs" }: { initialContract?: ContractKey }) {
+  const [contract, setContract] = useState<ContractKey>(initialContract);
+  const [selected, setSelected] = useState("");
+  const [values, setValues] = useState<string[]>([]);
+  const [ethValue, setEthValue] = useState("");
+  const [result, setResult] = useState<unknown>();
+  const [readError, setReadError] = useState("");
+  const [tab, setTab] = useState("call");
+  const client = usePublicClient();
+  const action = useAction();
+  const abi = getContractAbi(contract).abi;
+  const functions = useMemo(
+    () => abi.filter((i): i is AbiFunction => i.type === "function"),
+    [abi],
+  );
+  const fn = functions.find((f) => functionLabel(f) === selected) ?? functions[0];
+  const selector = fn ? functionSelector(contract, fn.name) : "0x";
+
+  const chooseContract = (next: ContractKey) => {
+    setContract(next);
+    setSelected("");
+    setValues([]);
+    setResult(undefined);
+    setReadError("");
+  };
+  const chooseFunction = (label: string) => {
+    setSelected(label);
+    const next = functions.find((f) => functionLabel(f) === label);
+    setValues(next?.inputs.map(() => "") ?? []);
+    setResult(undefined);
+    setReadError("");
+  };
+
+  // Reading the query string in an effect keeps the route prerenderable under
+  // Next 16 Cache Components while preserving /console?contract=loan links.
+  useEffect(() => {
+    const requested = new URLSearchParams(window.location.search).get("contract");
+    if (CONTRACT_LIST.some((item) => item.key === requested)) {
+      const timer = window.setTimeout(() => chooseContract(requested as ContractKey), 0);
+      return () => window.clearTimeout(timer);
+    }
+    return undefined;
+  }, []);
+
+  // Parse/encode errors are surfaced and block execution — never send empty
+  // calldata silently, and never crash the render on a half-typed integer.
+  let args: unknown[] = [];
+  let data: Hex = "0x";
+  let parseError = "";
+  try {
+    args = fn?.inputs.map((input, i) => parseValue(input.type, values[i] ?? "")) ?? [];
+    data = fn ? encodeCall(contract, fn.name, args) : "0x";
+  } catch (e) {
+    parseError = (e as Error).message;
+    args = [];
+    data = "0x";
+  }
+  const isRead = fn?.stateMutability === "view" || fn?.stateMutability === "pure";
+
+  const send = () => {
+    if (!fn || parseError) return;
+    if (
+      isPlaceholderFn(fn.name) &&
+      !window.confirm(
+        `${fn.name} is an UNRESOLVED selector (${selector}). Its parameter semantics were recovered from bytecode, not verified source. Check reverse-engineering/ before sending. Continue?`,
+      )
+    ) {
+      return;
+    }
+    void action.write({ contract, fn: fn.name, args, value: BigInt(ethValue || "0") });
+  };
+
+  const call = async () => {
+    if (!fn || !client) return;
+    setReadError("");
+    setResult(undefined);
+    try {
+      const response = await client.call({ to: CONTRACT_LIST.find((c) => c.key === contract)!.address, data });
+      setResult(response.data ? decodeResult(contract, fn.name, response.data as Hex) : "0x");
+    } catch (e) {
+      setReadError((e as Error).message);
+    }
+  };
+
+  return (
+    <div>
+      <PageHeader
+        title="Contract console"
+        subtitle="A transparent escape hatch for every function recovered from the live bytecode. Resolved names and unresolved 4-byte selectors use the same exact ABI encoder."
+        right={<span className="chip chip-warn">Advanced mode</span>}
+      />
+      <div className="mb-5 rounded-xl border border-amber-500/20 bg-amber-500/5 px-4 py-3 text-xs leading-5 text-amber-100/80">
+        Reads are safe and run through <span className="mono">eth_call</span>. Writes simulate
+        gas first, then open your wallet. Unknown selectors are intentionally not renamed:
+        verify their parameter semantics in the reverse-engineering files before sending.
+      </div>
+      <div className="grid gap-5 lg:grid-cols-[280px_1fr]">
+        <Card className="h-fit">
+          <SectionTitle>Contracts</SectionTitle>
+          <div className="space-y-1">
+            {CONTRACT_LIST.map((item) => (
+              <button
+                key={item.key}
+                onClick={() => chooseContract(item.key)}
+                className={`w-full rounded-lg px-3 py-2 text-left text-sm transition ${contract === item.key ? "bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/30" : "text-ink-300 hover:bg-ink-800"}`}
+              >
+                <div className="font-semibold">{item.short}</div>
+                <div className="mt-0.5 truncate text-[11px] text-ink-500">{item.role}</div>
+              </button>
+            ))}
+          </div>
+          <div className="mt-4 border-t border-ink-800 pt-3 text-[11px] leading-5 text-ink-500">
+            {functions.length} functions · {abi.filter((i) => i.type === "event").length} events
+          </div>
+        </Card>
+
+        <Card>
+          <div className="grid gap-4 md:grid-cols-[1fr_auto]">
+            <Field label="Function">
+              <select
+                className="input font-mono text-xs"
+                value={fn ? functionLabel(fn) : ""}
+                onChange={(e) => chooseFunction(e.target.value)}
+              >
+                {functions.map((item) => (
+                  <option key={functionLabel(item)} value={functionLabel(item)}>
+                    {functionLabel(item)} · {item.stateMutability}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <div className="flex items-end">
+              <span className={isRead ? "chip chip-ok" : "chip chip-warn"}>{isRead ? "eth_call" : "wallet write"}</span>
+            </div>
+          </div>
+          {fn && (
+            <div className="mt-4 rounded-xl border border-ink-800 bg-ink-950/50 p-3">
+              <Row k="Selector" v={<span className="mono text-emerald-300">{selector}</span>} />
+              <Row k="Function" v={<span className="mono text-xs">{fn.name}</span>} />
+              <Row k="Mutability" v={fn.stateMutability} />
+              <Row k="Target" v={<span className="mono text-[11px]">{CONTRACT_LIST.find((c) => c.key === contract)!.address}</span>} />
+            </div>
+          )}
+
+          {fn && fn.inputs.length > 0 && (
+            <div className="mt-5 grid gap-3 sm:grid-cols-2">
+              {fn.inputs.map((input, i) => (
+                <Field key={`${input.name}-${i}`} label={`arg${i}${input.name ? ` · ${input.name}` : ""}`} hint={inputHint(input.type)}>
+                  {input.type === "bool" ? (
+                    <select className="input" value={values[i] ?? ""} onChange={(e) => setValues((v) => v.map((x, j) => j === i ? e.target.value : x))}>
+                      <option value="">false</option>
+                      <option value="true">true</option>
+                    </select>
+                  ) : (
+                    <input className="input" value={values[i] ?? ""} onChange={(e) => setValues((v) => v.map((x, j) => j === i ? e.target.value : x))} placeholder={input.type.startsWith("bytes") ? "0x…" : input.type === "address" ? zeroAddress : "0"} />
+                  )}
+                </Field>
+              ))}
+            </div>
+          )}
+
+          {!isRead && fn && (
+            <div className="mt-4 max-w-sm">
+              <Field label="Native ETH value" hint="optional · wei">
+                <input className="input" value={ethValue} onChange={(e) => setEthValue(e.target.value.replace(/\D/g, ""))} placeholder="0" />
+              </Field>
+            </div>
+          )}
+
+          <div className="mt-5 flex flex-wrap gap-2">
+            {isRead ? (
+              <button className="btn btn-primary" onClick={() => void call()} disabled={!client || !!parseError}>Run eth_call</button>
+            ) : (
+              <button className="btn btn-primary" onClick={send} disabled={action.isPending || !!parseError}>
+                {action.isPending ? "Simulating / sending…" : "Simulate + send"}
+              </button>
+            )}
+            <button className="btn btn-ghost" onClick={() => { setValues(fn?.inputs.map(() => "") ?? []); setResult(undefined); setReadError(""); }}>Clear</button>
+          </div>
+          {parseError && <div className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">{parseError}</div>}
+          {readError && <div className="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-200">{readError}</div>}
+          {result !== undefined && (
+            <pre className="mt-4 max-h-80 overflow-auto rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4 font-mono text-xs leading-5 text-emerald-100">{formatValue(result)}</pre>
+          )}
+          <ActionBanner {...action} onReset={action.reset} />
+        </Card>
+      </div>
+      <div className="mt-5">
+        <Tabs tabs={[{ id: "call", label: "Function call" }, { id: "notes", label: "Safety notes" }]} active={tab} onChange={setTab} />
+        {tab === "notes" && (
+          <Card className="mt-4">
+            <h2 className="text-sm font-semibold">Before sending a recovered selector</h2>
+            <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-6 text-ink-400">
+              <li>Confirm the input ordering from the ABI file in <span className="mono">reverse-engineering/</span>.</li>
+              <li>Use the simulation error as the precondition check; no backend signer bypasses contract rules.</li>
+              <li>For token deposits, approve the DAO or loan contract first from the token UI.</li>
+              <li>For WOTS/PQC calls, use correctly shaped proof material; zero-filled examples are expected to fail verification.</li>
+            </ul>
+          </Card>
+        )}
+      </div>
+    </div>
+  );
+}

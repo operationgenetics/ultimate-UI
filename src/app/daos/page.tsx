@@ -1,0 +1,73 @@
+"use client";
+
+import Link from "next/link";
+import { DAOS } from "@/lib/contracts";
+import { PageHeader, Card, LinkPill } from "@/components/ui";
+
+const THEMES: Record<string, string> = {
+  bee: "from-yellow-400/20 to-amber-500/5",
+  corral: "from-lime-400/20 to-green-500/5",
+  grow: "from-emerald-400/20 to-green-500/5",
+  iskon: "from-teal-400/20 to-cyan-500/5",
+  dac: "from-fuchsia-400/20 to-violet-500/5",
+  forest: "from-green-400/20 to-emerald-500/5",
+  ant: "from-cyan-400/20 to-sky-500/5",
+};
+
+export default function DaosPage() {
+  return (
+    <div>
+      <PageHeader
+        title="DAO operating room"
+        subtitle="Seven live treasuries, each with its own membership, vault, proposal lifecycle and voting rules. Read state without a wallet; sign writes from the DAO console."
+        right={<span className="chip chip-violet">LP rail · DAC DAO</span>}
+      />
+
+      <div className="mb-5 grid gap-4 overflow-hidden rounded-2xl border border-fuchsia-500/20 bg-gradient-to-br from-fuchsia-500/10 via-ink-900/80 to-violet-500/10 p-5 sm:grid-cols-[1fr_auto] sm:items-center sm:p-7">
+        <div>
+          <div className="label text-fuchsia-300">Monthly voting layer</div>
+          <h2 className="mt-2 text-xl font-bold text-ink-50">Your DAC LP share is the governance passport.</h2>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-ink-300">
+            DAC DAO exposes <span className="mono text-fuchsia-200">lpBalances(address)</span>.
+            Ultimate UI surfaces that balance next to every DAO and keeps the monthly claim
+            history visible.
+          </p>
+        </div>
+        <Link href="/lp" className="btn btn-violet">Open LP dashboard →</Link>
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        {DAOS.map((dao) => (
+          <Link key={dao.key} href={`/daos/${dao.key}`} className="group">
+            <Card className={`h-full overflow-hidden bg-gradient-to-br ${THEMES[dao.key] ?? ""}`} hover>
+              <div className="flex items-start justify-between gap-3">
+                <span className="grid h-11 w-11 place-items-center rounded-2xl border border-ink-700 bg-ink-950/40 text-sm font-bold text-emerald-300">
+                  {dao.short.slice(0, 2)}
+                </span>
+                <span className="chip">{dao.short}</span>
+              </div>
+              <h2 className="mt-5 text-lg font-bold text-ink-50 group-hover:text-emerald-300">{dao.name}</h2>
+              <div className="mt-1 text-xs font-medium uppercase tracking-[0.12em] text-ink-400">{dao.role}</div>
+              <p className="mt-4 min-h-20 text-sm leading-6 text-ink-300">{dao.blurb}</p>
+              <div className="mt-5 flex items-center justify-between border-t border-ink-700/70 pt-4">
+                <span className="mono text-[11px] text-ink-500">{dao.address.slice(0, 10)}…{dao.address.slice(-6)}</span>
+                <span className="text-sm font-semibold text-emerald-300 transition group-hover:translate-x-1">Open →</span>
+              </div>
+            </Card>
+          </Link>
+        ))}
+      </div>
+
+      <Card className="mt-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="label">Developer mode</div>
+            <h2 className="mt-1 text-lg font-semibold">Every recovered function is still callable.</h2>
+            <p className="mt-1 text-sm text-ink-400">Use the raw contract console for unresolved bytecode selectors and live gas simulations.</p>
+          </div>
+          <LinkPill href="/console">Open contract console</LinkPill>
+        </div>
+      </Card>
+    </div>
+  );
+}

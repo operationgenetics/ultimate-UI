@@ -1,0 +1,199 @@
+"use client";
+
+import { useCallback, useState } from "react";
+import { useQuery, type UseQueryOptions } from "@tanstack/react-query";
+import {
+  useAccount,
+  useChainId,
+  usePublicClient,
+  useSendTransaction,
+  useWaitForTransactionReceipt,
+} from "wagmi";
+import type { Address, Hex } from "viem";
+import { decodeResult, encodeCall } from "./abi-utils";
+import { CHAIN_ID, CONTRACTS, type ContractKey } from "./contracts";
+
+type Args = readonly unknown[];
+const keyOf = (v: unknown): string =>
+  JSON.stringify(v, (_, x) => (typeof x === "bigint" ? x.toString() : x));
+
+/**
+ * Read any view/pure function — including the ones whose real name is unknown
+ * (placeholders), because encoding goes through encodeCall() which uses the
+ * recorded 4-byte selector.
+ */
+export function useRead<T = unknown>(
+  contract: ContractKey,
+  fn: string,
+  args: Args = [],
+  options: Partial<UseQueryOptions<T>> = {},
+) {
+  const client = usePublicClient();
+  const to = CONTRACTS[contract].address;
+
+  return useQuery<T>({
+    queryKey: ["read", contract, fn, keyOf(args)],
+    enabled: !!client,
+    queryFn: async () => {
+      const res = await client!.call({ to, data: encodeCall(contract, fn, args) });
+      // TanStack Query v5 rejects undefined data; null means "no return words".
+      if (!res.data) return null as T;
+      return decodeResult<T>(contract, fn, res.data as Hex);
+    },
+    ...options,
+  });
+}
+
+/** Read several functions of one contract in parallel; returns a record keyed by fn name. */
+export function useReadMany<T extends Record<string, unknown>>(
+  contract: ContractKey,
+  calls: { fn: string; args?: Args }[],
+  options: Partial<UseQueryOptions<Record<string, unknown>>> = {},
+) {
+  const client = usePublicClient();
+  const to = CONTRACTS[contract].address;
+  const specs = calls.map((c) => `${c.fn}#${keyOf(c.args ?? [])}`);
+
+  return useQuery<Record<string, unknown>>({
+    queryKey: ["readMany", contract, ...specs],
+    enabled: !!client,
+    queryFn: async () => {
+      const out: Record<string, unknown> = {};
+      await Promise.all(
+        calls.map(async (c) => {
+          try {
+            const res = await client!.call({ to, data: encodeCall(contract, c.fn, c.args ?? []) });
+            out[c.fn] = res.data
+              ? decodeResult(contract, c.fn, res.data as Hex)
+              : undefined;
+          } catch (e) {
+            out[c.fn] = { __error: (e as Error).message };
+          }
+        }),
+      );
+      return out as T;
+    },
+    ...options,
+  });
+}
+
+export interface ActionInput {
+  contract: ContractKey;
+  fn: string;
+  args?: Args;
+  /** wei value for payable functions */
+  value?: bigint;
+  /** Optional raw target/calldata for external tokens or a custom selector. */
+  to?: Address;
+  data?: Hex;
+}
+
+export interface ActionState {
+  write: (input: ActionInput) => Promise<Hex | undefined>;
+  hash?: Hex;
+  isPending: boolean;
+  isSuccess: boolean;
+  isConfirming: boolean;
+  error?: string;
+  /** decoded revert reason from the simulation, when available */
+  revertReason?: string;
+  reset: () => void;
+}
+
+/**
+ * Send a transaction to any function. Simulates first (so we surface the real
+ * revert reason to the user), then sends and waits for the receipt.
+ */
+export function useAction(): ActionState {
+  const client = usePublicClient();
+  const chainId = useChainId();
+  const { address, isConnected } = useAccount();
+  const { sendTransactionAsync } = useSendTransaction();
+  const [hash, setHash] = useState<Hex | undefined>();
+  const [error, setError] = useState<string | undefined>();
+  const [isPending, setPending] = useState(false);
+
+  const { data: receipt, isLoading: isConfirming } = useWaitForTransactionReceipt({
+    hash,
+    query: { enabled: !!hash },
+  });
+
+  const write = useCallback(
+    async (input: ActionInput) => {
+      setError(undefined);
+      const to = input.to ?? CONTRACTS[input.contract].address;
+      const data = input.data ?? encodeCall(input.contract, input.fn, input.args ?? []);
+      const value = input.value ?? 0n;
+      setPending(true);
+      try {
+        if (!isConnected || !address) throw new Error("Connect a wallet first.");
+        if (chainId !== CHAIN_ID) {
+          throw new Error(`Wrong network: switch your wallet to Arbitrum One (${CHAIN_ID}) before sending.`);
+        }
+        // 1. simulate — gives us the exact revert reason if the call would fail
+        await client!.estimateGas({
+          account: address,
+          to,
+          data,
+          value: value > 0n ? value : undefined,
+        });
+        // 2. send — chainId makes wagmi request a network switch if needed,
+        //    so the tx can never land on the wrong chain's address space.
+        const tx = await sendTransactionAsync({
+          account: address,
+          to,
+          data,
+          chainId: CHAIN_ID,
+          value: value > 0n ? value : undefined,
+        });
+        setHash(tx);
+        return tx;
+      } catch (e) {
+        const msg = (e as Error)?.message ?? String(e);
+        setError(extractRevert(msg));
+        return undefined;
+      } finally {
+        setPending(false);
+      }
+    },
+    [address, chainId, client, isConnected, sendTransactionAsync],
+  );
+
+  const reset = useCallback(() => {
+    setHash(undefined);
+    setError(undefined);
+  }, []);
+
+  // A mined receipt can still be a REVERT — never report that as success.
+  const receiptError =
+    receipt?.status === "reverted" ? "Transaction reverted on-chain." : undefined;
+
+  return {
+    write,
+    hash,
+    isPending,
+    isSuccess: receipt?.status === "success",
+    isConfirming,
+    error: error ?? receiptError,
+    revertReason: error ?? receiptError,
+    reset,
+  };
+}
+
+/** Pull a human-readable revert reason out of a viem/wallet error string. */
+export function extractRevert(msg: string): string {
+  const patterns = [
+    /reverted with reason string '([^']+)'/,
+    /"message":"execution reverted:?\s*([^"]+)"/,
+    /execution reverted: ([^(\n]+)/,
+    /User rejected the request/,
+    /User denied transaction/i,
+    /chain mismatch/i,
+    /does not exist/i,
+  ];
+  for (const p of patterns) {
+    const m = msg.match(p);
+    if (m) return (m[1] ?? m[0]).trim();
+  }
+  return msg.split("\n")[0].slice(0, 240);
+}

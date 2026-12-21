@@ -1,0 +1,512 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
+import { useAccount } from "wagmi";
+import { parseUnits } from "viem";
+import { getContractAbi } from "@/lib/abi-utils";
+import { CONTRACTS, type ContractKey } from "@/lib/contracts";
+import { useAction, useRead, useReadMany } from "@/lib/hooks";
+import { fmt, shortAddr, unwrapBytes } from "@/lib/format";
+import {
+  ActionBanner,
+  AddressLink,
+  Card,
+  Empty,
+  PageHeader,
+  Row,
+  SectionTitle,
+  Stat,
+  Tabs,
+} from "@/components/ui";
+
+const DUMMY = "0x0000000000000000000000000000000000000001" as const;
+
+function hasFn(key: ContractKey, fn: string) {
+  return getContractAbi(key).abi.some((i) => i.type === "function" && i.name === fn);
+}
+
+function readConfig(key: ContractKey, address?: string) {
+  const who = address ?? DUMMY;
+  const common: Record<ContractKey, { fn: string; args?: readonly unknown[] }[]> = {
+    bee: [
+      { fn: "getProposalCount" },
+      { fn: "getProjectCount" },
+      { fn: "getVaultBalance" },
+      { fn: "currentEpoch" },
+      { fn: "availableVaultBalance" },
+      { fn: "getVotingPower", args: [who] },
+    ],
+    corral: [
+      { fn: "proposalCount" },
+      { fn: "memberCount" },
+      { fn: "currentMonth" },
+      { fn: "quorumRequired" },
+      { fn: "vaultBalance" },
+      { fn: "votingPower", args: [who] },
+      { fn: "windowSpent" },
+      { fn: "windowCap" },
+    ],
+    grow: [
+      { fn: "proposalCount" },
+      { fn: "members", args: [who] },
+      { fn: "getVaultDAIBalance" },
+      { fn: "_getCurrentMonth" },
+      { fn: "adminAddress" },
+      { fn: "isImmutable" },
+    ],
+    iskon: [
+      { fn: "proposalCount" },
+      { fn: "getMemberCount" },
+      { fn: "getCurrentMonth" },
+      { fn: "getVotingPower", args: [who] },
+      { fn: "fundsUnlocked" },
+      { fn: "masterController" },
+    ],
+    dac: [
+      { fn: "proposalCount" },
+      { fn: "memberCount" },
+      { fn: "currentEpoch" },
+      { fn: "lpBalances", args: [who] },
+      { fn: "lastClaimEpoch", args: [who] },
+      { fn: "isMember", args: [who] },
+    ],
+    forest: [
+      { fn: "proposalCount" },
+      { fn: "getCurrentMonthId" },
+      { fn: "isMember", args: [who] },
+      { fn: "getVotingWeight", args: [who, 0n] },
+    ],
+    ant: [
+      { fn: "proposalCount" },
+      { fn: "currentEpoch" },
+      { fn: "totalDaiRaised" },
+      { fn: "proposalPassed", args: [0n] },
+    ],
+    obs: [],
+    wots: [],
+    loan: [],
+    pos: [],
+  };
+  return common[key].filter((c) => hasFn(key, c.fn));
+}
+
+const READ_LABELS: Record<string, string> = {
+  getProposalCount: "Proposals",
+  proposalCount: "Proposals",
+  getProjectCount: "Projects",
+  projectCount: "Projects",
+  getVaultBalance: "Vault",
+  vaultBalance: "Vault",
+  getVaultDAIBalance: "DAI vault",
+  totalDaiRaised: "DAI raised",
+  currentEpoch: "Epoch",
+  currentMonth: "Month",
+  getCurrentMonth: "Month",
+  getCurrentMonthId: "Month",
+  memberCount: "Members",
+  getMemberCount: "Members",
+  quorumRequired: "Quorum",
+  votingPower: "Your power",
+  getVotingPower: "Your power",
+  lpBalances: "Your LP",
+  lastClaimEpoch: "Last claim",
+  windowSpent: "Spent",
+  windowCap: "Window cap",
+  fundsUnlocked: "Funds unlocked",
+  isImmutable: "Immutable",
+  members: "Member",
+  isMember: "Member",
+  adminAddress: "Admin",
+  masterController: "Controller",
+};
+
+function valueDisplay(value: unknown, fn: string) {
+  if (typeof value === "bigint") {
+    const tokenish = /vault|lp|power|dai|raised|spent|cap/i.test(fn);
+    return tokenish ? fmt(value, 18, 3) : value.toString();
+  }
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (typeof value === "string" && value.startsWith("0x") && value.length === 42) return shortAddr(value, 5);
+  return String(unwrapBytes(value) ?? "—");
+}
+
+function DaoStats({ dao }: { dao: ContractKey }) {
+  const { address } = useAccount();
+  const calls = useMemo(() => readConfig(dao, address), [dao, address]);
+  const { data, isLoading, error, refetch } = useReadMany(dao, calls);
+  return (
+    <div>
+      {error && <div className="mb-3 text-xs text-amber-300">Some live reads are unavailable until the contract exposes that state.</div>}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {calls.slice(0, 8).map((call) => (
+          <Stat
+            key={call.fn}
+            label={READ_LABELS[call.fn] ?? call.fn}
+            value={isLoading ? undefined : valueDisplay(data?.[call.fn], call.fn)}
+            sub={call.fn}
+            tone={/power|lp|member/i.test(call.fn) ? "violet" : undefined}
+          />
+        ))}
+      </div>
+      <button onClick={() => void refetch()} className="mt-3 text-xs text-ink-500 underline decoration-dotted hover:text-ink-300">Refresh reads</button>
+    </div>
+  );
+}
+
+function Proposals({ dao }: { dao: ContractKey }) {
+  const { data, isLoading, error } = useQuery({
+    queryKey: ["proposals", dao],
+    queryFn: async () => {
+      const r = await fetch(`/api/proposals?contract=${dao}&limit=50`);
+      if (!r.ok) throw new Error("Indexer unavailable");
+      return (await r.json()) as { items: Array<Record<string, unknown>>; total: number };
+    },
+    staleTime: 15_000,
+  });
+  if (isLoading) return <div className="space-y-3"><div className="skeleton h-20 w-full" /><div className="skeleton h-20 w-full" /></div>;
+  if (error) return <Empty text="The indexer is warming up. Direct proposal counts remain available above." />;
+  if (!data?.items.length) return <Empty text="No proposal events have been indexed for this DAO yet. Use the contract console to create one with the recovered selector." />;
+  return (
+    <div className="space-y-3">
+      {data.items.map((proposal, i) => {
+        const tally = proposal.tally as { for?: number; against?: number; total?: number } | undefined;
+        return (
+          <div key={`${proposal.txHash}-${i}`} className="rounded-xl border border-ink-800 bg-ink-900/50 p-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <div className="label">Proposal #{String(proposal.proposalId)}</div>
+                <div className="mt-1 text-sm text-ink-100">{String(unwrapBytes(proposal.description) || "On-chain proposal")}</div>
+              </div>
+              <span className="chip chip-ok">{String(proposal.status ?? "open")}</span>
+            </div>
+            <div className="mt-3 flex flex-wrap gap-4 text-xs text-ink-400">
+              <span>For <b className="text-emerald-300">{tally?.for ?? 0}</b></span>
+              <span>Against <b className="text-red-300">{tally?.against ?? 0}</b></span>
+              <span>Votes <b className="text-ink-200">{tally?.total ?? 0}</b></span>
+              <span>Block <b className="mono text-ink-300">{String(proposal.blockNumber ?? "—")}</b></span>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * Vote entry points recovered from bytecode. bee/grow/iskon/forest share
+ * 0xc9d27afe(proposalId, direction); corral and DAC share
+ * 0xd46a5d7e(proposalId, direction, weight) — corral emits Voted(id, voter,
+ * direction, weight) and DAC checks the same three-arg EIP-712 struct hash;
+ * ant uses 0x8e3abd59(proposalId, direction). Selectors are kept exact.
+ */
+const VOTE_SPEC: Partial<Record<ContractKey, { fn: string; weightFn?: string }>> = {
+  bee: { fn: "Unresolved_c9d27afe" },
+  grow: { fn: "Unresolved_c9d27afe" },
+  iskon: { fn: "Unresolved_c9d27afe" },
+  forest: { fn: "Unresolved_c9d27afe" },
+  corral: { fn: "Unresolved_d46a5d7e", weightFn: "votingPower" },
+  dac: { fn: "Unresolved_d46a5d7e", weightFn: "lpBalances" },
+  ant: { fn: "Unresolved_8e3abd59" },
+};
+
+interface DaoOp {
+  fn: string;
+  label: string;
+  kind: "amount" | "proposal" | "address" | "none";
+  hint?: string;
+}
+
+/** Additional named writes verified against each recovered ABI. */
+const DAO_OPS: Partial<Record<ContractKey, DaoOp[]>> = {
+  bee: [
+    { fn: "executeProposal", label: "Execute proposal", kind: "proposal" },
+    { fn: "syncVault", label: "Sync vault balance", kind: "none" },
+  ],
+  grow: [{ fn: "depositDAI", label: "Deposit DAI", kind: "amount", hint: "Approve DAI first" }],
+  iskon: [
+    { fn: "approveMember", label: "Approve member", kind: "address" },
+    { fn: "sweepETH", label: "Sweep ETH to", kind: "address" },
+    { fn: "cancelMasterTransfer", label: "Cancel master transfer", kind: "none" },
+  ],
+  forest: [{ fn: "timeoutProposal", label: "Timeout proposal", kind: "proposal" }],
+  ant: [{ fn: "depositOBS", label: "Deposit OBS", kind: "amount", hint: "Approve OBS first" }],
+};
+
+function VoteBox({
+  dao,
+  proposalId,
+  setProposalId,
+  support,
+  setSupport,
+}: {
+  dao: ContractKey;
+  proposalId: string;
+  setProposalId: (v: string) => void;
+  support: boolean;
+  setSupport: (v: boolean) => void;
+}) {
+  const { address } = useAccount();
+  const spec = VOTE_SPEC[dao];
+  const action = useAction();
+  const [weight, setWeight] = useState("");
+  const who = address ?? DUMMY;
+  const weighted = !!spec?.weightFn;
+  const { data: power } = useRead<bigint>(dao, spec?.weightFn ?? "proposalCount", weighted ? [who] : [], { enabled: weighted });
+  const { data: cast } = useRead<bigint>("dac", "votesCast", [BigInt(proposalId || "0"), who], { enabled: dao === "dac" });
+  if (!spec || !hasFn(dao, spec.fn)) return null;
+
+  const weightWei = (() => {
+    try { return weight ? parseUnits(weight, 18) : (power ?? 0n); } catch { return power ?? 0n; }
+  })();
+  const selector = `0x${spec.fn.slice(11)}`;
+
+  return (
+    <div className="rounded-xl border border-ink-800 bg-ink-900/50 p-3">
+      <div className="text-sm font-semibold">Cast a monthly vote</div>
+      <div className="mt-1 text-xs leading-5 text-ink-400">
+        Recovered selector <span className="mono text-violet-300">{selector}</span>.
+        {weighted
+          ? " The bytecode expects proposal id + direction + weight and enforces membership/window rules."
+          : " The bytecode expects proposal id + direction and enforces membership/window rules."}
+      </div>
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <input className="input" value={proposalId} onChange={(e) => setProposalId(e.target.value.replace(/\D/g, ""))} placeholder="proposal id" />
+        <select className="input" value={support ? "for" : "against"} onChange={(e) => setSupport(e.target.value === "for")}>
+          <option value="for">For</option>
+          <option value="against">Against</option>
+        </select>
+      </div>
+      {weighted && (
+        <div className="mt-2">
+          <input className="input" value={weight} onChange={(e) => setWeight(e.target.value.replace(/[^0-9.]/g, ""))} placeholder={`weight · blank = full balance (${fmt(power, 18, 4)})`} inputMode="decimal" />
+          <div className="mt-1 text-xs text-ink-500">
+            {spec.weightFn === "lpBalances" ? "Weight rail: DAC lpBalances(address)." : "Weight rail: votingPower(address)."}
+            {dao === "dac" && <> Recorded weight for this proposal: <span className="mono text-ink-300">{fmt(cast, 18, 4)}</span>.</>}
+          </div>
+        </div>
+      )}
+      <button
+        className="btn btn-violet mt-3 w-full"
+        disabled={!address || action.isPending || (weighted && weightWei <= 0n)}
+        onClick={() => void action.write({
+          contract: dao,
+          fn: spec.fn,
+          args: weighted
+            ? [BigInt(proposalId || "0"), support ? 1n : 0n, weightWei]
+            : [BigInt(proposalId || "0"), support ? 1n : 0n],
+        })}
+      >
+        {action.isPending ? "Voting…" : "Cast vote"}
+      </button>
+      <ActionBanner {...action} onReset={action.reset} successText="Vote submitted" />
+    </div>
+  );
+}
+
+function OpRow({ dao, op }: { dao: ContractKey; op: DaoOp }) {
+  const action = useAction();
+  const [value, setValue] = useState("");
+  const valid =
+    op.kind === "none" ? true :
+      op.kind === "address" ? /^0x[0-9a-fA-F]{40}$/.test(value) :
+        /^\d+$/.test(value);
+  const args = op.kind === "none" ? [] : op.kind === "address" ? [value] : [BigInt(value || "0")];
+  return (
+    <div className="rounded-xl border border-ink-800 bg-ink-900/50 p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div className="text-sm font-semibold">{op.label}</div>
+          <div className="mono mt-0.5 text-xs text-ink-500">{op.fn}({op.kind === "none" ? "" : op.kind === "address" ? "address" : "uint256"}){op.hint ? ` · ${op.hint}` : ""}</div>
+        </div>
+        <div className="flex items-center gap-2">
+          {op.kind !== "none" && (
+            <input
+              className="input w-44"
+              value={value}
+              onChange={(e) => setValue(op.kind === "address" ? e.target.value : e.target.value.replace(/\D/g, ""))}
+              placeholder={op.kind === "address" ? "0x…" : op.kind === "proposal" ? "proposal id" : "amount in wei"}
+            />
+          )}
+          <button className="btn btn-ghost btn-sm" disabled={!valid || action.isPending} onClick={() => void action.write({ contract: dao, fn: op.fn, args })}>
+            {action.isPending ? "…" : "Run"}
+          </button>
+        </div>
+      </div>
+      <ActionBanner {...action} onReset={action.reset} />
+    </div>
+  );
+}
+
+function DaoOps({ dao }: { dao: ContractKey }) {
+  const ops = (DAO_OPS[dao] ?? []).filter((op) => hasFn(dao, op.fn));
+  if (!ops.length) return null;
+  return (
+    <Card>
+      <SectionTitle right={<span className="chip">recovered writes</span>}>DAO operations</SectionTitle>
+      <div className="space-y-3">
+        {ops.map((op) => <OpRow key={op.fn} dao={dao} op={op} />)}
+      </div>
+      <p className="mt-3 text-xs leading-5 text-ink-500">
+        Every action simulates gas before your wallet signs. Token deposits need an ERC-20 approval first;
+        admin-only calls revert in simulation unless your wallet is authorised.
+      </p>
+    </Card>
+  );
+}
+
+function DacLpRail() {
+  const { address } = useAccount();
+  const { data } = useRead<bigint>("dac", "lpBalances", [address ?? DUMMY]);
+  return (
+    <div className="mt-4 rounded-xl border border-fuchsia-500/20 bg-fuchsia-500/5 p-3">
+      <Row k="Your DAC LP rail" v={fmt(data, 18, 4)} />
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <Link href="/lp" className="btn btn-violet btn-sm">LP dashboard</Link>
+        <span className="text-xs text-ink-500">Shared monthly voting balance across the ecosystem.</span>
+      </div>
+    </div>
+  );
+}
+
+function ActionPanel({ dao }: { dao: ContractKey }) {
+  const [amount, setAmount] = useState("");
+  const [proposalId, setProposalId] = useState("0");
+  const [support, setSupport] = useState(true);
+  const action = useAction();
+  const joinAvailable = hasFn(dao, "joinDAO");
+  const voteAvailable = !!VOTE_SPEC[dao] && hasFn(dao, VOTE_SPEC[dao]!.fn);
+
+  const depositFn =
+    dao === "bee" ? "depositToVault" :
+      dao === "grow" ? "depositOBS" :
+        dao === "dac" ? "depositOBS" :
+          dao === "ant" ? "contributeDAI" : undefined;
+
+  const finalizer =
+    dao === "corral" ? "finalizeProposal" :
+      dao === "bee" ? "completeProject" :
+        dao === "forest" ? "executeProposal" :
+          dao === "ant" ? "cancelProposal" :
+            dao === "dac" ? "finalizeProposal" : undefined;
+
+  const amountWei = (() => {
+    try { return amount ? BigInt(amount) * 10n ** 18n : 0n; } catch { return 0n; }
+  })();
+
+  return (
+    <div className="space-y-5">
+    <div className="grid gap-5 lg:grid-cols-2">
+      <Card>
+        <SectionTitle>Membership & treasury</SectionTitle>
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-ink-800 bg-ink-900/50 p-3">
+            <div>
+              <div className="text-sm font-semibold">Join this DAO</div>
+              <div className="mt-0.5 text-xs text-ink-400">Calls the recovered <span className="mono">joinDAO()</span> entry point.</div>
+            </div>
+            <button className="btn btn-primary btn-sm" disabled={!joinAvailable || action.isPending} onClick={() => void action.write({ contract: dao, fn: "joinDAO" })}>
+              {joinAvailable ? "Join DAO" : "No join fn"}
+            </button>
+          </div>
+          {depositFn && (
+            <div className="rounded-xl border border-ink-800 bg-ink-900/50 p-3">
+              <div className="text-sm font-semibold">Deposit into vault</div>
+              <div className="mt-1 text-xs text-ink-400">
+                {depositFn === "contributeDAI" ? "DAI contribution" : "OBS contribution"} · approve the token first.
+              </div>
+              <div className="mt-3 flex gap-2">
+                <input className="input" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9]/g, ""))} placeholder="amount in wei" />
+                <button className="btn btn-ghost btn-sm" disabled={!amountWei || action.isPending} onClick={() => void action.write({ contract: dao, fn: depositFn, args: [amountWei] })}>Deposit</button>
+              </div>
+            </div>
+          )}
+        </div>
+        <ActionBanner {...action} onReset={action.reset} />
+      </Card>
+
+      <Card>
+        <SectionTitle>Vote / finalize</SectionTitle>
+        {voteAvailable ? (
+          <VoteBox dao={dao} proposalId={proposalId} setProposalId={setProposalId} support={support} setSupport={setSupport} />
+        ) : (
+          <div className="rounded-xl border border-dashed border-ink-700 bg-ink-900/40 p-4 text-sm text-ink-400">
+            The vote entry point for this DAO is unresolved under a different selector. Open
+            the contract console to call the exact ABI entry.
+          </div>
+        )}
+        {finalizer && (
+          <div className="mt-3 flex items-center gap-2 rounded-xl border border-ink-800 bg-ink-900/50 p-3">
+            <div className="flex-1"><div className="text-sm font-semibold">Lifecycle action</div><div className="mono mt-1 text-xs text-ink-400">{finalizer}(proposalId)</div></div>
+            <button className="btn btn-ghost btn-sm" disabled={action.isPending} onClick={() => void action.write({ contract: dao, fn: finalizer, args: [BigInt(proposalId || "0")] })}>Run</button>
+          </div>
+        )}
+        <ActionBanner {...action} onReset={action.reset} />
+      </Card>
+    </div>
+    <DaoOps dao={dao} />
+    </div>
+  );
+}
+
+function DaoAddressCard({ dao }: { dao: ContractKey }) {
+  const meta = CONTRACTS[dao];
+  const abi = getContractAbi(dao).abi;
+  const functions = abi.filter((i) => i.type === "function");
+  const unresolved = functions.filter((i) => i.name.startsWith("Unresolved_"));
+  const events = abi.filter((i) => i.type === "event");
+  return (
+    <Card>
+      <SectionTitle>Contract surface</SectionTitle>
+      <Row k="Address" v={<AddressLink address={meta.address} length={7} />} />
+      <Row k="Recovered functions" v={String(functions.length)} />
+      <Row k="Unresolved selectors" v={<span className="text-amber-300">{unresolved.length}</span>} />
+      <Row k="Events in ABI" v={String(events.length)} />
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Link href={`/console?contract=${dao}`} className="btn btn-ghost btn-sm">Raw contract console</Link>
+        <a href={`https://arbiscan.io/address/${meta.address}#code`} target="_blank" rel="noreferrer" className="btn btn-ghost btn-sm">Arbiscan ↗</a>
+      </div>
+    </Card>
+  );
+}
+
+export function DaoConsole({ dao }: { dao: ContractKey }) {
+  const meta = CONTRACTS[dao];
+  const [tab, setTab] = useState("overview");
+  return (
+    <div>
+      <PageHeader
+        title={<span className="flex flex-wrap items-center gap-3">{meta.name}<span className="chip chip-ok">Live</span></span>}
+        subtitle={meta.blurb}
+        right={<span className="chip mono">{meta.address.slice(0, 8)}…{meta.address.slice(-6)}</span>}
+      />
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <Tabs tabs={[{ id: "overview", label: "Overview" }, { id: "proposals", label: "Proposals" }, { id: "actions", label: "Actions" }]} active={tab} onChange={setTab} />
+        {dao === "dac" && <span className="chip chip-violet">LP monthly voting rail</span>}
+      </div>
+      <DaoStats dao={dao} />
+      {tab === "overview" && (
+        <div className="mt-5 grid gap-5 lg:grid-cols-2">
+          <DaoAddressCard dao={dao} />
+          <Card>
+            <SectionTitle>Voting context</SectionTitle>
+            {dao === "dac" ? (
+              <>
+                <p className="text-sm leading-6 text-ink-300">DAC LP is the shared monthly voting asset. Your balance is read directly from the DAC DAO contract.</p>
+                <div className="mt-4 flex gap-2"><Link href="/lp" className="btn btn-violet btn-sm">Open LP dashboard</Link></div>
+              </>
+            ) : (
+              <>
+                <p className="text-sm leading-6 text-ink-300">Voting power, membership and proposal windows are read from this DAO&apos;s own storage. If a method is bytecode-only, its selector remains available in the contract console.</p>
+                <DacLpRail />
+              </>
+            )}
+          </Card>
+        </div>
+      )}
+      {tab === "proposals" && <div className="mt-5"><Proposals dao={dao} /></div>}
+      {tab === "actions" && <div className="mt-5"><ActionPanel dao={dao} /></div>}
+    </div>
+  );
+}
