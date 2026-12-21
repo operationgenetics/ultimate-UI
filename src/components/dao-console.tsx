@@ -123,12 +123,15 @@ const READ_LABELS: Record<string, string> = {
 };
 
 function valueDisplay(value: unknown, fn: string) {
+  if (value === undefined || value === null) return "—";
+  if (typeof value === "object" && "__error" in (value as Record<string, unknown>)) return "—";
   if (typeof value === "bigint") {
     const tokenish = /vault|lp|power|dai|raised|spent|cap/i.test(fn);
     return tokenish ? fmt(value, 18, 3) : value.toString();
   }
   if (typeof value === "boolean") return value ? "Yes" : "No";
   if (typeof value === "string" && value.startsWith("0x") && value.length === 42) return shortAddr(value, 5);
+  if (typeof value === "object") return JSON.stringify(value, (_, v) => (typeof v === "bigint" ? v.toString() : v));
   return String(unwrapBytes(value) ?? "—");
 }
 

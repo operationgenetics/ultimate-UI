@@ -1,41 +1,155 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { useAccount } from "wagmi";
-import { Card, Field, PageHeader, Row, SectionTitle, Stat, StatGrid, LinkPill, Tabs } from "@/components/ui";
+import { Card, LinkPill, PageHeader, Row, SectionTitle, Stat, StatGrid } from "@/components/ui";
 import { CONTRACTS } from "@/lib/contracts";
-import { useReadMany } from "@/lib/hooks";
+import { useAction, useReadMany } from "@/lib/hooks";
+import { loanPkHashFor } from "@/lib/wots";
+import type { Address } from "viem";
 import { fmt, shortAddr } from "@/lib/format";
 
-const zeroKey = `0x${"00".repeat(32)}`;
+const zeroAddr = "0x0000000000000000000000000000000000000000";
 
-function KeyTester() {
-  const [values, setValues] = useState(["", "", ""]);
-  const router = useRouter();
+function addrOr(v: unknown): string {
+  if (typeof v === "string" && v.startsWith("0x") && v.length >= 42) return v;
+  if (typeof v === "bigint") return "0x" + v.toString(16).padStart(40, "0");
+  return zeroAddr;
+}
+
+function hex32(v: unknown): string {
+  if (typeof v === "string" && v.startsWith("0x")) return v;
+  if (typeof v === "bigint") return "0x" + v.toString(16).padStart(64, "0");
+  return `0x${"00".repeat(32)}`;
+}
+
+/** Loan PQC enrollment: the only permissionless "toggle on PQC" flow. */
+function LoanPqcToggle({ who }: { who: string }) {
+  const { data } = useReadMany("loan", [
+    { fn: "isPqcEnrolled", args: [who] },
+    { fn: "pqcKeyHash", args: [who] },
+    { fn: "pqcNonce", args: [who] },
+  ]);
+  const action = useAction();
+  const [busy, setBusy] = useState(false);
+  const enrolled = data?.isPqcEnrolled === true;
+  const nonce = typeof data?.pqcNonce === "bigint" ? data.pqcNonce : 0n;
+  const pkComputed = typeof data?.pqcKeyHash === "string" ? data.pqcKeyHash : null;
+
+  if (enrolled) {
+    return (
+      <Card>
+        <SectionTitle right={<span className="chip chip-violet">permanent · irreversible</span>}>Loan PQC enrollment</SectionTitle>
+        <Row k="Enrolled" v={<span className="text-emerald-300">Yes</span>} />
+        <Row k="PQC key hash" v={hex32(pkComputed)} />
+        <Row k="Nonce" v={fmt(nonce, 0, 0)} />
+        <div className="mt-3 rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3 text-xs leading-5 text-emerald-100/80">
+          This wallet is permanently enrolled in loan PQC. There is no on-chain unregister.
+        </div>
+      </Card>
+    );
+  }
+
   return (
     <Card>
-      <SectionTitle right={<span className="chip chip-violet">Simulation only</span>}>WOTS+ verification</SectionTitle>
+      <SectionTitle right={<span className="chip chip-violet">permanent · irreversible</span>}>Loan PQC enrollment</SectionTitle>
       <p className="text-sm leading-6 text-ink-400">
-        The recovered verifier exposes proof entry points as unresolved selectors because the
-        original function names were not present in the bytecode metadata. Use the console
-        for full proof arrays; this panel keeps the verifier workflow explicit.
+        Enroling is irreversible: <span className="mono">registerPqcKey(bytes32)</span> stores
+        your WOTS+ public-key commitment for the account. After that, every value-moving loan
+        action (<span className="mono">stake</span>, <span className="mono">unstake</span>,{" "}
+        <span className="mono">requestLoan</span>, <span className="mono">repay</span>,{" "}
+        <span className="mono">payInterest</span>) additionally requires a valid WOTS+
+        signature over the action digest, and the key rotates to its successor on every action.
       </p>
-      <div className="mt-4 space-y-3">
-        <Field label="Message hash" hint="bytes32">
-          <input className="input" value={values[0]} onChange={(e) => setValues((v) => [e.target.value, v[1], v[2]])} placeholder={zeroKey} />
-        </Field>
-        <Field label="Public key / root" hint="bytes32">
-          <input className="input" value={values[1]} onChange={(e) => setValues((v) => [v[0], e.target.value, v[2]])} placeholder={zeroKey} />
-        </Field>
-        <Field label="Proof payload" hint="bytes">
-          <input className="input" value={values[2]} onChange={(e) => setValues((v) => [v[0], v[1], e.target.value])} placeholder="0x…" />
-        </Field>
-        <button className="btn btn-violet w-full" onClick={() => router.push("/console?contract=wots")}>Open full WOTS console</button>
+      <button
+        className="btn btn-violet w-full"
+        disabled={!!pkComputed || busy || !who}
+        onClick={() => {
+          if (pkComputed) {
+            void action.write({ contract: "loan", fn: "registerPqcKey", args: [pkComputed] });
+            return;
+          }
+          setBusy(true);
+          const computed = loanPkHashFor(who as Address, CONTRACTS.loan.address, 0);
+          void action.write({ contract: "loan", fn: "registerPqcKey", args: [computed] }).finally(() => setBusy(false));
+        }}
+      >
+        {pkComputed ? "Enable PQC for this wallet" : "Enable PQC for this wallet"}
+      </button>
+      {pkComputed && (
+        <div className="mt-3 rounded-xl border border-ink-800 bg-ink-950/40 p-3 text-xs leading-5 text-ink-500">
+          Commitment: <span className="mono text-ink-300">{hex32(pkComputed)}</span>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+/** Admin-only contract PQC verifier configuration (Corral). */
+function CorralPqcControls({ master, pqcVerifier, robotReady, sealed }: { master?: string; pqcVerifier?: unknown; robotReady?: boolean; sealed?: boolean }) {
+  const { address } = useAccount();
+  const action = useAction();
+  const isMaster = !!address && !!master && address.toLowerCase() === master.toLowerCase();
+  return (
+    <Card>
+      <SectionTitle right={<span className="chip chip-warn">master wallet only</span>}>Corral PQC verifier</SectionTitle>
+      <Row k="Configured verifier" v={<span className="mono text-xs">{addrOr(pqcVerifier)}</span>} />
+      <Row k="Robot configured" v={robotReady ? <span className="text-emerald-300">Yes</span> : <span className="text-amber-300">No</span>} />
+      <Row k="Sealed forever" v={sealed ? <span className="text-red-300">Yes</span> : <span className="text-ink-300">No</span>} />
+      <div className="mt-4 space-y-2">
+        <button
+          className="btn btn-violet w-full"
+          disabled={!isMaster || action.isPending}
+          onClick={() => void action.write({ contract: "corral", fn: "setPQCVerifier", args: [CONTRACTS.wots.address] })}
+        >
+          Set WOTS+ verifier (master)
+        </button>
+        <button
+          className="btn btn-danger w-full"
+          disabled={!isMaster || !robotReady || !!sealed || action.isPending}
+          onClick={() => void action.write({ contract: "corral", fn: "revokeUpdatesAndSealForever", args: [] })}
+        >
+          Seal Corral forever (master)
+        </button>
+        {!isMaster && <div className="text-xs leading-5 text-ink-500">Only the master controller wallet can call these.</div>}
+        {isMaster && !robotReady && <div className="text-xs leading-5 text-amber-300">Robot must be configured before sealing.</div>}
       </div>
-      <div className="mt-4 rounded-lg border border-ink-800 bg-ink-950/40 p-3 text-xs leading-5 text-ink-500">
-        No transaction is sent by this preview. A valid WOTS proof is one-time material and
-        must be generated off-chain with the matching key commitment.
+    </Card>
+  );
+}
+
+/** OBS verifier timelock state (currently locked: pqVerifier is unset). */
+function ObsPqcState({ pqVerifier, pending, activation }: { pqVerifier?: unknown; pending?: unknown; activation?: unknown }) {
+  return (
+    <Card>
+      <SectionTitle>Observarium verifier schedule</SectionTitle>
+      <Row k="pqVerifier" v={<span className="mono text-xs">{addrOr(pqVerifier)}</span>} />
+      <Row k="Pending verifier" v={addrOr(pending)} />
+      <Row k="Activation timestamp" v={fmt(typeof activation === "bigint" ? activation : 0n, 0, 0)} />
+      <div className="mt-3 rounded-xl border border-ink-800 bg-ink-950/40 p-3 text-xs leading-5 text-ink-500">
+        The schedule/cancel/finalize selectors are <span className="mono">0xc3893d54</span>,{" "}
+        <span className="mono">0x4f9b281e</span>, <span className="mono">0x87aa8799</span>. The
+        schedule/cancel entry points require the caller to be the current{" "}
+        <span className="mono">pqVerifier</span>, which is currently zero, so no EOA can schedule.
+        Finalize becomes available only after a pending verifier is scheduled and the 7-day
+        timelock (<span className="mono">Unresolved_b1c8fffb</span>) elapses.
+      </div>
+    </Card>
+  );
+}
+
+/** Iskon immutable PQC configuration state. */
+function IskonPqcState({ verifier, robot, updatable, immutable }: { verifier?: unknown; robot?: unknown; updatable?: unknown; immutable?: unknown }) {
+  return (
+    <Card>
+      <SectionTitle>Iskon PQC configuration</SectionTitle>
+      <Row k="Verifier linked" v={addrOr(verifier)} />
+      <Row k="Robot configured" v={addrOr(robot)} />
+      <Row k="Config updatable" v={updatable ? <span className="text-emerald-300">Yes</span> : <span className="text-amber-300">No</span>} />
+      <Row k="Fully immutable" v={immutable ? <span className="text-red-300">Yes</span> : <span className="text-ink-300">No</span>} />
+      <div className="mt-3 rounded-xl border border-ink-800 bg-ink-950/40 p-3 text-xs leading-5 text-ink-500">
+        <span className="mono">revokeRobotConfigUpdates()</span> is master-only and has a 7-day
+        delay after the last key change before it permanently locks robot + PQC keys.
       </div>
     </Card>
   );
@@ -43,67 +157,86 @@ function KeyTester() {
 
 export default function PqcPage() {
   const { address } = useAccount();
-  const { data: wots } = useReadMany("wots", [
-    { fn: "OK" },
-    { fn: "ERR_MERKLE" },
-    { fn: "Unresolved_ba9276b9" },
+  const who = address ?? CONTRACTS.loan.address;
+
+  const { data: loan } = useReadMany("loan", [
+    { fn: "isPqcEnrolled", args: [who] },
+    { fn: "pqcKeyHash", args: [who] },
   ]);
   const { data: obs } = useReadMany("obs", [
     { fn: "pqVerifier" },
-    { fn: "pqcNonces", args: [address ?? CONTRACTS.obs.address] },
+    { fn: "Unresolved_4d4dc1c4" },
+    { fn: "Unresolved_b1c8fffb" },
   ]);
-  const { data: pos } = useReadMany("pos", [
+  const { data: corral } = useReadMany("corral", [
     { fn: "pqcVerifier" },
-    { fn: "MAX_CONSENT_WINDOW" },
+    { fn: "sealedForever" },
+    { fn: "robotConfigured" },
+    { fn: "MASTER_CONTROLLER_WALLET" },
   ]);
-  const [tab, setTab] = useState("overview");
+  const { data: iskon } = useReadMany("iskon", [
+    { fn: "isFullyImmutable" },
+    { fn: "robotConfigUpdatable" },
+    { fn: "obsWotsVerifier" },
+    { fn: "connectedRoomieRobotAddress" },
+  ]);
+
   return (
     <div>
       <PageHeader
-        title="PQC lab"
-        subtitle="Inspect the post-quantum surface used by OBS, the POS contract, loan identities and Corral authorization. This is application-layer verification, not post-quantum consensus."
-        right={<LinkPill href="/console?contract=wots">WOTS raw console</LinkPill>}
+        title="PQC control center"
+        subtitle="Live post-quantum control surface for OBS, the loan market, Corral and Iskon. Ordinary EOA transactions are NOT post-quantum signed; this page only shows what the contracts actually allow."
+        right={<LinkPill href="/console?contract=loan">Raw loan console</LinkPill>}
       />
       <StatGrid>
-        <Stat label="WOTS OK" value={String(wots?.OK ?? "—")} sub="Verifier success code" tone="ok" />
-        <Stat label="Merkle error" value={String(wots?.ERR_MERKLE ?? "—")} sub="Verifier failure code" tone="warn" />
-        <Stat label="OBS PQ verifier" value={shortAddr(String(obs?.pqVerifier ?? ""), 5)} sub="Linked contract" tone="violet" />
-        <Stat label="POS verifier" value={shortAddr(String(pos?.pqcVerifier ?? ""), 5)} sub="Consent path" />
+        <Stat label="WOTS+ verifier" value={shortAddr(CONTRACTS.wots.address, 8)} sub="Canonical verifier" tone="violet" />
+        <Stat
+          label="OBS pqVerifier"
+          value={addrOr(obs?.pqVerifier) === zeroAddr ? "unset" : shortAddr(addrOr(obs?.pqVerifier), 8)}
+          sub="Verifier link"
+          tone={addrOr(obs?.pqVerifier) === zeroAddr ? "warn" : "ok"}
+        />
+        <Stat
+          label="Loan PQC enrolled"
+          value={loan?.isPqcEnrolled === true ? "Yes" : "No"}
+          sub="For connected wallet"
+          tone={loan?.isPqcEnrolled === true ? "ok" : "warn"}
+        />
+        <Stat
+          label="Corral sealed"
+          value={String(Boolean(corral?.sealedForever))}
+          sub="IRREVERSIBLE"
+        />
       </StatGrid>
-      <div className="mt-5 flex flex-wrap justify-between gap-3">
-        <Tabs tabs={[{ id: "overview", label: "Overview" }, { id: "test", label: "Test a proof" }, { id: "architecture", label: "Architecture" }]} active={tab} onChange={setTab} />
-        <span className="chip chip-ok">On-chain reads live</span>
+      <div className="mt-5 grid gap-5 lg:grid-cols-2">
+        <LoanPqcToggle who={who} />
+        <CorralPqcControls
+          master={addrOr(corral?.MASTER_CONTROLLER_WALLET)}
+          pqcVerifier={corral?.pqcVerifier}
+          robotReady={corral?.robotConfigured === true}
+          sealed={corral?.sealedForever === true}
+        />
+        <ObsPqcState pqVerifier={obs?.pqVerifier} pending={obs?.Unresolved_4d4dc1c4} activation={obs?.Unresolved_b1c8fffb} />
+        <IskonPqcState
+          verifier={iskon?.obsWotsVerifier}
+          robot={iskon?.connectedRoomieRobotAddress}
+          updatable={iskon?.robotConfigUpdatable}
+          immutable={iskon?.isFullyImmutable}
+        />
+        <Card>
+          <SectionTitle>Contract-level verifier wiring</SectionTitle>
+          <Row k="WOTS+ verifier" v={shortAddr(CONTRACTS.wots.address, 8)} />
+          <Row k="Corral pqcVerifier" v={addrOr(corral?.pqcVerifier)} />
+          <Row k="Iskon obsWotsVerifier" v={addrOr(iskon?.obsWotsVerifier)} />
+          <div className="mt-3 text-xs leading-5 text-ink-500">
+            POS always carries the canonical WOTS+ verifier constant; Corral was wired to it at
+            deploy. Loan carries its own WOTS+ verifier internally (see the loan PQC enrollment).
+          </div>
+        </Card>
       </div>
-      {tab === "overview" && (
-        <div className="mt-5 grid gap-5 lg:grid-cols-2">
-          <Card>
-            <SectionTitle>Verifier constants</SectionTitle>
-            <Row k="OK()" v={String(wots?.OK ?? "—")} />
-            <Row k="ERR_MERKLE()" v={String(wots?.ERR_MERKLE ?? "—")} />
-            <Row k="Unresolved helper" v={String(wots?.Unresolved_ba9276b9 ?? "—")} />
-            <Row k="POS consent window" v={`${String(pos?.MAX_CONSENT_WINDOW ?? "—")} seconds`} />
-            <Row k="Your OBS PQ nonce" v={fmt(obs?.pqcNonces as bigint, 0, 0)} />
-          </Card>
-          <KeyTester />
-        </div>
-      )}
-      {tab === "test" && (
-        <div className="mt-5 max-w-2xl"><KeyTester /></div>
-      )}
-      {tab === "architecture" && (
-        <div className="mt-5 grid gap-4 md:grid-cols-3">
-          {[
-            ["OBS", "Token purchases / exits expose the PQ verifier link and nonce state."],
-            ["Loan app", "Borrowers register a bytes32 PQC key before protected lending actions."],
-            ["Point of Sale", "Merchant consent is replay-protected by leaves, nonces and proof hashes."],
-          ].map(([title, copy]) => (
-            <Card key={title}><div className="label text-violet-300">{title}</div><p className="mt-3 text-sm leading-6 text-ink-300">{copy}</p></Card>
-          ))}
-        </div>
-      )}
       <div className="mt-6 rounded-xl border border-violet-500/20 bg-violet-500/5 p-4 text-xs leading-5 text-violet-100/80">
-        Security boundary: on-chain WOTS verification protects application calls. It does not
-        change Arbitrum validator consensus or make ordinary EOA signatures post-quantum.
+        Security boundary: on-chain WOTS verification protects application calls only. It does not
+        change Arbitrum consensus, and ordinary EOA transactions are not post-quantum signed.
       </div>
     </div>
   );

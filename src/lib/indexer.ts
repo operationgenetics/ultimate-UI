@@ -1,4 +1,4 @@
-import type { Address, Hex, Log } from "viem";
+import type { Address, Hex, Log, PublicClient } from "viem";
 import { getServerClient } from "./chain";
 import { getDb, getMeta, setMeta } from "./db";
 import { CONTRACT_LIST, type ContractKey } from "./contracts";
@@ -12,8 +12,9 @@ import { decodeLog } from "./abi-utils";
  * concurrent callers share a single in-flight pass.
  */
 
-/** All 11 contracts were deployed inside this ~90 block window on Arbitrum. */
-export const START_BLOCK = 535_218_100n;
+/** Verified with archive eth_getCode: no contract had code at block 534,500,000,
+ * and the earliest known deployment is ~534.6M (OBS initial mint 534,631,598). */
+export const START_BLOCK = 534_500_000n;
 const DEFAULT_CHUNK = 20_000n;
 /** Blocks rewound when the indexed tip hash no longer matches the chain. */
 const REORG_REWIND = 128n;
@@ -143,29 +144,69 @@ function recordSkippedRange(from: bigint, to: bigint) {
   }
 }
 
-/** eth_getLogs rejects oversized ranges / result sets — bisect until it fits. */
+/**
+ * eth_getLogs rejects oversized ranges / result sets — bisect until it fits.
+ *
+ * The public RPC does not accept an array of addresses (it silently drops
+ * logs), so each contract address is queried separately and the results are
+ * merged and de-duplicated.
+ */
 async function fetchLogs(from: bigint, to: bigint): Promise<Log[]> {
   const client = getServerClient();
+  const logs: Log[] = [];
+  for (const addr of ADDRESSES) {
+    try {
+      const batch = (await client.getLogs({
+        address: addr,
+        fromBlock: from,
+        toBlock: to,
+      })) as Log[];
+      logs.push(...batch);
+    } catch (e) {
+      const msg = String((e as Error).message ?? e);
+      if (!/exceeds limit|spans \d+ blocks|query returned more than|limit of \d+/i.test(msg)) throw e;
+      if (from === to) {
+        recordSkippedRange(from, to);
+        continue;
+      }
+      const mid = from + (to - from) / 2n;
+      logs.push(...(await fetchLogsForAddress(client, addr, from, mid)));
+      logs.push(...(await fetchLogsForAddress(client, addr, mid + 1n, to)));
+    }
+  }
+  return dedupeLogs(logs);
+}
+
+async function fetchLogsForAddress(client: PublicClient, addr: Address, from: bigint, to: bigint): Promise<Log[]> {
   try {
     return (await client.getLogs({
-      address: ADDRESSES,
+      address: addr,
       fromBlock: from,
       toBlock: to,
     })) as Log[];
   } catch (e) {
     const msg = String((e as Error).message ?? e);
-    const tooBig =
-      /exceeds limit|spans \d+ blocks|query returned more than|limit of \d+/i.test(msg);
-    if (!tooBig) throw e;
+    if (!/exceeds limit|spans \d+ blocks|query returned more than|limit of \d+/i.test(msg)) throw e;
     if (from === to) {
       recordSkippedRange(from, to);
       return [];
     }
     const mid = from + (to - from) / 2n;
-    const left = await fetchLogs(from, mid);
-    const right = await fetchLogs(mid + 1n, to);
-    return [...left, ...right];
+    return [
+      ...(await fetchLogsForAddress(client, addr, from, mid)),
+      ...(await fetchLogsForAddress(client, addr, mid + 1n, to)),
+    ];
   }
+}
+
+function dedupeLogs(logs: Log[]): Log[] {
+  const seen = new Set<string>();
+  return logs.filter((l) => {
+    const key = `${l.address}:${l.blockNumber}:${l.transactionHash}:${l.logIndex}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 function jsonSafe(v: unknown): string {

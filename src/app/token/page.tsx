@@ -46,7 +46,7 @@ function BuyPanel() {
     [tokens],
     { enabled: tokens > 0n, staleTime: 3_000 },
   );
-  const allowance = useReadContract({
+  const { data: allowance } = useReadContract({
     address: ARB_DAI,
     abi: erc20Abi,
     functionName: "allowance",
@@ -58,7 +58,7 @@ function BuyPanel() {
     if (!cost) return 0n;
     return (cost * BigInt(100 + Math.max(0, Math.min(50, Number(slippage) || 0)))) / 100n;
   }, [cost, slippage]);
-  const needsApproval = !allowance.data || (allowance.data as bigint) < maxDai;
+  const needsApproval = !allowance || allowance < maxDai;
 
   const approveDai = async () => {
     if (!maxDai) return;
@@ -72,7 +72,7 @@ function BuyPanel() {
         args: [CONTRACTS.obs.address, maxDai],
       }),
     });
-    void allowance.refetch();
+    // The allowance read is invalidated automatically when the receipt confirms.
   };
 
   const buyObs = async () => {
@@ -108,7 +108,7 @@ function BuyPanel() {
         <div className="rounded-xl border border-ink-800 bg-ink-950/40 p-3">
           <Row k="Curve quote" v={quoteLoading ? "quoting…" : `${fmt(cost, 18, 8)} DAI`} />
           <Row k="Max spend" v={`${fmt(maxDai, 18, 8)} DAI`} />
-          <Row k="DAI allowance" v={fmt(allowance.data as bigint | undefined, 18, 4)} />
+          <Row k="DAI allowance" v={fmt(allowance, 18, 4)} />
         </div>
         <div className="grid gap-2 sm:grid-cols-2">
           <button className="btn btn-ghost w-full" disabled={!maxDai || approve.isPending} onClick={approveDai}>

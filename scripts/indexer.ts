@@ -26,12 +26,23 @@ async function pass() {
 
 async function main() {
   console.log(`[indexer] backfill start${watch ? " (watch mode)" : ""}`);
-  for (;;) {
-    const r = await pass();
-    if (!watch && r.cursor >= r.latest) break;
-    if (watch) await new Promise((res) => setTimeout(res, 15_000));
+  if (!watch) {
+    for (;;) {
+      const r = await pass();
+      if (r.cursor >= r.latest) break;
+    }
+    console.log("[indexer] backfill complete");
+    return;
   }
-  console.log("[indexer] backfill complete");
+  for (;;) {
+    try {
+      await pass();
+    } catch (e) {
+      // A watch worker must survive transient RPC/database errors and retry.
+      console.error("[indexer] pass failed (will retry):", e);
+    }
+    await new Promise((res) => setTimeout(res, 15_000));
+  }
 }
 
 main().catch((e) => {

@@ -127,11 +127,13 @@ test("loan pool reads and risk constants decode", async () => {
   ]) {
     assertNumber(await call("loan", fn), `loan.${fn}`);
   }
-  // The recovered ABI reports creditScore as a state-changing payable helper
-  // with no return words; reachability is covered by the selector probe.
+  // The source-verified ABI: creditScore is a view returning uint256, and
+  // isLiquidatable returns (bool, string) while solvency returns 4 values.
   await call("loan", "creditScore", [DUMMY]);
-  assert.equal(typeof await call("loan", "isLiquidatable", [DUMMY]), "boolean");
-  assert.equal(typeof await call("loan", "solvency"), "string");
+  const liq = (await call("loan", "isLiquidatable", [DUMMY])) as unknown[];
+  assert.equal(typeof liq[0], "boolean");
+  const solv = (await call("loan", "solvency")) as unknown[];
+  assert.equal(solv.length, 4);
 });
 
 test("POS registry, verifier and replay-protection reads decode", async () => {

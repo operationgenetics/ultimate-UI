@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { usePublicClient } from "wagmi";
 import type { Address, AbiFunction, Hex } from "viem";
 import { getContractAbi, decodeResult, encodeCall, functionSelector, isPlaceholderFn } from "@/lib/abi-utils";
@@ -67,7 +68,30 @@ function functionLabel(fn: AbiFunction) {
 }
 
 export function FunctionConsole({ initialContract = "obs" }: { initialContract?: ContractKey }) {
-  const [contract, setContract] = useState<ContractKey>(initialContract);
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const requested = searchParams.get("contract");
+  const contract = CONTRACT_LIST.some((item) => item.key === requested)
+    ? (requested as ContractKey)
+    : initialContract;
+  return (
+    <FunctionConsoleView
+      key={contract}
+      contract={contract}
+      onSelectContract={(next) =>
+        router.replace(`/console?contract=${next}`, { scroll: false })
+      }
+    />
+  );
+}
+
+function FunctionConsoleView({
+  contract,
+  onSelectContract,
+}: {
+  contract: ContractKey;
+  onSelectContract: (next: ContractKey) => void;
+}) {
   const [selected, setSelected] = useState("");
   const [values, setValues] = useState<string[]>([]);
   const [ethValue, setEthValue] = useState("");
@@ -84,31 +108,14 @@ export function FunctionConsole({ initialContract = "obs" }: { initialContract?:
   const fn = functions.find((f) => functionLabel(f) === selected) ?? functions[0];
   const selector = fn ? functionSelector(contract, fn.name) : "0x";
 
-  const chooseContract = (next: ContractKey) => {
-    setContract(next);
-    setSelected("");
-    setValues([]);
-    setResult(undefined);
-    setReadError("");
-  };
   const chooseFunction = (label: string) => {
     setSelected(label);
     const next = functions.find((f) => functionLabel(f) === label);
     setValues(next?.inputs.map(() => "") ?? []);
     setResult(undefined);
     setReadError("");
+    action.reset();
   };
-
-  // Reading the query string in an effect keeps the route prerenderable under
-  // Next 16 Cache Components while preserving /console?contract=loan links.
-  useEffect(() => {
-    const requested = new URLSearchParams(window.location.search).get("contract");
-    if (CONTRACT_LIST.some((item) => item.key === requested)) {
-      const timer = window.setTimeout(() => chooseContract(requested as ContractKey), 0);
-      return () => window.clearTimeout(timer);
-    }
-    return undefined;
-  }, []);
 
   // Parse/encode errors are surfaced and block execution — never send empty
   // calldata silently, and never crash the render on a half-typed integer.
@@ -169,7 +176,7 @@ export function FunctionConsole({ initialContract = "obs" }: { initialContract?:
             {CONTRACT_LIST.map((item) => (
               <button
                 key={item.key}
-                onClick={() => chooseContract(item.key)}
+                onClick={() => onSelectContract(item.key)}
                 className={`w-full rounded-lg px-3 py-2 text-left text-sm transition ${contract === item.key ? "bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/30" : "text-ink-300 hover:bg-ink-800"}`}
               >
                 <div className="font-semibold">{item.short}</div>

@@ -64,9 +64,9 @@ zero/dummy arguments; view functions use `eth_call` and writes use
 `eth_estimateGas`. It never broadcasts a transaction. The report is written to
 `reverse-engineering/chain-probe-report.json`.
 
-Latest probe: **750 functions**, **616 successful**, **134 reverted under safe
+Latest probe: **774 functions**, **635 successful**, **139 reverted under safe
 zero/dummy inputs**, **0 unsupported**, and **0 selectors absent from runtime
-bytecode** (Arbitrum block `535234055`).
+bytecode** (Arbitrum block `535381813`).
 
 ## Backend indexer
 

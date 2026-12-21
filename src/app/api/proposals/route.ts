@@ -1,7 +1,10 @@
 import { NextResponse, connection } from "next/server";
 import { ensureFresh } from "@/lib/indexer";
 import { getDb } from "@/lib/db";
-import { apiError, parseLimit, parseOffset } from "@/lib/api-utils";
+import { CONTRACT_LIST } from "@/lib/contracts";
+import { ApiError, apiError, parseLimit, parseOffset } from "@/lib/api-utils";
+
+const CONTRACT_KEYS = new Set(CONTRACT_LIST.map((c) => c.key as string));
 
 /**
  * GET /api/proposals?contract=bee&limit=50&offset=0
@@ -14,6 +17,9 @@ export async function GET(request: Request) {
     await connection();
     const url = new URL(request.url);
     const contract = url.searchParams.get("contract");
+    if (contract && !CONTRACT_KEYS.has(contract)) {
+      throw new ApiError(`Unknown contract: ${contract}`);
+    }
     const limit = parseLimit(url.searchParams.get("limit"), 100);
     const offset = parseOffset(url.searchParams.get("offset"));
 

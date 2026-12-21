@@ -4,7 +4,7 @@ import { getServerClient } from "@/lib/chain";
 import { ensureFresh } from "@/lib/indexer";
 import { getDb } from "@/lib/db";
 import { decodeResult, encodeCall } from "@/lib/abi-utils";
-import { CONTRACT_LIST } from "@/lib/contracts";
+import { CONTRACTS } from "@/lib/contracts";
 import { apiError } from "@/lib/api-utils";
 
 export async function GET() {
@@ -60,7 +60,7 @@ export async function GET() {
     const read = async (fn: string, args: readonly unknown[] = []) => {
       try {
         const res = await client.call({
-          to: CONTRACT_LIST[0].address,
+          to: CONTRACTS.obs.address,
           data: encodeCall("obs", fn, args),
         });
         return res.data ? decodeResult("obs", fn, res.data as Hex) : undefined;
@@ -100,7 +100,7 @@ export async function GET() {
 
     const daoSummaries = proposalRows.map((p) => ({
       ...p,
-      name: CONTRACT_LIST.find((c) => c.key === p.contract)?.short ?? p.contract,
+      name: CONTRACTS[p.contract as keyof typeof CONTRACTS]?.short ?? p.contract,
     }));
 
     return NextResponse.json({

@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useState } from "react";
-import { useQuery, type UseQueryOptions } from "@tanstack/react-query";
+import { useCallback, useEffect, useState } from "react";
+import { useQuery, useQueryClient, type UseQueryOptions } from "@tanstack/react-query";
 import {
   useAccount,
   useChainId,
@@ -109,6 +109,7 @@ export function useAction(): ActionState {
   const chainId = useChainId();
   const { address, isConnected } = useAccount();
   const { sendTransactionAsync } = useSendTransaction();
+  const queryClient = useQueryClient();
   const [hash, setHash] = useState<Hex | undefined>();
   const [error, setError] = useState<string | undefined>();
   const [isPending, setPending] = useState(false);
@@ -118,9 +119,18 @@ export function useAction(): ActionState {
     query: { enabled: !!hash },
   });
 
+  // Once a transaction is mined successfully, refresh every active read so
+  // balances, allowances and vault state reflect the new on-chain state.
+  useEffect(() => {
+    if (receipt?.status === "success") {
+      void queryClient.invalidateQueries();
+    }
+  }, [receipt?.status, queryClient]);
+
   const write = useCallback(
     async (input: ActionInput) => {
       setError(undefined);
+      setHash(undefined);
       const to = input.to ?? CONTRACTS[input.contract].address;
       const data = input.data ?? encodeCall(input.contract, input.fn, input.args ?? []);
       const value = input.value ?? 0n;

@@ -7,7 +7,7 @@ import { RPC_URL } from "./contracts";
  * INDEXER_RPC_URL lets the backend use a dedicated/private RPC without
  * exposing it to the browser bundle; falls back to the public endpoint.
  */
-const SERVER_RPC = process.env.INDEXER_RPC_URL ?? RPC_URL;
+const SERVER_RPC = process.env.INDEXER_RPC_URL?.trim() || RPC_URL;
 
 let client: PublicClient | undefined;
 

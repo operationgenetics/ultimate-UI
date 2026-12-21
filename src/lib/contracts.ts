@@ -3,7 +3,8 @@ import type { Address } from "viem";
 /** The single chain every contract in this app lives on. */
 export const CHAIN_ID = 42161;
 export const CHAIN_NAME = "Arbitrum One";
-export const RPC_URL = process.env.NEXT_PUBLIC_RPC_URL ?? "https://arb1.arbitrum.io/rpc";
+const envRpc = process.env.NEXT_PUBLIC_RPC_URL?.trim();
+export const RPC_URL = envRpc || "https://arb1.arbitrum.io/rpc";
 export const EXPLORER = "https://arbiscan.io";
 
 /** IPFS helper — used for the LP / monthly-voting token artwork. */

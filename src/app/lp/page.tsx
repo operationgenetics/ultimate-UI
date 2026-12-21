@@ -19,7 +19,7 @@ function LpActions() {
   const [amount, setAmount] = useState("");
   const amountWei = toWei(amount);
   const { data: obsBalance } = useRead<bigint>("obs", "balanceOf", [address ?? CONTRACTS.dac.address]);
-  const { data: allowance, refetch: refetchAllowance } = useRead<bigint>("obs", "allowance", [address ?? CONTRACTS.dac.address, CONTRACTS.dac.address]);
+  const { data: allowance } = useRead<bigint>("obs", "allowance", [address ?? CONTRACTS.dac.address, CONTRACTS.dac.address]);
   const approve = useAction();
   const deposit = useAction();
   const join = useAction();
@@ -34,7 +34,7 @@ function LpActions() {
       to: CONTRACTS.obs.address,
       data: encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [CONTRACTS.dac.address, amountWei] }),
     });
-    void refetchAllowance();
+    // The allowance read is invalidated automatically when the receipt confirms.
   };
 
   return (
@@ -60,7 +60,7 @@ function LpActions() {
           <button className="btn btn-ghost" disabled={!amountWei || approve.isPending} onClick={() => void approveObs()}>{needsApproval ? "1 · Approve OBS" : "✓ Approved"}</button>
           <button className="btn btn-primary" disabled={!amountWei || needsApproval || deposit.isPending} onClick={() => void deposit.write({ contract: "dac", fn: "depositOBS", args: [amountWei] })}>{deposit.isPending ? "Depositing…" : "2 · Deposit OBS"}</button>
         </div>
-        <button className="btn btn-ghost w-full" disabled={claim.isPending} onClick={() => void claim.write({ contract: "dac", fn: "Unresolved_cd19ffc4" })}>{claim.isPending ? "Claiming…" : "Claim this month&apos;s LP"}</button>
+        <button className="btn btn-ghost w-full" disabled={claim.isPending} onClick={() => void claim.write({ contract: "dac", fn: "Unresolved_cd19ffc4" })}>{claim.isPending ? "Claiming…" : "Claim this month's LP"}</button>
       </div>
       <ActionBanner {...join} onReset={join.reset} successText="DAC membership recorded" />
       <ActionBanner {...approve} onReset={approve.reset} successText="OBS allowance updated" />

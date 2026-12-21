@@ -1,7 +1,10 @@
 import { NextResponse, connection } from "next/server";
 import { ensureFresh } from "@/lib/indexer";
 import { getDb } from "@/lib/db";
-import { apiError, escapeLike, parseLimit, parseOffset } from "@/lib/api-utils";
+import { CONTRACT_LIST } from "@/lib/contracts";
+import { ApiError, apiError, escapeLike, parseLimit, parseOffset } from "@/lib/api-utils";
+
+const CONTRACT_KEYS = new Set(CONTRACT_LIST.map((c) => c.key as string));
 
 /**
  * GET /api/events
@@ -28,7 +31,10 @@ export async function GET(request: Request) {
     const contracts = (contract ?? "")
       .split(",")
       .map((c) => c.trim())
-      .filter((c) => /^[a-z0-9_-]{1,32}$/i.test(c));
+      .filter(Boolean);
+    for (const c of contracts) {
+      if (!CONTRACT_KEYS.has(c)) throw new ApiError(`Unknown contract: ${c}`);
+    }
     if (contracts.length === 1) {
       where.push("contract = ?");
       params.push(contracts[0]);
