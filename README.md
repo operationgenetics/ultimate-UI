@@ -4,6 +4,7 @@ Production-ready control surface for the live OBS / Obscura ecosystem on
 **Arbitrum One (chain ID 42161)**:
 
 - OBS ERC-20 + DAI bonding curve + delegated voting
+- Send & receive: QR generation, camera QR scanning, DAO vault recipients
 - PQC WOTS+ verifier and consent-proof lab
 - OBS lending market
 - Point-of-sale merchant registry
@@ -75,6 +76,7 @@ Offline tests (no RPC needed):
 
 ```bash
 pnpm test:db    # SQLite transfer/leaderboard query regressions
+pnpm test:qr    # QR / EIP-681 payload parsing (camera scanner)
 pnpm test:wots  # frozen WOTS+ derivation/signature vectors
 ``` The report is written to
 `reverse-engineering/chain-probe-report.json`.

@@ -166,7 +166,7 @@ export default function LpPage() {
             <h2 className="mt-1 text-2xl font-bold text-ink-50">DAC LP</h2>
             <p className="mt-1 max-w-2xl text-sm leading-6 text-ink-300">The on-chain balance is read from <span className="mono text-fuchsia-200">lpBalances(address)</span>. Artwork CID: <span className="mono break-all text-xs text-ink-400">{LP_IMAGE_CID}</span></p>
           </div>
-          <a className="btn btn-ghost sm:ml-auto" href={`https://ipfs.io/ipfs/${LP_IMAGE_CID}`} target="_blank" rel="noreferrer">Open artwork ↗</a>
+          <a className="btn btn-ghost sm:ml-auto" href={LP_IMAGE_URL} target="_blank" rel="noreferrer">Open artwork ↗</a>
         </div>
       </div>
 

@@ -8,13 +8,14 @@ const staticExport = process.env.STATIC_EXPORT === "1";
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   output: staticExport ? "export" : "standalone",
+  // The full type check runs as its own gate (`tsc --noEmit`, also `pnpm lint`).
+  // Static export always skips Next's duplicate check; SKIP_TYPE_CHECK=1 allows
+  // the server build to do the same on memory-constrained machines/CI sandboxes.
+  typescript: { ignoreBuildErrors: staticExport || process.env.SKIP_TYPE_CHECK === "1" },
   ...(staticExport
     ? {
         // Emit /route/index.html so directory-index gateways resolve routes.
         trailingSlash: true,
-        // The sandbox/CI type check runs separately (`tsc --noEmit`); skipping
-        // Next's duplicate check keeps the export build within memory limits.
-        typescript: { ignoreBuildErrors: true },
       }
     : {
         // Static export has no request-time server (see Next static-exports guide).
@@ -28,7 +29,7 @@ const nextConfig: NextConfig = {
                 { key: "X-Content-Type-Options", value: "nosniff" },
                 { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
                 { key: "X-Frame-Options", value: "DENY" },
-                { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+                { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=()" },
               ],
             },
           ];

@@ -1,13 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { useAccount } from "wagmi";
+import { useAccount, useBlock } from "wagmi";
 import { Card, LinkPill, PageHeader, Row, SectionTitle, Stat, StatGrid } from "@/components/ui";
 import { CONTRACTS } from "@/lib/contracts";
 import { useAction, useReadMany } from "@/lib/hooks";
 import { loanPkHashFor } from "@/lib/wots";
 import type { Address } from "viem";
 import { fmt, shortAddr } from "@/lib/format";
+import { ActionBanner } from "@/components/ui";
 
 const zeroAddr = "0x0000000000000000000000000000000000000000";
 
@@ -118,21 +119,76 @@ function CorralPqcControls({ master, pqcVerifier, robotReady, sealed }: { master
   );
 }
 
-/** OBS verifier timelock state (currently locked: pqVerifier is unset). */
-function ObsPqcState({ pqVerifier, pending, activation }: { pqVerifier?: unknown; pending?: unknown; activation?: unknown }) {
+/** OBS verifier timelock state + the three signed entry points. */
+function ObsPqcControls({ pqVerifier, pending, activation }: { pqVerifier?: unknown; pending?: unknown; activation?: unknown }) {
+  const { address } = useAccount();
+  const action = useAction();
+  const [newVerifier, setNewVerifier] = useState<string>(CONTRACTS.wots.address);
+  // On-chain clock (no Date.now during render): timelock comparisons use the
+  // latest Arbitrum block timestamp once a pending verifier exists.
+  const { data: block } = useBlock({ watch: true });
+
+  const verifierAddr = addrOr(pqVerifier);
+  const pendingAddr = addrOr(pending);
+  const isZero = (a: string) => a.toLowerCase() === zeroAddr;
+  // The decompiled bytecode requires msg.sender == pqVerifier for schedule/cancel.
+  const isVerifier = !!address && !isZero(verifierAddr) && address.toLowerCase() === verifierAddr.toLowerCase();
+  const activationTs = typeof activation === "bigint" ? activation : 0n;
+  const nowTs = block?.timestamp ?? 0n;
+  const pendingSet = !isZero(pendingAddr);
+  const canFinalize = pendingSet && activationTs > 0n && nowTs >= activationTs;
+  const wait = activationTs > nowTs ? activationTs - nowTs : 0n;
+
   return (
     <Card>
-      <SectionTitle>Observarium verifier schedule</SectionTitle>
-      <Row k="pqVerifier" v={<span className="mono text-xs">{addrOr(pqVerifier)}</span>} />
-      <Row k="Pending verifier" v={addrOr(pending)} />
-      <Row k="Activation timestamp" v={fmt(typeof activation === "bigint" ? activation : 0n, 0, 0)} />
+      <SectionTitle right={<span className="chip chip-warn">wallet-signed</span>}>OBS PQC permanence</SectionTitle>
+      <Row k="pqVerifier" v={<span className="mono text-xs">{verifierAddr}</span>} />
+      <Row k="Pending verifier" v={<span className="mono text-xs">{pendingAddr}</span>} />
+      <Row k="Activation timestamp" v={fmt(activationTs, 0, 0)} />
+      <Row k="Timelock remaining" v={pendingSet ? (wait > 0n ? `${fmt(wait, 0, 0)}s` : "elapsed") : "no pending verifier"} />
+
+      <div className="mt-4 space-y-2">
+        <label className="block">
+          <span className="label">WOTS+ verifier address</span>
+          <input className="input mt-1.5" value={newVerifier} onChange={(e) => setNewVerifier(e.target.value.trim())} spellCheck={false} />
+        </label>
+        <button
+          className="btn btn-violet w-full"
+          disabled={!isVerifier || !/^0x[0-9a-fA-F]{40}$/.test(newVerifier) || action.isPending}
+          onClick={() => void action.write({ contract: "obs", fn: "Unresolved_c3893d54", args: [newVerifier] })}
+        >
+          1 · Schedule verifier (caller must be pqVerifier)
+        </button>
+        <button
+          className="btn btn-danger w-full"
+          disabled={!isVerifier || !pendingSet || action.isPending}
+          onClick={() => void action.write({ contract: "obs", fn: "Unresolved_4f9b281e", args: [] })}
+        >
+          2 · Cancel pending verifier
+        </button>
+        <button
+          className="btn btn-primary w-full"
+          disabled={!canFinalize || action.isPending}
+          onClick={() => void action.write({ contract: "obs", fn: "Unresolved_87aa8799", args: [] })}
+        >
+          3 · Finalize after 7-day timelock
+        </button>
+      </div>
+      <ActionBanner {...action} onReset={action.reset} successText="Verifier transaction confirmed" />
+
       <div className="mt-3 rounded-xl border border-ink-800 bg-ink-950/40 p-3 text-xs leading-5 text-ink-500">
-        The schedule/cancel/finalize selectors are <span className="mono">0xc3893d54</span>,{" "}
-        <span className="mono">0x4f9b281e</span>, <span className="mono">0x87aa8799</span>. The
-        schedule/cancel entry points require the caller to be the current{" "}
-        <span className="mono">pqVerifier</span>, which is currently zero, so no EOA can schedule.
-        Finalize becomes available only after a pending verifier is scheduled and the 7-day
-        timelock (<span className="mono">Unresolved_b1c8fffb</span>) elapses.
+        {isZero(verifierAddr) ? (
+          <>
+            <span className="text-amber-300">pqVerifier is unset (zero)</span>, and the bytecode requires
+            the caller to <em>be</em> pqVerifier for schedule/cancel. No wallet can satisfy that today,
+            so the buttons stay disabled until contract logic sets a verifier.
+          </>
+        ) : (
+          <>Schedule/cancel are callable only by the wallet at pqVerifier ({shortAddr(verifierAddr, 6)}).</>
+        )}{" "}
+        Finalize is only valid after a pending verifier is scheduled and the 7-day timelock
+        (<span className="mono">Unresolved_b1c8fffb</span>) elapses. Nothing here is a UI switch:
+        each step is a signed on-chain transaction, and permanence depends on the deployed contract logic.
       </div>
     </Card>
   );
@@ -216,7 +272,7 @@ export default function PqcPage() {
           robotReady={corral?.robotConfigured === true}
           sealed={corral?.sealedForever === true}
         />
-        <ObsPqcState pqVerifier={obs?.pqVerifier} pending={obs?.Unresolved_4d4dc1c4} activation={obs?.Unresolved_b1c8fffb} />
+        <ObsPqcControls pqVerifier={obs?.pqVerifier} pending={obs?.Unresolved_4d4dc1c4} activation={obs?.Unresolved_b1c8fffb} />
         <IskonPqcState
           verifier={iskon?.obsWotsVerifier}
           robot={iskon?.connectedRoomieRobotAddress}

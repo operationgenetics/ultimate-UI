@@ -17,12 +17,19 @@ const envApiBase = process.env.NEXT_PUBLIC_API_BASE_URL?.trim();
 export const API_BASE = envApiBase ? envApiBase.replace(/\/+$/, "") : "";
 export const apiUrl = (path: string) => `${API_BASE}${path}`;
 
-/** IPFS helper — used for the LP / monthly-voting token artwork. */
+/** IPFS helper — used for token artwork. */
 export const LP_IMAGE_CID = "bafybeibwefcd3zidp4echnjpjd4xtepif7fivxpp3dsvtlxvxoum5z7jqu";
 export const LP_IMAGE_IPFS = `ipfs://${LP_IMAGE_CID}`;
-export const ipfsUrl = (cid: string, gateway = "https://ipfs.io/ipfs/") =>
+/** Pinata gateway serving the ecosystem artwork. */
+export const IPFS_GATEWAY = "https://green-absolute-impala-226.mypinata.cloud/ipfs/";
+export const ipfsUrl = (cid: string, gateway = IPFS_GATEWAY) =>
   `${gateway}${cid}`;
 export const LP_IMAGE_URL = ipfsUrl(LP_IMAGE_CID);
+
+/** OBS (Obscura) token artwork on IPFS. */
+export const OBS_IMAGE_CID = "bafybeiecpsmhrbrw75xd2did3fhwp4ybgetah7lu3v3wy6vgrogarbq2lq";
+export const OBS_IMAGE_IPFS = `ipfs://${OBS_IMAGE_CID}`;
+export const OBS_IMAGE_URL = ipfsUrl(OBS_IMAGE_CID);
 
 export type ContractKey =
   | "obs"

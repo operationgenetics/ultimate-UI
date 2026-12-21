@@ -8,6 +8,7 @@ import { DAOS } from "@/lib/contracts";
 const LINKS = [
   { href: "/", label: "Dashboard" },
   { href: "/token", label: "OBS Token" },
+  { href: "/send", label: "Send" },
   { href: "/daos", label: "DAOs" },
   { href: "/lp", label: "LP Voting" },
   { href: "/loans", label: "Lending" },

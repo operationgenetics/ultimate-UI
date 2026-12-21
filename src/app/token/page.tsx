@@ -2,10 +2,11 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { encodeFunctionData, parseUnits, type Hex } from "viem";
 import { useAccount, useReadContract } from "wagmi";
 import { ActionBanner, Card, Field, PageHeader, Row, SectionTitle, Stat, StatGrid, Tabs } from "@/components/ui";
-import { CONTRACTS } from "@/lib/contracts";
+import { CONTRACTS, OBS_IMAGE_CID, OBS_IMAGE_URL } from "@/lib/contracts";
 import { useAction, useRead, useReadMany } from "@/lib/hooks";
 import { fmt, bytesToString, shortAddr } from "@/lib/format";
 import { ARB_DAI, erc20Abi } from "@/lib/external";
@@ -237,7 +238,14 @@ export default function TokenPage() {
   return (
     <div>
       <PageHeader
-        title="OBS token terminal"
+        title={
+          <span className="flex items-center gap-3">
+            <span className="relative inline-block h-8 w-8 shrink-0 overflow-hidden rounded-full border border-ink-700">
+              <Image src={OBS_IMAGE_URL} alt="OBS token artwork" fill sizes="32px" className="object-cover" unoptimized />
+            </span>
+            OBS token terminal
+          </span>
+        }
         subtitle="Obscura is the ecosystem asset: a capped ERC-20 with DAI bonding-curve minting, exits, permit approvals and delegated voting."
         right={
           <a className="btn btn-ghost btn-sm" href={`https://arbiscan.io/address/${CONTRACTS.obs.address}`} target="_blank" rel="noreferrer">
@@ -303,6 +311,7 @@ export default function TokenPage() {
             <Row k="OBS" v={<span className="mono text-xs">{CONTRACTS.obs.address}</span>} />
             <Row k="DAI" v={<span className="mono text-xs">{ARB_DAI}</span>} />
             <Row k="PQC verifier" v={<span className="mono text-xs">{String(data?.pqVerifier ?? "linked on-chain")}</span>} />
+            <Row k="Token image" v={<span className="mono text-xs">{OBS_IMAGE_CID}</span>} />
             <p className="mt-5 text-xs leading-5 text-ink-500">
               Reads are decoded against the recovered ABI. Unresolved bytecode selectors
               are preserved and called by their exact 4-byte selector.
