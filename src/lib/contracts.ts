@@ -39,7 +39,8 @@ export interface ContractMeta {
   href?: string;
 }
 
-export const CONTRACTS: Record<ContractKey, ContractMeta> = {
+/** Canonical Arbitrum One deployments. Addresses can be overridden per contract via env (see below). */
+const CONTRACTS_BASE: Record<ContractKey, ContractMeta> = {
   obs: {
     key: "obs",
     name: "Obscura (OBS)",
@@ -162,6 +163,42 @@ export const CONTRACTS: Record<ContractKey, ContractMeta> = {
     href: "/daos/ant",
   },
 };
+
+/** Validate an address override; bad values are ignored (with a warning) rather than breaking the app. */
+function envAddress(name: string, value: string | undefined): Address | undefined {
+  const v = value?.trim();
+  if (!v) return undefined;
+  if (!/^0x[0-9a-fA-F]{40}$/.test(v)) {
+    console.warn(`[contracts] ignoring invalid ${name}="${v}" (expected 0x + 40 hex chars)`);
+    return undefined;
+  }
+  return v as Address;
+}
+
+// NEXT_PUBLIC_* values must be referenced statically: Next inlines them at
+// build time, so a dynamic process.env[...] lookup would be undefined in the
+// browser bundle.
+const ENV_ADDRESSES: Partial<Record<ContractKey, Address>> = {
+  obs: envAddress("NEXT_PUBLIC_OBS_ADDRESS", process.env.NEXT_PUBLIC_OBS_ADDRESS),
+  wots: envAddress("NEXT_PUBLIC_WOTS_ADDRESS", process.env.NEXT_PUBLIC_WOTS_ADDRESS),
+  loan: envAddress("NEXT_PUBLIC_LOAN_ADDRESS", process.env.NEXT_PUBLIC_LOAN_ADDRESS),
+  bee: envAddress("NEXT_PUBLIC_BEE_ADDRESS", process.env.NEXT_PUBLIC_BEE_ADDRESS),
+  pos: envAddress("NEXT_PUBLIC_POS_ADDRESS", process.env.NEXT_PUBLIC_POS_ADDRESS),
+  corral: envAddress("NEXT_PUBLIC_CORRAL_ADDRESS", process.env.NEXT_PUBLIC_CORRAL_ADDRESS),
+  grow: envAddress("NEXT_PUBLIC_GROW_ADDRESS", process.env.NEXT_PUBLIC_GROW_ADDRESS),
+  iskon: envAddress("NEXT_PUBLIC_ISKON_ADDRESS", process.env.NEXT_PUBLIC_ISKON_ADDRESS),
+  dac: envAddress("NEXT_PUBLIC_DAC_ADDRESS", process.env.NEXT_PUBLIC_DAC_ADDRESS),
+  forest: envAddress("NEXT_PUBLIC_FOREST_ADDRESS", process.env.NEXT_PUBLIC_FOREST_ADDRESS),
+  ant: envAddress("NEXT_PUBLIC_ANT_ADDRESS", process.env.NEXT_PUBLIC_ANT_ADDRESS),
+};
+
+/** Contract registry with env overrides applied: NEXT_PUBLIC_<KEY>_ADDRESS wins over the default. */
+export const CONTRACTS: Record<ContractKey, ContractMeta> = Object.fromEntries(
+  (Object.entries(CONTRACTS_BASE) as [ContractKey, ContractMeta][]).map(([key, meta]) => [
+    key,
+    { ...meta, address: ENV_ADDRESSES[key] ?? meta.address },
+  ]),
+) as Record<ContractKey, ContractMeta>;
 
 export const CONTRACT_LIST = Object.values(CONTRACTS);
 

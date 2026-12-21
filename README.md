@@ -19,6 +19,14 @@ The canonical address registry is in `src/lib/contracts.ts`. The ABI/source
 recovery artifacts are in `reverse-engineering/`. All contracts are on
 Arbitrum One.
 
+RPC and contract addresses are env-configurable: `NEXT_PUBLIC_RPC_URL` for the
+browser, `INDEXER_RPC_URL` for the backend, and per-contract overrides
+`NEXT_PUBLIC_<KEY>_ADDRESS` (e.g. `NEXT_PUBLIC_OBS_ADDRESS`,
+`NEXT_PUBLIC_BEE_ADDRESS`; full list in `.env.example`). Unset values fall back
+to the canonical deployments; malformed addresses are ignored with a warning.
+`NEXT_PUBLIC_*` values are inlined at build time, so rebuild after changing
+them.
+
 The source was not verified by the explorer. ABI entries named
 `Unresolved_<selector>` are preserved intentionally: the app calls them using
 their real recorded 4-byte selector rather than guessing a function name.
