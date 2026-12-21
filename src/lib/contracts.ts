@@ -7,6 +7,16 @@ const envRpc = process.env.NEXT_PUBLIC_RPC_URL?.trim();
 export const RPC_URL = envRpc || "https://arb1.arbitrum.io/rpc";
 export const EXPLORER = "https://arbiscan.io";
 
+/**
+ * Base URL for the indexer JSON API. Empty means same origin (the default when
+ * the UI and the indexer run together on one Node host). A static export
+ * hosted on IPFS/ENS has no /api routes, so it must set
+ * NEXT_PUBLIC_API_BASE_URL to an external indexer.
+ */
+const envApiBase = process.env.NEXT_PUBLIC_API_BASE_URL?.trim();
+export const API_BASE = envApiBase ? envApiBase.replace(/\/+$/, "") : "";
+export const apiUrl = (path: string) => `${API_BASE}${path}`;
+
 /** IPFS helper — used for the LP / monthly-voting token artwork. */
 export const LP_IMAGE_CID = "bafybeibwefcd3zidp4echnjpjd4xtepif7fivxpp3dsvtlxvxoum5z7jqu";
 export const LP_IMAGE_IPFS = `ipfs://${LP_IMAGE_CID}`;

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card, Empty, PageHeader, SectionTitle, Stat, StatGrid, Tabs } from "@/components/ui";
-import { CONTRACTS, DAO_KEYS } from "@/lib/contracts";
+import { CONTRACTS, DAO_KEYS, apiUrl } from "@/lib/contracts";
 import { fmt, shortAddr } from "@/lib/format";
 
 type EventItem = {
@@ -21,7 +21,7 @@ function useApi<T>(url: string) {
   return useQuery<T>({
     queryKey: ["api", url],
     queryFn: async () => {
-      const r = await fetch(url);
+      const r = await fetch(apiUrl(url));
       if (!r.ok) throw new Error(await r.text());
       return r.json() as Promise<T>;
     },
@@ -212,7 +212,7 @@ export default function ActivityPage() {
     setSyncing(true);
     setSyncMsg("");
     try {
-      const r = await fetch("/api/sync", { method: "POST" });
+      const r = await fetch(apiUrl("/api/sync"), { method: "POST" });
       const j = (await r.json()) as { ok: boolean; error?: string; scanned?: number; logs?: number };
       setSyncMsg(j.ok ? `Synced ${j.scanned ?? 0} blocks · ${j.logs ?? 0} new events` : (j.error ?? "Sync failed"));
       await queryClient.invalidateQueries({ queryKey: ["api"] });
@@ -225,7 +225,7 @@ export default function ActivityPage() {
 
   return (
     <div>
-      <PageHeader title="Protocol activity" subtitle="Indexed events, transfers, proposals and votes from every live deployment. The API also supports filters for your own analytics stack." right={<a className="btn btn-ghost btn-sm" href="/api/status" target="_blank" rel="noreferrer">Open API ↗</a>} />
+      <PageHeader title="Protocol activity" subtitle="Indexed events, transfers, proposals and votes from every live deployment. The API also supports filters for your own analytics stack." right={<a className="btn btn-ghost btn-sm" href={apiUrl("/api/status")} target="_blank" rel="noreferrer">Open API ↗</a>} />
       <IndexerCard />
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
         <Tabs

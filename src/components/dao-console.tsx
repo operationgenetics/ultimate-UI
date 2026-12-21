@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useAccount } from "wagmi";
 import { parseUnits } from "viem";
 import { getContractAbi } from "@/lib/abi-utils";
-import { CONTRACTS, type ContractKey } from "@/lib/contracts";
+import { CONTRACTS, apiUrl, type ContractKey } from "@/lib/contracts";
 import { useAction, useRead, useReadMany } from "@/lib/hooks";
 import { fmt, shortAddr, unwrapBytes } from "@/lib/format";
 import {
@@ -162,7 +162,7 @@ function Proposals({ dao }: { dao: ContractKey }) {
   const { data, isLoading, error } = useQuery({
     queryKey: ["proposals", dao],
     queryFn: async () => {
-      const r = await fetch(`/api/proposals?contract=${dao}&limit=50`);
+      const r = await fetch(apiUrl(`/api/proposals?contract=${dao}&limit=50`));
       if (!r.ok) throw new Error("Indexer unavailable");
       return (await r.json()) as { items: Array<Record<string, unknown>>; total: number };
     },

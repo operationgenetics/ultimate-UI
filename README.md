@@ -172,6 +172,26 @@ user, stores SQLite in the `/data` volume, and has a healthcheck on
 build args, not runtime env. `.dockerignore` keeps `.env*`, the local DB,
 `node_modules` and `.next` out of the image.
 
+### Static export for IPFS / ENS (decentralized hosting)
+
+The UI can be exported as a fully static site and hosted on content-addressed
+storage, with ENS pointing at it:
+
+```bash
+# The JSON API is server-only and is excluded from the export (the build
+# script parks it and restores it afterwards). Point the UI at an external
+# indexer if you want the Activity page to show history.
+NEXT_PUBLIC_API_BASE_URL=https://your-indexer.example.com pnpm build:static
+
+# out/ is plain HTML/CSS/JS: pin it to IPFS (Pinata, Fleek, 4EVERLAND, ...)
+# then set your ENS contenthash to ipfs://<CID> (served at <name>.eth.limo).
+```
+
+Wallet connect, live contract reads and every write flow work from the static
+site because they go straight to Arbitrum One through the RPC. Only the
+indexer-backed API pages need a backend. Set
+`NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` before building for mobile wallets.
+
 ## Safety
 
 - Never put a private key in this repository or an environment variable used

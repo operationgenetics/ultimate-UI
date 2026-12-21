@@ -40,6 +40,8 @@ yarn-error.log*
 
 # local cache
 /cache/
+# parked API routes during a static export build (scripts/build-static.mjs)
+/src/.api-server-only/
 
 # vercel
 .vercel
