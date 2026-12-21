@@ -1,0 +1,39 @@
+# One-command production deployment of the Ultimate UI (Arbitrum One).
+#
+#   docker compose up -d --build
+#
+# NEXT_PUBLIC_* values are inlined at build time: put them in .env (see
+# .env.example) or export them before running compose. The SQLite indexer
+# lives in the named volume, so it survives container rebuilds/restarts.
+services:
+  ultimate-ui:
+    build:
+      context: .
+      args:
+        NEXT_PUBLIC_RPC_URL: ${NEXT_PUBLIC_RPC_URL:-https://arb1.arbitrum.io/rpc}
+        NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID: ${NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID:-}
+    image: ultimate-ui
+    ports:
+      - "3000:3000"
+    environment:
+      # Optional dedicated/private RPC for the backend indexer (never shipped
+      # to the browser bundle).
+      INDEXER_RPC_URL: ${INDEXER_RPC_URL:-}
+      # Optional shared secret protecting /api/sync.
+      INDEXER_SYNC_SECRET: ${INDEXER_SYNC_SECRET:-}
+    volumes:
+      - ultimate-data:/data
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/api/status?fresh=0').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+
+volumes:
+  ultimate-data:

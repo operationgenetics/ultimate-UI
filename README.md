@@ -61,7 +61,14 @@ pnpm probe
 presence, OBS supply/price/cap invariants, WOTS constants, lending reads, POS
 state and DAO counters. `probe` calls every recovered ABI function with safe
 zero/dummy arguments; view functions use `eth_call` and writes use
-`eth_estimateGas`. It never broadcasts a transaction. The report is written to
+`eth_estimateGas`. It never broadcasts a transaction.
+
+Offline tests (no RPC needed):
+
+```bash
+pnpm test:db    # SQLite transfer/leaderboard query regressions
+pnpm test:wots  # frozen WOTS+ derivation/signature vectors
+``` The report is written to
 `reverse-engineering/chain-probe-report.json`.
 
 Latest probe: **774 functions**, **635 successful**, **139 reverted under safe
@@ -133,6 +140,15 @@ Node 24+ (enforced via `engines`). Follow the head with `pnpm indexer --watch`,
 a cron hitting `/api/sync`, or the Activity page's “Sync now” button.
 
 ### Docker (standalone, non-root)
+
+One command with compose (build args read from `.env`, indexer data kept in a
+named volume):
+
+```bash
+docker compose up -d --build
+```
+
+Or manually:
 
 ```bash
 docker build \
