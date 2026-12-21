@@ -1,86 +1,192 @@
-# DAO backend audit — what needs fixing
+# DAO backend audit — per-DAO punch list
 
-Scope: the Node/SQLite indexer and the JSON API (`src/lib/indexer.ts`,
-`src/lib/governance.ts`, `src/lib/db.ts`, `src/app/api/*`), verified against
-the 11 live Arbitrum One deployments and bytecode-level audits.
+Scope: the Node/SQLite indexer and JSON API (`src/lib/indexer.ts`,
+`src/lib/governance.ts`, `src/lib/db.ts`, `src/app/api/*`) plus the DAO console
+(`src/components/dao-console.tsx`), checked against the live Arbitrum One
+deployments and bytecode-level audits.
 
-## High priority
+## DAOs
 
-### 1. Proposal status never changes
-Proposals are inserted with `status = 'open'` and nothing updates them when
-`ProposalFinalized` / `Executed` / `Canceled` events arrive (corral finalize,
-forest execute/timeout, ant cancel, dac finalize, …). `/api/proposals` will
-show every proposal as "open" forever.
-- Fix: handle lifecycle events in `src/lib/indexer.ts` and `UPDATE proposals
-  SET status = ? WHERE contract = ? AND proposal_id = ?`.
+- [Bee DAO](#bee-dao)
+- [Corral Farm DAO](#corral-farm-dao)
+- [USA Vertical Grow](#usa-vertical-grow)
+- [Off-Grid Iskon DAO](#off-grid-iskon-dao)
+- [DAC DAO](#dac-dao)
+- [Arizona Forestation DAO](#arizona-forestation-dao)
+- [Antarctica DAO](#antarctica-dao)
+- [Applies to every DAO](#applies-to-every-dao)
+- [Contract-limited (cannot be fixed in UI/backend)](#contract-limited-cannot-be-fixed-in-uibackend)
 
-### 2. Governance layouts are inferred, not proven
-`src/lib/governance.ts` assumes:
+---
 
-```
-creation: topics[1] = proposal id, topics[2] = actor, rest in data
-vote:     topics[1] = proposal id, topics[2] = voter,
-          data word 0 = support/direction, word 1 = weight
-```
+## Bee DAO
 
-The seven DAOs have emitted only 4 logs in total since deployment, none of
-them governance events, so the first real proposal/vote is the first chance
-to validate this. A wrong indexed/data split would file bad rows silently.
-- Fix: validate against the first real logs, or decode defensively (trust the
-  topic-derived id, leave weight/voter null when ambiguous).
+`0x8Ba629324dc888F0Ace5767fAE36C87e1F710a93` · funding DAO
 
-### 3. `/api/sync` has no rate limit
-Any caller can trigger repeated 1M-block scans against the public RPC.
-`INDEXER_SYNC_SECRET` exists but is optional.
-- Fix: make the secret mandatory in production, or add a cooldown.
+**Wrong / missing**
+- No membership function at all (no `joinDAO`): the Join card can never work.
+  Participation is by OBS deposit and per-address voting power.
+- Proposal creation is `Unresolved_9332b48f` with **10 positional args**
+  (4×uint256, address, 5×uint256) whose meaning is unrecovered; requires
+  ≥50e18 voting power. The UI can only link to the console.
+- Proposal-created event `0xc5872a20` has **no ABI inputs**, so the Activity
+  feed shows it without named args (indexing works via the topic decoder).
+- `Voted` is named in the ABI but the proposal lifecycle is not reflected:
+  executed proposals stay "open" in the API.
 
-## Medium
+**Fix**
+- Backend: update proposal status from `executeProposal`/project events.
+- UI: describe bee as an open funding DAO instead of a joinable one (done).
+- Optional: document `Unresolved_9332b48f` argument order from decompilation.
 
-### 4. ABI event entries are incomplete
-- grow: `0x7c2de587` (Voted) and `0x6c98a8c9` (ProposalCreated)
-- forest: `0x963980e3` (ProposalCreated)
-- ant: `0x4671ed81` (ProposalCreated) and `0x77a255f4` (VoteCast)
+---
 
-Topic decoding covers indexing, but the Activity feed shows them as
-`Event_<topic0>` with raw args instead of named events.
+## Corral Farm DAO
 
-### 5. forest's hidden create selector is missing from the ABI
-`0xf6d47661` exists in the bytecode (requires ≥50 monthly LP weight) but has
-no ABI entry, so the console cannot call it.
+`0xfb2822b86707ed4d4d50c9b5507e78f037bd528c` · monthly farm DAO
 
-### 6. ant's proposal counter is unattributed
-`proposalCount` is 0 on-chain and no external function was proven to
-increment it; the record writers `0x75cc4328` / `0x05b57c34` are admin-only.
+**Wrong / missing**
+- `joinDAO` is marked **payable in the ABI but the bytecode rejects any ETH
+  value** (empty revert). The UI now sends no value.
+- `ProposalCreated` is named in the ABI but the ABI says **all inputs are
+  non-indexed**, while the bytecode emits `LOG3` (2 indexed topics). Decoded
+  args (and therefore the indexed proposal id) may be **mis-mapped**.
+- Same risk for the shared `Voted(uint256,address,bool,uint256)` event.
+- Proposal lifecycle (`finalizeProposal`) is not reflected in the API status.
 
-### 7. Double insert path
-Logs that both decode via the ABI and match a governance topic are inserted
-twice (deduped by UNIQUE constraints, but wasteful and confusing).
+**Fix**
+- Backend: decode corral proposal/vote events by topic layout, not the ABI's
+  indexed flags; update status on finalize.
 
-## Low / scale
+---
 
-### 8. No test for `ingest()` itself
-Only the governance decoder has unit tests. A fixture-based ingest test with
-a temporary SQLite DB would catch regressions (like the reserved-word alias
-bug fixed earlier).
+## USA Vertical Grow
 
-### 9. Holder leaderboard is a full-table scan per request
-Fine at current scale; materialize it when transfer volume grows.
+`0xD8F809e73c0D65894CE5ca64Cea871dC8E9608e6` · grow-op DAO
 
-### 10. `ensureFresh` is capped at 100k blocks per request
-A fresh or lagging backend serves stale data until a backfill or repeated
-sync runs.
+**Wrong / missing**
+- Join is open and free (grants 100 voting weight) — works.
+- Proposal creation `Unresolved_35facf78(uint256,uint256)`: members only,
+  duration 1–30 days, burns 50 monthly LP.
+- **ABI is missing both governance events**: `0x6c98a8c9` (proposal
+  created) and `0x7c2de587` (voted). Indexing works only through the topic
+  decoder; the feed shows raw `Event_<topic0>`.
 
-## Deployment constraints (not bugs)
+**Fix**
+- Add those two event entries to the recovered ABI (or keep topic decoding).
+- Verify the positional layout on the first real event.
 
-- SQLite requires a persistent disk (Docker volume / Node host).
-- A fresh host needs `pnpm indexer` before serving traffic.
-- Static exports (IPFS/ENS) have no API at all; the UI must point at an
-  external indexer via `NEXT_PUBLIC_API_BASE_URL`.
+---
 
-## Contract-limited items (cannot be fixed in the UI/backend)
+## Off-Grid Iskon DAO
 
-- OBS `pqVerifier` cannot be enabled: `schedule`/`cancel` require
-  `msg.sender == pqVerifier` (currently zero) and `finalize` needs a
-  scheduled pending verifier.
-- iskon join needs master-controller approval; bee/ant have no membership.
-- ant proposal writes are admin-only.
+`0x065daAC1da822B884B2B96BBD92b6C8e23A0Db3e` · mutual-aid DAO
+
+**Wrong / missing**
+- **Join is blocked for normal users**: `joinDAO` reverts
+  `"Membership not approved"`, and `approveMember(address)` is
+  **master-controller only**. A wallet cannot join on its own.
+- Proposal creation `Unresolved_22e2e12d(uint256,uint256,uint256)`:
+  members only, burns 50 monthly LP.
+- `Voted(uint256,address,bool,uint256)` shares the corral signature and the
+  same indexed-flag risk.
+
+**Fix**
+- Product decision: have the master wallet approve members, or treat iskon
+  as invitation-only in the UI copy (done).
+- Backend: same topic-layout decode as corral.
+
+---
+
+## DAC DAO
+
+`0xb5FC8408ff9b2FAFb249D39C4c198d4C906F0DEC` · LP + milestone DAO
+
+**Wrong / missing**
+- Join is open and free (grants 100 LP); `depositOBS` adds LP.
+- Proposal creation `Unresolved_f092fe55(uint256,uint256,uint256,uint256,uint256)`:
+  members only, burns 50 LP, **requires the vault to be unlocked** and a fresh
+  project id.
+- Proposal-created event `0x81ec6a3c` and vote event `0x7c2de587` have **no
+  ABI inputs**; indexing relies on the topic decoder.
+- `LPClaimed`/`lastClaimEpoch` flow exists; status updates on finalize are
+  missing in the backend.
+
+**Fix**
+- Backend: status updates on `finalizeProposal`; validate vote weight against
+  `votesCast(id, voter)` once a real vote exists.
+
+---
+
+## Arizona Forestation DAO
+
+`0x705e75701a014e23e43f4349D50497f4d78901df` · reforestation DAO
+
+**Wrong / missing**
+- Join is open and free but **grants no LP weight**; proposing needs ≥50
+  monthly LP weight from `0x883587d3` (claim) or admin `0x5aec71e3`.
+- The create-proposal function **`0xf6d47661` is missing from the recovered
+  ABI entirely**, so the console cannot call it.
+- Proposal-created event `0x963980e3` is missing from the ABI (topic decoding
+  only). `executeProposal`/`timeoutProposal` are named but status is not
+  updated in the backend.
+
+**Fix**
+- Add `0xf6d47661` to the ABI manually (calldata shape: bytes/string head at
+  0x04 with words at 0x24/0x44/0x64/0x84) or add raw-calldata entry to the
+  console.
+- Backend: status updates on execute/timeout.
+
+---
+
+## Antarctica DAO
+
+`0x97dc000EBCaE35C840a5B69DDD255286Ced0a7AE` · epoch research DAO
+
+**Wrong / missing**
+- No membership: participation via `contributeDAI`/`depositOBS`.
+- **Proposal creation is admin-only**: `0x75cc4328` and `0x05b57c34` require
+  `msg.sender == 0xaF570ce3b32D765b1236635B0f541a7487A1fB8e`. A normal wallet
+  cannot propose.
+- `proposalCount` (slot 8) is 0 and **no external function was proven to
+  increment it**; proposal ids appear to come from args/hash.
+- Events `0x4671ed81` (created) and `0x77a255f4` (VoteCast) are missing from
+  the ABI; topic decoding only.
+
+**Fix**
+- Product decision: admin-gated proposals are by design or not.
+- Backend: keep topic decoding; add the two events to the ABI when possible.
+
+---
+
+## Applies to every DAO
+
+1. **Proposal status never changes** — rows are inserted as `open` and never
+   updated on finalize/execute/cancel. Fix in `src/lib/indexer.ts`.
+2. **Governance layouts are inferred** (`src/lib/governance.ts`): id/actor from
+   topics, support/weight from data words. No governance log has ever been
+   emitted, so this cannot be validated yet; decode defensively until then.
+3. **`/api/sync` is unthrottled** without `INDEXER_SYNC_SECRET`; any caller can
+   trigger repeated 1M-block scans.
+4. **Double insert path**: logs that decode via ABI and match a governance
+   topic are inserted twice (deduped by UNIQUE indexes).
+5. **No `ingest()` test**; only the governance decoder is unit-tested.
+6. **Holder leaderboard** does a full-table scan per request (fine at current
+   scale).
+7. **`ensureFresh` is capped at 100k blocks/request**, so a lagging backend
+   serves stale data until a backfill runs.
+8. Deployment: SQLite needs a persistent disk; a fresh host needs
+   `pnpm indexer` before serving; static exports have no API and need
+   `NEXT_PUBLIC_API_BASE_URL`.
+
+---
+
+## Contract-limited (cannot be fixed in UI/backend)
+
+- **OBS `pqVerifier` cannot be enabled**: `schedule`/`cancel` require
+  `msg.sender == pqVerifier` (currently zero) and `finalize` needs a scheduled
+  pending verifier. No admin/proxy path exists in the bytecode.
+- **iskon join** requires master-controller approval.
+- **bee/ant** have no membership concept.
+- **ant** proposal writes are admin-only.
+- Exact event **signatures** cannot be recovered from topic0 (keccak preimage).
