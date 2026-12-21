@@ -292,7 +292,22 @@ async function ingest(logs: Log[]): Promise<number> {
         }
 
         const proposalId = firstOf(decoded.args, ["proposalId", "id", "proposal", "_proposalId"]);
-        if (proposalId !== undefined && /Proposal(Created|Initialized|Queued)/.test(decoded.name)) {
+        const inferredTopic = INFERRED_PROPOSAL_EVENTS[decoded.contract as ContractKey];
+        const inferred =
+          inferredTopic && decoded.topic0.toLowerCase().startsWith(inferredTopic)
+            ? inferredProposal(log)
+            : null;
+        if (inferred) {
+          insertProposal.run(
+            decoded.contract,
+            inferred.id,
+            inferred.proposer,
+            Number(decoded.blockNumber),
+            decoded.transactionHash,
+            timestamps.get(Number(decoded.blockNumber)) ?? null,
+            null,
+          );
+        } else if (proposalId !== undefined && /Proposal(Created|Initialized|Queued)/.test(decoded.name)) {
           const proposer = firstOf(decoded.args, ["proposer", "sender", "creator", "owner"]);
           const description = firstOf(decoded.args, ["description", "metadata", "reason", "title"]);
           insertProposal.run(
@@ -343,6 +358,35 @@ async function ingest(logs: Log[]): Promise<number> {
 function firstOf(args: Record<string, unknown>, names: string[]): unknown {
   for (const n of names) if (args[n] !== undefined) return args[n];
   return undefined;
+}
+
+/**
+ * Proposal-created events whose ABI name is unresolved (Event_<topic0>) and
+ * whose inputs could not be recovered. Identified by tracing the proposalCount
+ * increment to its emit in the decompiled bytecode:
+ *   bee Unresolved_9332b48f → Event_c5872a20(id, proposer, …)
+ *   dac Unresolved_f092fe55 → Event_81ec6a3c(id, proposer, …)
+ * The first two ABI words are read positionally; this is an inference, not a
+ * verified ABI.
+ */
+const INFERRED_PROPOSAL_EVENTS: Partial<Record<ContractKey, string>> = {
+  bee: "0xc5872a20",
+  dac: "0x81ec6a3c",
+};
+
+function inferredProposal(log: Log): { id: string; proposer: string | null } | null {
+  const data = String(log.data ?? "0x");
+  if (data.length < 66) return null;
+  let id: bigint;
+  try {
+    id = BigInt(data.slice(0, 66));
+  } catch {
+    return null;
+  }
+  const second = data.length >= 130 ? data.slice(66, 130) : "";
+  const proposer =
+    second && /^0x0{24}/.test(second) ? `0x${second.slice(26)}` : null;
+  return { id: id.toString(), proposer };
 }
 
 /** Indexer status for the dashboard. */

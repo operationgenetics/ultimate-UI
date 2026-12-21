@@ -237,6 +237,25 @@ const DAO_OPS: Partial<Record<ContractKey, DaoOp[]>> = {
   ant: [{ fn: "depositOBS", label: "Deposit OBS", kind: "amount", hint: "Approve OBS first" }],
 };
 
+/**
+ * Proposal-creation entry points identified in the decompiled bytecode: the
+ * function that increments proposalCount and emits the creation event.
+ * Argument semantics are positional and NOT verified.
+ */
+const PROPOSE_SPEC: Partial<Record<ContractKey, { fn: string; note?: string }>> = {
+  bee: { fn: "Unresolved_9332b48f" },
+  corral: { fn: "Unresolved_7de7cbc1" },
+  grow: { fn: "Unresolved_35facf78", note: "The contract requires 50 monthly LP tokens to propose." },
+  iskon: { fn: "Unresolved_22e2e12d", note: "The contract requires 50 monthly LP tokens to propose." },
+  dac: { fn: "Unresolved_f092fe55" },
+};
+
+const JOIN_NOTES: Partial<Record<ContractKey, string>> = {
+  bee: "No membership function exists in the recovered ABI: participate by depositing into the vault.",
+  ant: "No membership function exists in the recovered ABI: participate by contributing DAI each epoch.",
+  iskon: "After joining, a sponsor must approve the member.",
+};
+
 function VoteBox({
   dao,
   proposalId,
@@ -359,6 +378,42 @@ function DaoOps({ dao }: { dao: ContractKey }) {
   );
 }
 
+function ProposeCard({ dao }: { dao: ContractKey }) {
+  const spec = PROPOSE_SPEC[dao];
+  const abi = getContractAbi(dao).abi;
+  const fn = spec ? abi.find((i) => i.type === "function" && i.name === spec.fn) : undefined;
+  const sig =
+    spec && fn && "inputs" in fn
+      ? `${spec.fn}(${(fn.inputs ?? []).map((i) => i.type).join(", ")})`
+      : spec?.fn;
+  return (
+    <Card>
+      <SectionTitle right={<span className="chip chip-violet">governance</span>}>Create proposal</SectionTitle>
+      {spec ? (
+        <>
+          <div className="text-sm text-ink-200">
+            Entry point <span className="mono break-all text-emerald-300">{sig}</span>
+          </div>
+          <p className="mt-2 text-xs leading-5 text-ink-400">
+            {spec.note ?? "Arguments are positional; verify their meaning in the decompiled source first."}{" "}
+            Creation is a wallet transaction; the exact recovered selector is preserved.
+          </p>
+        </>
+      ) : (
+        <p className="text-sm leading-6 text-ink-400">
+          The create-proposal selector for this DAO has not been identified in the recovered
+          bytecode. Use the raw console to call candidate functions by their exact selector.
+        </p>
+      )}
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Link href={`/console?contract=${dao}`} className="btn btn-violet btn-sm">
+          Open {dao} console
+        </Link>
+      </div>
+    </Card>
+  );
+}
+
 function DacLpRail() {
   const { address } = useAccount();
   const { data } = useRead<bigint>("dac", "lpBalances", [address ?? DUMMY]);
@@ -375,10 +430,16 @@ function DacLpRail() {
 
 function ActionPanel({ dao }: { dao: ContractKey }) {
   const [amount, setAmount] = useState("");
+  const [joinValue, setJoinValue] = useState("");
   const [proposalId, setProposalId] = useState("0");
   const [support, setSupport] = useState(true);
   const action = useAction();
-  const joinAvailable = hasFn(dao, "joinDAO");
+  const joinFn = getContractAbi(dao).abi.find((i) => i.type === "function" && i.name === "joinDAO");
+  const joinAvailable = !!joinFn;
+  const joinPayable = joinFn !== undefined && "stateMutability" in joinFn && joinFn.stateMutability === "payable";
+  const joinValueWei = (() => {
+    try { return joinValue ? parseUnits(joinValue, 18) : 0n; } catch { return 0n; }
+  })();
   const voteAvailable = !!VOTE_SPEC[dao] && hasFn(dao, VOTE_SPEC[dao]!.fn);
 
   const depositFn =
@@ -407,12 +468,28 @@ function ActionPanel({ dao }: { dao: ContractKey }) {
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-ink-800 bg-ink-900/50 p-3">
             <div>
               <div className="text-sm font-semibold">Join this DAO</div>
-              <div className="mt-0.5 text-xs text-ink-400">Calls the recovered <span className="mono">joinDAO()</span> entry point.</div>
+              <div className="mt-0.5 text-xs text-ink-400">
+                {joinAvailable
+                  ? "Calls the recovered joinDAO() entry point."
+                  : JOIN_NOTES[dao] ?? "No membership entry point in the recovered ABI."}
+              </div>
             </div>
-            <button className="btn btn-primary btn-sm" disabled={!joinAvailable || action.isPending} onClick={() => void action.write({ contract: dao, fn: "joinDAO" })}>
+            <button className="btn btn-primary btn-sm" disabled={!joinAvailable || action.isPending} onClick={() => void action.write({ contract: dao, fn: "joinDAO", value: joinPayable && joinValueWei > 0n ? joinValueWei : undefined })}>
               {joinAvailable ? "Join DAO" : "No join fn"}
             </button>
           </div>
+          {joinAvailable && joinPayable && (
+            <div className="flex items-center gap-2">
+              <input
+                className="input"
+                value={joinValue}
+                onChange={(e) => setJoinValue(e.target.value.replace(/[^0-9.]/g, ""))}
+                placeholder="ETH to send with join (if required)"
+                inputMode="decimal"
+              />
+              <span className="text-xs text-ink-500">payable</span>
+            </div>
+          )}
           {depositFn && (
             <div className="rounded-xl border border-ink-800 bg-ink-900/50 p-3">
               <div className="text-sm font-semibold">Deposit into vault</div>
@@ -446,9 +523,11 @@ function ActionPanel({ dao }: { dao: ContractKey }) {
           </div>
         )}
         <ActionBanner {...action} onReset={action.reset} />
+        {dao !== "dac" && <DacLpRail />}
       </Card>
     </div>
     <DaoOps dao={dao} />
+    <ProposeCard dao={dao} />
     </div>
   );
 }
