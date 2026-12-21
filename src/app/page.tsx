@@ -158,7 +158,7 @@ function ArchitectureCard() {
     <Card className="overflow-hidden">
       <SectionTitle>One interface, eleven contracts</SectionTitle>
       <p className="text-sm leading-6 text-ink-300">
-        Ultimate UI keeps every read and write pointed at the live Arbitrum deployments.
+        OBSCURA keeps every read and write pointed at the live Arbitrum deployments.
         No mock balances, no hidden backend signer: your wallet signs every state change.
       </p>
       <div className="mt-5 space-y-3">

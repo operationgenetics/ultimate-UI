@@ -14,7 +14,7 @@ if (!wcProjectId) {
 
 /** Single wallet/chain config for the whole app. */
 export const config = getDefaultConfig({
-  appName: "Ultimate UI — OBS / DAO / Lending / PoS",
+  appName: "OBSCURA — OBS / DAO / Lending / PoS",
   appDescription:
     "OBS token, DAO governance, lending, point-of-sale and post-quantum verification on Arbitrum",
   projectId: wcProjectId || "ultimate-ui-local-dev",

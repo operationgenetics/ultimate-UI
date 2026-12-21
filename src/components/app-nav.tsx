@@ -28,7 +28,7 @@ export function AppNav() {
             Ω
           </span>
           <span className="hidden flex-col leading-none sm:flex">
-            <span className="text-sm font-bold tracking-tight">Ultimate UI</span>
+            <span className="text-sm font-bold tracking-tight">OBSCURA</span>
             <span className="text-[11px] text-ink-400">OBS · DAO · Lending · PoS</span>
           </span>
         </Link>

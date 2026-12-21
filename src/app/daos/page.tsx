@@ -29,7 +29,7 @@ export default function DaosPage() {
           <h2 className="mt-2 text-xl font-bold text-ink-50">Your DAC LP share is the governance passport.</h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-ink-300">
             DAC DAO exposes <span className="mono text-fuchsia-200">lpBalances(address)</span>.
-            Ultimate UI surfaces that balance next to every DAO and keeps the monthly claim
+            OBSCURA surfaces that balance next to every DAO and keeps the monthly claim
             history visible.
           </p>
         </div>

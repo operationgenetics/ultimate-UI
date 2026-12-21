@@ -17,8 +17,8 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "Ultimate UI — OBS / DAO / Lending / PoS",
-    template: "%s · Ultimate UI",
+    default: "OBSCURA — OBS / DAO / Lending / PoS",
+    template: "%s · OBSCURA",
   },
   description:
     "Full interface for the OBS (Obscura) token, seven DAOs, the lending market, the point-of-sale terminal and post-quantum WOTS+ verification on Arbitrum One.",
@@ -40,7 +40,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             {children}
           </main>
           <footer className="border-t border-ink-800 py-6 text-center text-xs text-ink-400">
-            Ultimate UI · Arbitrum One (42161) · contracts recovered from on-chain bytecode ·
+            OBSCURA · Arbitrum One (42161) · contracts recovered from on-chain bytecode ·
             built for deployment
           </footer>
         </Providers>

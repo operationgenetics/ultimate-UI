@@ -12,7 +12,7 @@ export default function GlobalError({
     <html lang="en">
       <body style={{ background: "#0a0f0d", color: "#e7efe9", fontFamily: "system-ui, sans-serif", display: "grid", placeItems: "center", minHeight: "100vh", margin: 0 }}>
         <div style={{ maxWidth: 480, padding: 24, textAlign: "center" }}>
-          <h2 style={{ fontSize: 18, fontWeight: 700 }}>Ultimate UI hit an unexpected error</h2>
+          <h2 style={{ fontSize: 18, fontWeight: 700 }}>OBSCURA hit an unexpected error</h2>
           <p style={{ fontSize: 14, opacity: 0.7, lineHeight: 1.6 }}>
             Reload to recover. No transaction is ever sent without your wallet confirmation.
           </p>
