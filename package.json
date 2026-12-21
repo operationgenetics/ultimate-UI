@@ -9,7 +9,9 @@
     "lint": "eslint",
     "indexer": "tsx scripts/indexer.ts",
     "probe": "node --experimental-strip-types scripts/probe.ts",
-    "test:chain": "node --experimental-strip-types --test tests/chain.test.ts"
+    "test:chain": "node --experimental-strip-types --test tests/chain.test.ts",
+    "test:db": "node --experimental-strip-types --test tests/transfers.test.ts",
+    "test:wots": "node --experimental-strip-types --test tests/wots.test.ts"
   },
   "engines": {
     "node": ">=24"
