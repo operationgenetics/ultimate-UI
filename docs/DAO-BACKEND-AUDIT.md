@@ -1,11 +1,11 @@
-# DAO backend audit — per-DAO punch list
+# OBS / DAO / PQC backend audit — per-contract punch list
 
 Scope: the Node/SQLite indexer and JSON API (`src/lib/indexer.ts`,
-`src/lib/governance.ts`, `src/lib/db.ts`, `src/app/api/*`) plus the DAO console
-(`src/components/dao-console.tsx`), checked against the live Arbitrum One
-deployments and bytecode-level audits.
+`src/lib/governance.ts`, `src/lib/db.ts`, `src/app/api/*`), the DAO console
+(`src/components/dao-console.tsx`) and the PQC surfaces, checked against the
+live Arbitrum One deployments and bytecode-level audits.
 
-## DAOs
+## Contracts
 
 - [Bee DAO](#bee-dao)
 - [Corral Farm DAO](#corral-farm-dao)
@@ -14,6 +14,8 @@ deployments and bytecode-level audits.
 - [DAC DAO](#dac-dao)
 - [Arizona Forestation DAO](#arizona-forestation-dao)
 - [Antarctica DAO](#antarctica-dao)
+- [OBS Token](#obs-token)
+- [PQC WOTS+ Verifier](#pqc-wots-verifier)
 - [Applies to every DAO](#applies-to-every-dao)
 - [Contract-limited (cannot be fixed in UI/backend)](#contract-limited-cannot-be-fixed-in-uibackend)
 
@@ -156,6 +158,69 @@ deployments and bytecode-level audits.
 **Fix**
 - Product decision: admin-gated proposals are by design or not.
 - Backend: keep topic decoding; add the two events to the ABI when possible.
+
+---
+
+## OBS Token
+
+`0x0EBa7906FbEF9cba9B18A25e407A004A7dd9eAc8` · core ERC-20
+
+**Wrong / missing**
+- **PQC verifier is unreachable.** Storage proved by state overrides: slot
+  `0x20` (`pqVerifier`) = 0, `0x21` (pending) = 0, `0x22` (activation) = 0.
+  `schedule(address)` `0xc3893d54` and `cancel()` `0x4f9b281e` require
+  `msg.sender == pqVerifier`; `finalize()` `0x87aa8799` is permissionless but
+  is the only writer of `pqVerifier` and needs a pending verifier plus an
+  elapsed 7-day timelock. No admin, initializer or proxy path exists in the
+  full 23,807-byte runtime.
+- **No Merkle logic and no WOTS-verifier address constant** in OBS bytecode:
+  even with a verifier set, OBS has no root commitment or proof-checking code
+  to consume it.
+- `0x4c65bf1a(address,uint256,uint256,uint256)` is an ecrecover function that
+  **requires `pqVerifier != 0`** (the opposite of a setter) and writes only a
+  mapping slot.
+- **No on-chain token image**: ERC-20 defines no image field. The UI shows
+  the pinned IPFS artwork plus live name/symbol from the contract.
+- Source is unverified; many entry points remain `Unresolved_*` and argument
+  semantics are bytecode-inferred.
+
+**Fix**
+- If PQC on OBS is a product requirement, the contract must be **redeployed
+  with the verifier set at construction** (or an admin path added) — this
+  cannot be fixed in the UI or backend.
+- UI: keep the PQC panel showing the real blocker instead of a fake toggle
+  (done in `src/app/pqc/page.tsx`).
+- Indexing: OBS `Transfer` events index correctly; no proposal lifecycle
+  applies to OBS itself.
+
+---
+
+## PQC WOTS+ Verifier
+
+`0x13C5E242e0dE4edB17Eba6eB466Fb8Cda6440c92` · stateless verifier
+
+**Wrong / missing**
+- **Interface is almost entirely unresolved**: 6 pure functions, only
+  `ERR_MERKLE()` (returns 2) and `OK()` are named. The verification entry
+  points are `Unresolved_0bef247f(8×uint256)`,
+  `Unresolved_524575e3(uint256,uint256)` and
+  `Unresolved_c3ed4ce1(uint0) returns bytes`; their argument meaning is not
+  recovered.
+- **Stateless**: it stores no keys or Merkle roots. Every consumer (loan,
+  POS, corral, iskon) must keep its own commitment/root, so wiring it to OBS's
+  `pqVerifier` would still not give OBS a root to verify against.
+- Probe: 4 of 6 functions answer with zero/dummy inputs; 2 revert because the
+  proof material is malformed — expected, not evidence of failure.
+- **WOTS+ is a one-time signature scheme**: reusing a key for two messages
+  breaks security; rotation is the consumer's responsibility (loan rotates on
+  every action).
+- It does not make ordinary EOA transactions post-quantum; that needs a PQ
+  account/wallet layer, not this verifier.
+
+**Fix**
+- Recover the `verify` semantics from bytecode and add named ABI entries;
+  then the UI can offer a real on-chain verification form.
+- Document the root registration each consuming contract requires.
 
 ---
 
