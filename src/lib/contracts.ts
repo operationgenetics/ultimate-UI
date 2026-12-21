@@ -219,6 +219,10 @@ export const CONTRACTS: Record<ContractKey, ContractMeta> = Object.fromEntries(
 
 export const CONTRACT_LIST = Object.values(CONTRACTS);
 
+/** Resolve a deployed address back to its registry key (case-insensitive). */
+export const contractKeyByAddress = (address: string): ContractKey | undefined =>
+  CONTRACT_LIST.find((c) => c.address.toLowerCase() === address.toLowerCase())?.key;
+
 export const DAO_KEYS: ContractKey[] = ["bee", "corral", "grow", "iskon", "dac", "forest", "ant"];
 
 export const DAOS = DAO_KEYS.map((k) => CONTRACTS[k]);

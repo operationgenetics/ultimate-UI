@@ -1,8 +1,9 @@
 import type { Address, Hex, Log, PublicClient } from "viem";
 import { getServerClient } from "./chain";
 import { getDb, getMeta, setMeta } from "./db";
-import { CONTRACT_LIST, type ContractKey } from "./contracts";
+import { CONTRACT_LIST, contractKeyByAddress, type ContractKey } from "./contracts";
 import { decodeLog } from "./abi-utils";
+import { decodeGovernanceLog } from "./governance";
 
 /**
  * Event indexer: pulls every log emitted by the 11 contracts, decodes it with
@@ -265,76 +266,107 @@ async function ingest(logs: Log[]): Promise<number> {
       // Isolate each log: one poison entry must not stall the whole cursor.
       try {
         const decoded = decodeLog(log);
-        if (!decoded) continue;
+        // Topic-based governance decode works even when the ABI lacks the
+        // event or its inputs (see src/lib/governance.ts).
+        const logContract = contractKeyByAddress(String(log.address));
+        const gov = logContract ? decodeGovernanceLog(log, logContract) : null;
+        if (!decoded && !gov) continue;
 
-        const res = insertEvent.run(
-          decoded.contract,
-          decoded.name,
-          decoded.topic0,
-          decoded.transactionHash,
-          Number(decoded.blockNumber),
-          decoded.logIndex,
-          decoded.address,
-          jsonSafe(decoded.args),
-        );
-        inserted += Number(res.changes);
-
-        if (decoded.name === "Transfer" && decoded.contract === "obs") {
-          insertTransfer.run(
-            "obs",
-            String(decoded.args.from ?? ""),
-            String(decoded.args.to ?? ""),
-            String(decoded.args.value ?? "0"),
+        if (decoded) {
+          const res = insertEvent.run(
+            decoded.contract,
+            decoded.name,
+            decoded.topic0,
             decoded.transactionHash,
             Number(decoded.blockNumber),
             decoded.logIndex,
+            decoded.address,
+            jsonSafe(decoded.args),
           );
+          inserted += Number(res.changes);
+
+          if (decoded.name === "Transfer" && decoded.contract === "obs") {
+            insertTransfer.run(
+              "obs",
+              String(decoded.args.from ?? ""),
+              String(decoded.args.to ?? ""),
+              String(decoded.args.value ?? "0"),
+              decoded.transactionHash,
+              Number(decoded.blockNumber),
+              decoded.logIndex,
+            );
+          }
+        } else if (gov) {
+          // Governance log the ABI cannot decode: still record it in the feed.
+          const contract = contractKeyByAddress(String(log.address)) ?? "unknown";
+          const res = insertEvent.run(
+            contract,
+            `Event_${gov.topic0.slice(2)}`,
+            gov.topic0,
+            log.transactionHash,
+            Number(log.blockNumber),
+            log.logIndex,
+            String(log.address),
+            jsonSafe(gov.args),
+          );
+          inserted += Number(res.changes);
         }
 
-        const proposalId = firstOf(decoded.args, ["proposalId", "id", "proposal", "_proposalId"]);
-        const inferredTopic = INFERRED_PROPOSAL_EVENTS[decoded.contract as ContractKey];
-        const inferred =
-          inferredTopic && decoded.topic0.toLowerCase().startsWith(inferredTopic)
-            ? inferredProposal(log)
-            : null;
-        if (inferred) {
+        if (gov?.kind === "proposal") {
           insertProposal.run(
-            decoded.contract,
-            inferred.id,
-            inferred.proposer,
-            Number(decoded.blockNumber),
-            decoded.transactionHash,
-            timestamps.get(Number(decoded.blockNumber)) ?? null,
+            contractKeyByAddress(String(log.address)) ?? "unknown",
+            gov.proposalId,
+            gov.proposer,
+            Number(log.blockNumber),
+            log.transactionHash,
+            timestamps.get(Number(log.blockNumber)) ?? null,
             null,
           );
-        } else if (proposalId !== undefined && /Proposal(Created|Initialized|Queued)/.test(decoded.name)) {
-          const proposer = firstOf(decoded.args, ["proposer", "sender", "creator", "owner"]);
-          const description = firstOf(decoded.args, ["description", "metadata", "reason", "title"]);
-          insertProposal.run(
-            decoded.contract,
-            String(proposalId),
-            proposer ? String(proposer) : null,
-            Number(decoded.blockNumber),
-            decoded.transactionHash,
-            timestamps.get(Number(decoded.blockNumber)) ?? null,
-            description ? String(description) : null,
-          );
+        } else if (decoded) {
+          const proposalId = firstOf(decoded.args, ["proposalId", "id", "proposal", "_proposalId"]);
+          if (proposalId !== undefined && /Proposal(Created|Initialized|Queued)/.test(decoded.name)) {
+            const proposer = firstOf(decoded.args, ["proposer", "sender", "creator", "owner"]);
+            const description = firstOf(decoded.args, ["description", "metadata", "reason", "title"]);
+            insertProposal.run(
+              decoded.contract,
+              String(proposalId),
+              proposer ? String(proposer) : null,
+              Number(decoded.blockNumber),
+              decoded.transactionHash,
+              timestamps.get(Number(decoded.blockNumber)) ?? null,
+              description ? String(description) : null,
+            );
+          }
         }
 
-        if (/^Voted$|VoteCast|ProposalVoted/.test(decoded.name) && proposalId !== undefined) {
-          const voter = firstOf(decoded.args, ["voter", "sender", "account", "member"]);
-          const support = firstOf(decoded.args, ["support", "approved", "for", "direction", "approve"]);
-          const weight = firstOf(decoded.args, ["weight", "votes", "votingPower", "amount"]);
+        if (gov?.kind === "vote") {
           insertVote.run(
-            decoded.contract,
-            String(proposalId),
-            voter ? String(voter) : null,
-            support === undefined ? null : String(support),
-            weight === undefined ? null : String(weight),
-            decoded.transactionHash,
-            Number(decoded.blockNumber),
-            decoded.logIndex,
+            contractKeyByAddress(String(log.address)) ?? "unknown",
+            gov.proposalId,
+            gov.voter,
+            gov.support,
+            gov.weight,
+            log.transactionHash,
+            Number(log.blockNumber),
+            log.logIndex,
           );
+        } else if (decoded) {
+          const proposalId = firstOf(decoded.args, ["proposalId", "id", "proposal", "_proposalId"]);
+          if (/^Voted$|VoteCast|ProposalVoted/.test(decoded.name) && proposalId !== undefined) {
+            const voter = firstOf(decoded.args, ["voter", "sender", "account", "member"]);
+            const support = firstOf(decoded.args, ["support", "approved", "for", "direction", "approve"]);
+            const weight = firstOf(decoded.args, ["weight", "votes", "votingPower", "amount"]);
+            insertVote.run(
+              decoded.contract,
+              String(proposalId),
+              voter ? String(voter) : null,
+              support === undefined ? null : String(support),
+              weight === undefined ? null : String(weight),
+              decoded.transactionHash,
+              Number(decoded.blockNumber),
+              decoded.logIndex,
+            );
+          }
         }
       } catch (e) {
         console.warn(
@@ -358,35 +390,6 @@ async function ingest(logs: Log[]): Promise<number> {
 function firstOf(args: Record<string, unknown>, names: string[]): unknown {
   for (const n of names) if (args[n] !== undefined) return args[n];
   return undefined;
-}
-
-/**
- * Proposal-created events whose ABI name is unresolved (Event_<topic0>) and
- * whose inputs could not be recovered. Identified by tracing the proposalCount
- * increment to its emit in the decompiled bytecode:
- *   bee Unresolved_9332b48f → Event_c5872a20(id, proposer, …)
- *   dac Unresolved_f092fe55 → Event_81ec6a3c(id, proposer, …)
- * The first two ABI words are read positionally; this is an inference, not a
- * verified ABI.
- */
-const INFERRED_PROPOSAL_EVENTS: Partial<Record<ContractKey, string>> = {
-  bee: "0xc5872a20",
-  dac: "0x81ec6a3c",
-};
-
-function inferredProposal(log: Log): { id: string; proposer: string | null } | null {
-  const data = String(log.data ?? "0x");
-  if (data.length < 66) return null;
-  let id: bigint;
-  try {
-    id = BigInt(data.slice(0, 66));
-  } catch {
-    return null;
-  }
-  const second = data.length >= 130 ? data.slice(66, 130) : "";
-  const proposer =
-    second && /^0x0{24}/.test(second) ? `0x${second.slice(26)}` : null;
-  return { id: id.toString(), proposer };
 }
 
 /** Indexer status for the dashboard. */

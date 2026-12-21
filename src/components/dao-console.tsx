@@ -243,17 +243,27 @@ const DAO_OPS: Partial<Record<ContractKey, DaoOp[]>> = {
  * Argument semantics are positional and NOT verified.
  */
 const PROPOSE_SPEC: Partial<Record<ContractKey, { fn: string; note?: string }>> = {
-  bee: { fn: "Unresolved_9332b48f" },
-  corral: { fn: "Unresolved_7de7cbc1" },
-  grow: { fn: "Unresolved_35facf78", note: "The contract requires 50 monthly LP tokens to propose." },
-  iskon: { fn: "Unresolved_22e2e12d", note: "The contract requires 50 monthly LP tokens to propose." },
-  dac: { fn: "Unresolved_f092fe55" },
+  bee: { fn: "Unresolved_9332b48f", note: "Requires ≥50 OBS voting power." },
+  corral: { fn: "Unresolved_7de7cbc1", note: "Members only; burns 50 monthly LP (joining grants 100)." },
+  grow: { fn: "Unresolved_35facf78", note: "Members only; burns 50 monthly LP (joining grants 100)." },
+  iskon: { fn: "Unresolved_22e2e12d", note: "Members only (needs sponsor approval); burns 50 monthly LP." },
+  dac: { fn: "Unresolved_f092fe55", note: "Members only; burns 50 LP; the vault must be unlocked." },
+};
+
+const PROPOSE_FALLBACK: Partial<Record<ContractKey, string>> = {
+  forest:
+    "A hidden create entry point (0xf6d47661) exists in the bytecode but is missing from the recovered ABI; it requires ≥50 monthly LP weight. The console cannot call it until it is added to the ABI.",
+  ant: "Proposal records are admin-only (0x75cc4328 / 0x05b57c34 callable by the admin wallet).",
 };
 
 const JOIN_NOTES: Partial<Record<ContractKey, string>> = {
-  bee: "No membership function exists in the recovered ABI: participate by depositing into the vault.",
+  bee: "No membership function exists in the recovered ABI: voting power is per address (≥50 OBS to propose).",
   ant: "No membership function exists in the recovered ABI: participate by contributing DAI each epoch.",
-  iskon: "After joining, a sponsor must approve the member.",
+  corral: "Open join; grants 100 monthly LP. The bytecode rejects any ETH value.",
+  grow: "Open join; grants 100 voting weight. The bytecode rejects any ETH value.",
+  dac: "Open join; grants 100 LP. The bytecode rejects any ETH value.",
+  forest: "Open join; registers the member but grants no LP weight. The bytecode rejects any ETH value.",
+  iskon: "Join reverts until a sponsor approves the member: approveMember(address) is master-controller only.",
 };
 
 function VoteBox({
@@ -401,8 +411,8 @@ function ProposeCard({ dao }: { dao: ContractKey }) {
         </>
       ) : (
         <p className="text-sm leading-6 text-ink-400">
-          The create-proposal selector for this DAO has not been identified in the recovered
-          bytecode. Use the raw console to call candidate functions by their exact selector.
+          {PROPOSE_FALLBACK[dao] ??
+            "The create-proposal selector for this DAO has not been identified in the recovered bytecode. Use the raw console to call candidate functions by their exact selector."}
         </p>
       )}
       <div className="mt-4 flex flex-wrap gap-2">
@@ -430,16 +440,10 @@ function DacLpRail() {
 
 function ActionPanel({ dao }: { dao: ContractKey }) {
   const [amount, setAmount] = useState("");
-  const [joinValue, setJoinValue] = useState("");
   const [proposalId, setProposalId] = useState("0");
   const [support, setSupport] = useState(true);
   const action = useAction();
-  const joinFn = getContractAbi(dao).abi.find((i) => i.type === "function" && i.name === "joinDAO");
-  const joinAvailable = !!joinFn;
-  const joinPayable = joinFn !== undefined && "stateMutability" in joinFn && joinFn.stateMutability === "payable";
-  const joinValueWei = (() => {
-    try { return joinValue ? parseUnits(joinValue, 18) : 0n; } catch { return 0n; }
-  })();
+  const joinAvailable = hasFn(dao, "joinDAO");
   const voteAvailable = !!VOTE_SPEC[dao] && hasFn(dao, VOTE_SPEC[dao]!.fn);
 
   const depositFn =
@@ -474,22 +478,10 @@ function ActionPanel({ dao }: { dao: ContractKey }) {
                   : JOIN_NOTES[dao] ?? "No membership entry point in the recovered ABI."}
               </div>
             </div>
-            <button className="btn btn-primary btn-sm" disabled={!joinAvailable || action.isPending} onClick={() => void action.write({ contract: dao, fn: "joinDAO", value: joinPayable && joinValueWei > 0n ? joinValueWei : undefined })}>
+            <button className="btn btn-primary btn-sm" disabled={!joinAvailable || action.isPending} onClick={() => void action.write({ contract: dao, fn: "joinDAO" })}>
               {joinAvailable ? "Join DAO" : "No join fn"}
             </button>
           </div>
-          {joinAvailable && joinPayable && (
-            <div className="flex items-center gap-2">
-              <input
-                className="input"
-                value={joinValue}
-                onChange={(e) => setJoinValue(e.target.value.replace(/[^0-9.]/g, ""))}
-                placeholder="ETH to send with join (if required)"
-                inputMode="decimal"
-              />
-              <span className="text-xs text-ink-500">payable</span>
-            </div>
-          )}
           {depositFn && (
             <div className="rounded-xl border border-ink-800 bg-ink-900/50 p-3">
               <div className="text-sm font-semibold">Deposit into vault</div>

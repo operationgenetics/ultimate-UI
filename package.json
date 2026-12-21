@@ -12,6 +12,7 @@
     "probe": "node --experimental-strip-types scripts/probe.ts",
     "test:chain": "node --experimental-strip-types --test tests/chain.test.ts",
     "test:db": "node --experimental-strip-types --test tests/transfers.test.ts",
+    "test:gov": "node --experimental-strip-types --test tests/governance.test.ts",
     "test:qr": "node --experimental-strip-types --test tests/qr.test.ts",
     "test:api": "node scripts/api-smoke.mjs",
     "test:wots": "node --experimental-strip-types --test tests/wots.test.ts"

@@ -76,6 +76,7 @@ Offline tests (no RPC needed):
 
 ```bash
 pnpm test:db    # SQLite transfer/leaderboard query regressions
+pnpm test:gov   # topic-based proposal/vote decoding for unresolved events
 pnpm test:qr    # QR / EIP-681 payload parsing (camera scanner)
 pnpm test:wots  # frozen WOTS+ derivation/signature vectors
 ```
