@@ -247,11 +247,11 @@ const DAO_OPS: Partial<Record<ContractKey, DaoOp[]>> = {
  * Argument semantics are positional and NOT verified.
  */
 const PROPOSE_SPEC: Partial<Record<ContractKey, { fn: string; note?: string }>> = {
-  bee: { fn: "Unresolved_9332b48f", note: "Requires ≥50 OBS voting power." },
+  bee: { fn: "Unresolved_9332b48f", note: "Requires ≥50 OBS voting power. The recovered argument layout could not be validated by live simulation; use the console with exact selectors." },
   corral: { fn: "Unresolved_7de7cbc1", note: "Members only; burns 50 monthly LP (joining grants 100)." },
   grow: { fn: "Unresolved_35facf78", note: "Members only; burns 50 monthly LP (joining grants 100)." },
   iskon: { fn: "Unresolved_22e2e12d", note: "Members only (needs sponsor approval); burns 50 monthly LP." },
-  dac: { fn: "Unresolved_f092fe55", note: "Members only; burns 50 LP; the vault must be unlocked." },
+  dac: { fn: "Unresolved_f092fe55", note: "Members only; burns 50 LP; the vault must be unlocked. The recovered argument layout could not be validated by live simulation; use the console with exact selectors." },
 };
 
 const PROPOSE_FALLBACK: Partial<Record<ContractKey, string>> = {
@@ -399,7 +399,7 @@ function DaoOps({ dao }: { dao: ContractKey }) {
   );
 }
 
-type ProposeArgSpec = { key: string; label: string; kind: "uint" | "uint32" | "address" | "bool"; def: string; hint?: string };
+type ProposeArgSpec = { key: string; label: string; kind: "uint" | "uint32" | "address" | "bool" | "string"; def: string; hint?: string };
 
 /**
  * Best-effort argument layouts recovered from the create entry points in the
@@ -409,18 +409,9 @@ type ProposeArgSpec = { key: string; label: string; kind: "uint" | "uint32" | "a
  * simulation shows the real revert reason if an encoding is wrong.
  */
 const PROPOSE_ARGS: Partial<Record<ContractKey, ProposeArgSpec[]>> = {
-  bee: [
-    { key: "a0", label: "arg0 (uint256)", kind: "uint", def: "0", hint: "must be 0" },
-    { key: "a1", label: "arg1 (uint256)", kind: "uint", def: "0", hint: "must be < 20" },
-    { key: "a2", label: "arg2 (uint256)", kind: "uint", def: "500000", hint: "must be > 500000" },
-    { key: "a3", label: "arg3 (uint256)", kind: "uint", def: "0", hint: "must be 0" },
-    { key: "a4", label: "arg4 (address)", kind: "address", def: DUMMY, hint: "must not be the zero address" },
-    { key: "a5", label: "arg5 (uint256)", kind: "uint", def: "0" },
-    { key: "a6", label: "arg6 (uint256)", kind: "uint", def: "0" },
-    { key: "a7", label: "arg7 (uint256)", kind: "uint", def: "0" },
-    { key: "a8", label: "arg8 (uint256)", kind: "uint", def: "0" },
-    { key: "a9", label: "arg9 (uint256)", kind: "uint", def: "0" },
-  ],
+  // bee: no form. Live simulation with the recovered 10-word layout reverts
+  // with empty data for every candidate encoding, so the layout is unverified
+  // (console only).
   corral: [
     { key: "a0", label: "arg0 (uint256)", kind: "uint", def: "0" },
     { key: "a1", label: "arg1 (uint256)", kind: "uint", def: "6", hint: "must be ≥ 6" },
@@ -432,24 +423,20 @@ const PROPOSE_ARGS: Partial<Record<ContractKey, ProposeArgSpec[]>> = {
     { key: "a7", label: "arg7 (uint256)", kind: "uint", def: "7", hint: "must be 3–30 (days)" },
   ],
   grow: [
-    { key: "a0", label: "arg0 (uint256)", kind: "uint", def: "0" },
-    { key: "a1", label: "arg1 (uint256)", kind: "uint", def: "7", hint: "duration in days, 1–30" },
+    { key: "desc", label: "description (string)", kind: "string", def: "Proposal description" },
+    { key: "a1", label: "durationDays (uint256)", kind: "uint", def: "7", hint: "1–30 days" },
   ],
   iskon: [
     { key: "a0", label: "arg0 (uint256)", kind: "uint", def: "0" },
     { key: "a1", label: "arg1 (uint256)", kind: "uint", def: "1", hint: "direction (0/1)" },
     { key: "a2", label: "arg2 (uint256)", kind: "uint", def: "7", hint: "duration in days, > 0" },
   ],
-  dac: [
-    { key: "a0", label: "arg0 (uint256)", kind: "uint", def: "0" },
-    { key: "a1", label: "arg1 (uint256)", kind: "uint", def: "0" },
-    { key: "a2", label: "arg2 (uint256)", kind: "uint", def: "0" },
-    { key: "a3", label: "arg3 (uint256)", kind: "uint", def: "0", hint: "must be 0" },
-    { key: "a4", label: "arg4 (uint256)", kind: "uint", def: "121", hint: "must be > 120" },
-  ],
+  // dac: no form. Live simulation with the recovered 5-word layout reverts
+  // with empty data for every candidate encoding (console only).
 };
 
 function parseProposeArg(spec: ProposeArgSpec, v: string): unknown {
+  if (spec.kind === "string") return v;
   if (spec.kind === "address") return /^0x[0-9a-fA-F]{40}$/.test(v) ? v : undefined;
   if (spec.kind === "bool") return v === "true" ? true : v === "false" ? false : undefined;
   const n = v.trim();
@@ -506,7 +493,7 @@ function ProposeCard({ dao }: { dao: ContractKey }) {
 
   const action = useAction();
   const argSpecs = PROPOSE_ARGS[dao] ?? [];
-  const payable = ["bee", "iskon", "corral", "dac"].includes(dao);
+  const payable = ["corral"].includes(dao);
   const [vals, setVals] = useState<Record<string, string>>({});
   const [valueStr, setValueStr] = useState("1");
   const [formError, setFormError] = useState("");
@@ -571,6 +558,12 @@ function ProposeCard({ dao }: { dao: ContractKey }) {
                       value={vals[s.key] ?? s.def}
                       onChange={(e) => setVal(s.key, e.target.value)}
                       placeholder="0x…"
+                    />
+                  ) : s.kind === "string" ? (
+                    <textarea
+                      className="input mt-1.5 min-h-20"
+                      value={vals[s.key] ?? s.def}
+                      onChange={(e) => setVal(s.key, e.target.value)}
                     />
                   ) : s.kind === "bool" ? (
                     <select className="input mt-1.5" value={vals[s.key] ?? s.def} onChange={(e) => setVal(s.key, e.target.value)}>

@@ -188,12 +188,14 @@ export const growAbi = [
     "name": "Unresolved_35facf78",
     "inputs": [
       {
-        "name": "arg0",
-        "type": "uint256"
+        "name": "description",
+        "type": "string",
+        "internalType": "string"
       },
       {
-        "name": "arg1",
-        "type": "uint256"
+        "name": "durationDays",
+        "type": "uint256",
+        "internalType": "uint256"
       }
     ],
     "outputs": [],
