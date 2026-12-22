@@ -15,7 +15,7 @@
  *
  * Run: node --experimental-strip-types scripts/simulate-proposals.ts
  */
-import { createPublicClient, encodeFunctionData, http, parseAbi } from "viem";
+import { createPublicClient, encodeFunctionData, http, parseAbi, type Abi } from "viem";
 import { arbitrum } from "viem/chains";
 
 const client = createPublicClient({ chain: arbitrum, transport: http("https://arb1.arbitrum.io/rpc") });
@@ -24,13 +24,14 @@ const DUMMY = "0x0000000000000000000000000000000000000001" as const;
 const DEPLOYER = "0xBe53702c6f57aF155410f883f38f92414d39E3d5" as const;
 const CORRAL_MEMBER = "0xaF570ce3b32D765b1236635B0f541a7487A1fB8e" as const;
 
-async function sim(name: string, to: `0x${string}`, abi: any, fn: string, args: unknown[], from: `0x${string}`, value = 0n) {
+async function sim(name: string, to: `0x${string}`, abi: Abi, fn: string, args: unknown[], from: `0x${string}`, value = 0n) {
   const data = encodeFunctionData({ abi, functionName: fn, args } as never);
   try {
     const gas = await client.estimateGas({ account: from, to, data, value: value || undefined });
     console.log(`PASS   ${name}: gas ${gas}`);
-  } catch (e: any) {
-    const msg = e?.shortMessage ?? String(e?.message).split("\n")[0];
+  } catch (e) {
+    const err = e as { shortMessage?: string; message?: string };
+    const msg = err.shortMessage ?? String(err.message).split("\n")[0];
     // An insufficient-funds error means every contract guard passed.
     const verdict = /insufficient funds|exceeds the balance/i.test(msg) ? "PASS (guards ok; caller has no ETH)" : "REVERT";
     console.log(`${verdict} ${name}: ${msg}`);

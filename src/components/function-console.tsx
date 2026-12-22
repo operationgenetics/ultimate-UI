@@ -236,7 +236,7 @@ function FunctionConsoleView({
 
           {!isRead && fn && (
             <div className="mt-4 max-w-sm">
-              <Field label="Native ETH value" hint="optional · wei">
+              <Field label="Native value (msg.value)" hint="optional · wei · ETH is Arbitrum One's gas token; all OBS/DAC/loan amounts use the OBS contracts">
                 <input className="input" value={ethValue} onChange={(e) => setEthValue(e.target.value.replace(/\D/g, ""))} placeholder="0" />
               </Field>
             </div>
