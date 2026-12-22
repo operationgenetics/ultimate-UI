@@ -1,6 +1,6 @@
 import { formatUnits } from "viem";
 
-export type QrPayload = { address?: string; amount?: string };
+export type QrPayload = { address?: string; amount?: string; token?: string };
 
 /**
  * Build an EIP-681 ERC-20 payment URI for a receive QR:
@@ -34,7 +34,12 @@ export function parseQrPayload(text: string): QrPayload {
   );
   if (withParams) {
     const params = new URLSearchParams(withParams[2]);
-    const address = params.get("address") ?? withParams[1];
+    // For `ethereum:<token>@chain/transfer?...` the first address is the TOKEN,
+    // and the recipient must come from address=. Returning the token contract
+    // as the recipient would send funds to the token itself.
+    const isTransfer = /\/transfer/i.test(withParams[0]);
+    const token = isTransfer ? withParams[1] : undefined;
+    const address = params.get("address") ?? (isTransfer ? undefined : withParams[1]);
     const raw = params.get("uint256") ?? params.get("value") ?? undefined;
     let amount: string | undefined;
     if (raw) {
@@ -44,7 +49,7 @@ export function parseQrPayload(text: string): QrPayload {
         amount = undefined;
       }
     }
-    return { address, amount };
+    return { ...(address ? { address } : {}), ...(amount ? { amount } : {}), ...(token ? { token } : {}) };
   }
 
   const plain = t.match(/^ethereum:(0x[0-9a-fA-F]{40})(?:@\d+)?$/i);

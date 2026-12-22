@@ -667,8 +667,10 @@ function ActionPanel({ dao }: { dao: ContractKey }) {
           dao === "ant" ? "cancelProposal" :
             dao === "dac" ? "finalizeProposal" : undefined;
 
+  // The input is a human token amount ("1.5"), not wei: parseUnits handles
+  // decimals, and invalid input yields 0n (the button stays disabled).
   const amountWei = (() => {
-    try { return amount ? BigInt(amount) * 10n ** 18n : 0n; } catch { return 0n; }
+    try { return amount.trim() ? parseUnits(amount, 18) : 0n; } catch { return 0n; }
   })();
 
   return (
@@ -697,7 +699,14 @@ function ActionPanel({ dao }: { dao: ContractKey }) {
                 {depositFn === "contributeDAI" ? "DAI contribution" : "OBS contribution"} · approve the token first.
               </div>
               <div className="mt-3 flex gap-2">
-                <input className="input" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9]/g, ""))} placeholder="amount in wei" />
+                <input
+                  className="input"
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))}
+                  placeholder="amount (e.g. 1.5)"
+                  inputMode="decimal"
+                  aria-label="Deposit amount"
+                />
                 <button className="btn btn-ghost btn-sm" disabled={!amountWei || action.isPending} onClick={() => void action.write({ contract: dao, fn: depositFn, args: [amountWei] })}>Deposit</button>
               </div>
             </div>

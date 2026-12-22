@@ -5,7 +5,8 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { ConnectButton } from "@rainbow-me/rainbowkit";
-import { DAOS, OBS_IMAGE_URL } from "@/lib/contracts";
+import { useAccount, useChainId, useSwitchChain } from "wagmi";
+import { CHAIN_ID, DAOS, OBS_IMAGE_URL } from "@/lib/contracts";
 
 const LINKS = [
   { href: "/", label: "Dashboard" },
@@ -91,6 +92,28 @@ function NavLinksFallback({ variant }: { variant: "desktop" | "mobile" }) {
   );
 }
 
+/** Live network state: never claim Arbitrum One when the wallet is elsewhere. */
+function NetworkChip() {
+  const { isConnected } = useAccount();
+  const chainId = useChainId();
+  const { switchChain } = useSwitchChain();
+  if (!isConnected) {
+    return <span className="chip hidden md:inline-flex">○ Not connected</span>;
+  }
+  if (chainId !== CHAIN_ID) {
+    return (
+      <button
+        type="button"
+        className="chip chip-warn hidden md:inline-flex"
+        onClick={() => switchChain({ chainId: CHAIN_ID })}
+      >
+        Switch to Arbitrum One
+      </button>
+    );
+  }
+  return <span className="chip chip-ok hidden md:inline-flex">● Arbitrum One</span>;
+}
+
 export function AppNav() {
   return (
     <header className="sticky top-0 z-40 border-b border-ink-700/70 bg-ink-950/80 backdrop-blur-xl">
@@ -115,7 +138,7 @@ export function AppNav() {
         </Suspense>
 
         <div className="ml-auto flex items-center gap-3">
-          <span className="chip chip-ok hidden md:inline-flex">● Arbitrum One</span>
+          <NetworkChip />
           <ConnectButton showBalance={{ smallScreen: false, largeScreen: true }} />
         </div>
       </div>

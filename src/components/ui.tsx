@@ -138,6 +138,7 @@ export function Loading({ rows = 3 }: { rows?: number }) {
 export function ActionBanner({
   isPending,
   isConfirming,
+  isSuccess,
   hash,
   error,
   onReset,
@@ -145,6 +146,7 @@ export function ActionBanner({
 }: {
   isPending?: boolean;
   isConfirming?: boolean;
+  isSuccess?: boolean;
   hash?: string;
   error?: string;
   onReset?: () => void;
@@ -153,6 +155,8 @@ export function ActionBanner({
   if (!isPending && !isConfirming && !hash && !error) return null;
   return (
     <div
+      role={error ? "alert" : "status"}
+      aria-live="polite"
       className={`mt-4 rounded-xl border px-4 py-3 text-sm ${
         error
           ? "border-red-500/40 bg-red-500/10 text-red-200"
@@ -162,11 +166,14 @@ export function ActionBanner({
       }`}
     >
       <div className="flex flex-wrap items-center gap-2">
-        {error && <span className="font-semibold">Rejected:</span>}
+        {error && <span className="font-semibold">Failed:</span>}
         {isPending && <span className="font-semibold">Confirm in your wallet…</span>}
         {isConfirming && <span className="font-semibold">Waiting for confirmation…</span>}
-        {hash && !isPending && !isConfirming && !error && (
+        {hash && !isPending && !isConfirming && !error && isSuccess && (
           <span className="font-semibold">{successText}</span>
+        )}
+        {hash && !isPending && !isConfirming && !error && !isSuccess && (
+          <span className="font-semibold">Submitted — confirmation not verified yet.</span>
         )}
         {hash && (
           <a

@@ -34,6 +34,9 @@ import { QrCode } from "@/components/qr-code";
 import { PqcConsent } from "@/components/pqc-consent";
 import { QrScanner } from "@/components/qr-scanner";
 
+/** Placeholder for "no wallet": never a contract or a real holder. */
+const NO_WALLET = "0x0000000000000000000000000000000000000001" as const;
+
 type AssetId = "obs" | "dai";
 
 const ASSETS: { id: AssetId; label: string; symbol: string }[] = [
@@ -63,7 +66,7 @@ function parseAmount(value: string) {
 function PqcToggle() {
   const { address } = useAccount();
   const { data: enrolled } = useRead<boolean>("loan", "isPqcEnrolled", [
-    address ?? CONTRACTS.loan.address,
+    address ?? NO_WALLET,
   ]);
   const action = useAction();
   const on = enrolled === true;
@@ -72,7 +75,7 @@ function PqcToggle() {
       <div className="flex items-center justify-between gap-3">
       <div className="min-w-0">
         <div className="text-sm font-semibold text-ink-100">
-          PQC identity <span className="text-violet-300">· post-quantum signing</span>
+          PQC enrollment <span className="text-violet-300">· WOTS+ attestation</span>
         </div>
         <p className="mt-0.5 text-xs leading-5 text-ink-400">
           {on
@@ -120,7 +123,7 @@ function SendPanel() {
   const [scanning, setScanning] = useState(false);
   const action = useAction();
 
-  const { data: obsBalance } = useRead<bigint>("obs", "balanceOf", [address ?? CONTRACTS.obs.address]);
+  const { data: obsBalance } = useRead<bigint>("obs", "balanceOf", [address ?? NO_WALLET]);
   const { data: daiBalance } = useReadContract({
     address: ARB_DAI,
     abi: erc20Abi,
@@ -133,10 +136,12 @@ function SendPanel() {
       : (daiBalance as bigint | undefined)
     : undefined;
   const { data: pqcEnrolled } = useRead<boolean>("loan", "isPqcEnrolled", [
-    address ?? CONTRACTS.loan.address,
+    address ?? NO_WALLET,
   ]);
   const parsed = parseAmount(amount);
-  const validTo = isAddress(to);
+  const zeroAddress = "0x0000000000000000000000000000000000000000";
+  // isAddress() accepts the zero address: sending there burns the tokens.
+  const validTo = isAddress(to) && to.toLowerCase() !== zeroAddress;
   const selectedAsset = ASSETS.find((a) => a.id === asset)!;
   const selectedDao = DAOS.find((d) => d.address.toLowerCase() === to.toLowerCase());
 
@@ -164,6 +169,13 @@ function SendPanel() {
     const payload = parseQrPayload(text);
     if (payload.address && isAddress(payload.address)) setTo(payload.address);
     if (payload.amount) setAmount(payload.amount);
+    // A payment URI names the requested token: switch the asset so scanning a
+    // DAI request never sends OBS (and vice versa).
+    if (payload.token) {
+      const tok = payload.token.toLowerCase();
+      if (tok === CONTRACTS.obs.address.toLowerCase()) setAsset("obs");
+      else if (tok === ARB_DAI.toLowerCase()) setAsset("dai");
+    }
     setScanning(false);
   };
 
@@ -191,7 +203,7 @@ function SendPanel() {
           </div>
         </Field>
 
-        <Field label="Recipient" hint={validTo ? "valid address" : "0x… address"}>
+        <Field label="Recipient" hint={validTo ? "valid address" : to && isAddress(to) ? "zero address is not allowed" : "0x… address"}>
           <div className="flex gap-2">
             <input
               className="input"
@@ -403,7 +415,7 @@ function ReceivePanel() {
 export default function SendPage() {
   const { address } = useAccount();
   const [tab, setTab] = useState("send");
-  const { data: obsBalance } = useRead<bigint>("obs", "balanceOf", [address ?? CONTRACTS.obs.address]);
+  const { data: obsBalance } = useRead<bigint>("obs", "balanceOf", [address ?? NO_WALLET]);
 
   return (
     <div>

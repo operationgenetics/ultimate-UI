@@ -12,6 +12,9 @@ import type { Address } from "viem";
 import { fmt, shortAddr } from "@/lib/format";
 import { ActionBanner } from "@/components/ui";
 
+/** Placeholder for "no wallet": never a contract or a real holder. */
+const NO_WALLET = "0x0000000000000000000000000000000000000001" as const;
+
 const zeroAddr = "0x0000000000000000000000000000000000000000";
 
 function addrOr(v: unknown): string {
@@ -37,7 +40,11 @@ function LoanPqcToggle({ who }: { who: string }) {
   const [busy, setBusy] = useState(false);
   const enrolled = data?.isPqcEnrolled === true;
   const nonce = typeof data?.pqcNonce === "bigint" ? data.pqcNonce : 0n;
-  const pkComputed = typeof data?.pqcKeyHash === "string" ? data.pqcKeyHash : null;
+  // Unenrolled accounts read back bytes32(0) - a truthy string. Treat it as
+  // "no commitment" or the enable button is permanently disabled.
+  const ZERO32 = `0x${"0".repeat(64)}`;
+  const pkComputed =
+    typeof data?.pqcKeyHash === "string" && data.pqcKeyHash !== ZERO32 ? data.pqcKeyHash : null;
 
   if (enrolled) {
     return (
@@ -64,26 +71,26 @@ function LoanPqcToggle({ who }: { who: string }) {
         <span className="mono">payInterest</span>) additionally requires a valid WOTS+
         signature over the action digest, and the key rotates to its successor on every action.
       </p>
+      <p className="mt-2 text-xs leading-5 text-ink-500">
+        Honest scope: the WOTS+ key chain is derived from your public wallet address, so it
+        adds a second, post-quantum-style check inside the contract but is not an independent
+        identity proof. Enrollment is permanent.
+      </p>
       <button
         className="btn btn-violet w-full"
-        disabled={!!pkComputed || busy || !who}
+        disabled={busy || !who}
         onClick={() => {
-          if (pkComputed) {
-            void action.write({ contract: "loan", fn: "registerPqcKey", args: [pkComputed] });
-            return;
-          }
           setBusy(true);
           const computed = loanPkHashFor(who as Address, CONTRACTS.loan.address, 0);
           void action.write({ contract: "loan", fn: "registerPqcKey", args: [computed] }).finally(() => setBusy(false));
         }}
       >
-        {pkComputed ? "Enable PQC for this wallet" : "Enable PQC for this wallet"}
+        Enable PQC for this wallet
       </button>
-      {pkComputed && (
-        <div className="mt-3 rounded-xl border border-ink-800 bg-ink-950/40 p-3 text-xs leading-5 text-ink-500">
-          Commitment: <span className="mono text-ink-300">{hex32(pkComputed)}</span>
-        </div>
-      )}
+      <div className="mt-3 rounded-xl border border-ink-800 bg-ink-950/40 p-3 text-xs leading-5 text-ink-500">
+        Commitment to register: <span className="mono text-ink-300">{hex32(loanPkHashFor(who as Address, CONTRACTS.loan.address, 0))}</span>
+      </div>
+      <ActionBanner {...action} onReset={action.reset} successText="PQC key registered" />
     </Card>
   );
 }
@@ -316,7 +323,7 @@ function UniversalPqcSigner() {
 
 export default function PqcPage() {
   const { address } = useAccount();
-  const who = address ?? CONTRACTS.loan.address;
+  const who = address ?? NO_WALLET;
 
   const { data: loan } = useReadMany("loan", [
     { fn: "isPqcEnrolled", args: [who] },

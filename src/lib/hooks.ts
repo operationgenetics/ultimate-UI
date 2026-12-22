@@ -66,8 +66,10 @@ export function useReadMany<T extends Record<string, unknown>>(
             out[c.fn] = res.data
               ? decodeResult(contract, c.fn, res.data as Hex)
               : undefined;
-          } catch (e) {
-            out[c.fn] = { __error: (e as Error).message };
+          } catch {
+            // A failed call must never masquerade as data: consumers do bigint
+            // arithmetic and would crash on an object.
+            out[c.fn] = undefined;
           }
         }),
       );
@@ -131,11 +133,13 @@ export function useAction(): ActionState {
     async (input: ActionInput) => {
       setError(undefined);
       setHash(undefined);
-      const to = input.to ?? CONTRACTS[input.contract].address;
-      const data = input.data ?? encodeCall(input.contract, input.fn, input.args ?? []);
-      const value = input.value ?? 0n;
       setPending(true);
       try {
+        // Encoding can throw (bad checksum, overflow, unknown fn) - inside the
+        // try so the message reaches the banner instead of a silent no-op.
+        const to = input.to ?? CONTRACTS[input.contract].address;
+        const data = input.data ?? encodeCall(input.contract, input.fn, input.args ?? []);
+        const value = input.value ?? 0n;
         if (!isConnected || !address) throw new Error("Connect a wallet first.");
         if (chainId !== CHAIN_ID) {
           throw new Error(`Wrong network: switch your wallet to Arbitrum One (${CHAIN_ID}) before sending.`);
@@ -181,7 +185,9 @@ export function useAction(): ActionState {
   return {
     write,
     hash,
-    isPending,
+    // While the receipt is pending, treat the action as still in flight so
+    // write buttons cannot fire a second transaction.
+    isPending: isPending || isConfirming,
     isSuccess: receipt?.status === "success",
     isConfirming,
     error: error ?? receiptError,

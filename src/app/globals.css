@@ -7,9 +7,11 @@
   --color-ink-800: #082418;
   --color-ink-700: #0b3222;
   --color-ink-600: #115e3a;
-  --color-ink-400: #5c8a70;
+  --color-ink-500: #6fa98a;
+  --color-ink-400: #7fb397;
   --color-ink-300: #8fd0ae;
   --color-ink-200: #c9f5dd;
+  --color-ink-100: #dffbea;
   --color-ink-50: #eafff3;
 
   /* Neon green remap: every emerald-* utility across the app lands here. */
@@ -291,4 +293,20 @@ h2 {
 }
 ::-webkit-scrollbar-track {
   background: #010805;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+a:focus-visible,
+button:focus-visible,
+[role="tab"]:focus-visible {
+  outline: 2px solid var(--color-emerald-400);
+  outline-offset: 2px;
+  border-radius: 6px;
 }

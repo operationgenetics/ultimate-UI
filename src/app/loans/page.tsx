@@ -159,12 +159,14 @@ function PqcCard() {
   return (
     <Card>
       <SectionTitle right={<span className={enrolled ? "chip chip-ok" : "chip chip-warn"}>{enrolled ? "Enrolled" : "Not enrolled"}</span>}>
-        PQC identity
+        PQC enrollment
       </SectionTitle>
       <p className="text-sm leading-6 text-ink-400">
-        Every loan action carries a one-time WOTS+ signature. Your key chain is derived
-        deterministically from your wallet address, so this page signs locally — no seed
-        phrase, no private key, nothing to upload. Each action rotates to the next key.
+        Enrolled wallets attach a one-time WOTS+ signature to every loan action. The key
+        chain is derived deterministically from your wallet address (consistency, not
+        secrecy: anyone can recompute it), so this page signs locally with no seed phrase
+        or stored secret. Each action rotates to the next key. The contract enforces the
+        signature; it is an extra check on top of your wallet signature, not a replacement.
       </p>
       <div className="mt-3">
         <Row k="Enrolled" v={enrolled ? <span className="text-emerald-300">Yes</span> : <span className="text-amber-300">No — enroll to transact</span>} />
@@ -386,6 +388,7 @@ function BorrowPanel() {
     { enabled: !!address && amt > 0n && coll > 0n, staleTime: 3_000 },
   );
   const eligTuple = Array.isArray(elig) ? (elig as [boolean, string]) : undefined;
+  const eligBlocked = eligTuple?.[0] === false;
   const ltv = coll > 0n && amt > 0n ? Number((amt * 10000n) / coll) / 100 : undefined;
   const maxAmt = ceiling && coll > 0n ? (coll * (ceiling as bigint)) / 10000n : undefined;
 
@@ -453,11 +456,20 @@ function BorrowPanel() {
         <ApproveObs amountWei={coll} disabled={!enrolled} />
         <button
           className="btn btn-violet w-full"
-          disabled={!enrolled || !amt || !coll || busy || action.isPending}
+          disabled={
+            !enrolled || !amt || !coll || busy || action.isPending ||
+            eligBlocked || (maxAmt !== undefined && amt > maxAmt)
+          }
           onClick={() => void borrow()}
         >
           {busy || action.isPending ? "Requesting…" : "2 · Request loan"}
         </button>
+        {eligBlocked && (
+          <p className="mt-2 text-xs text-red-300">Blocked by loanEligibility: {eligTuple?.[1] || "not eligible"}.</p>
+        )}
+        {maxAmt !== undefined && amt > maxAmt && (
+          <p className="mt-2 text-xs text-amber-300">Amount exceeds your LTV ceiling ({fmt(maxAmt, 18, 2)} OBS for this collateral).</p>
+        )}
       </div>
       {signError && <p className="mt-2 text-xs text-red-300">Signing failed: {signError}</p>}
       <ActionBanner {...action} onReset={action.reset} successText="Loan opened" />
@@ -636,7 +648,9 @@ function MarketOps() {
   const [target, setTarget] = useState("");
   const action = useAction();
   const valid = /^0x[0-9a-fA-F]{40}$/.test(target);
-  const who = valid ? target : address;
+  // A non-empty but invalid target must NOT fall back to your wallet:
+  // "Liquidate account" would otherwise liquidate yourself.
+  const who = valid ? target : target ? undefined : address;
   return (
     <Card>
       <SectionTitle right={<span className="chip">permissionless</span>}>Risk tools</SectionTitle>
@@ -648,11 +662,22 @@ function MarketOps() {
         <Field label="Account" hint="defaults to your wallet">
           <input className="input" value={target} onChange={(e) => setTarget(e.target.value.trim())} placeholder={address ?? "0x…"} spellCheck={false} />
         </Field>
+        {target && !valid && (
+          <p className="text-xs text-red-300">That is not a valid address (0x + 40 hex chars) — actions are disabled.</p>
+        )}
         <div className="grid gap-2 sm:grid-cols-2">
           <button className="btn btn-ghost" disabled={!who || action.isPending} onClick={() => void action.write({ contract: "loan", fn: "accrue", args: [who] })}>
             Accrue interest
           </button>
-          <button className="btn btn-danger" disabled={!who || action.isPending} onClick={() => void action.write({ contract: "loan", fn: "liquidate", args: [who] })}>
+          <button
+            className="btn btn-danger"
+            disabled={!who || action.isPending}
+            onClick={() => {
+              if (!who) return;
+              if (!window.confirm(`Liquidate account ${who}?\n\nThis is irreversible and pays the liquidation bounty from that account's collateral. Double-check the address.`)) return;
+              void action.write({ contract: "loan", fn: "liquidate", args: [who] });
+            }}
+          >
             Liquidate account
           </button>
         </div>
@@ -740,8 +765,9 @@ export default function LoansPage() {
       <div className="mt-6 rounded-xl border border-ink-700/70 bg-ink-900/50 p-4 text-xs leading-5 text-ink-400">
         Signing note: the deployed design derives each WOTS key deterministically from the
         wallet address, and the contract checks the signature against your enrolled key
-        commitment. The signature proves possession of the current key in that chain; treat
-        enrollment as the permanent opt-in it is. Every write is simulated first — if a
+        commitment. The signature must match the current key in that chain, but because the
+        chain is derived from the public address it does not prove secret-key possession on
+        its own; treat enrollment as the permanent opt-in it is. Every write is simulated first — if a
         signature or gate fails, the transaction is blocked before your wallet is asked to send.
       </div>
     </div>

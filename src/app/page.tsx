@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo } from "react";
 import { useAccount, useBlockNumber, useChainId } from "wagmi";
-import { CONTRACTS, DAOS } from "@/lib/contracts";
+import { DAOS } from "@/lib/contracts";
 import { useRead, useReadMany } from "@/lib/hooks";
 import { fmt, shortAddr } from "@/lib/format";
 import {
@@ -17,6 +17,9 @@ import {
 import { DaoQuickLinks } from "@/components/app-nav";
 import { SitePointerCard } from "@/components/site-pointer-card";
 import { ObsTokenImage, TokenPair } from "@/components/token-images";
+
+/** Placeholder for "no wallet": never a contract or a real holder. */
+const NO_WALLET = "0x0000000000000000000000000000000000000001" as const;
 
 function NetworkBanner() {
   const chainId = useChainId();
@@ -41,7 +44,7 @@ function TokenSnapshot() {
   const { data: supply } = useRead<bigint>("obs", "totalSupply");
   const { data: price } = useRead<bigint>("obs", "currentPrice");
   const { data: reserve } = useRead<bigint>("obs", "daiReserve");
-  const { data: votes } = useRead<bigint>("obs", "getVotes", [address ?? CONTRACTS.obs.address]);
+  const { data: votes } = useRead<bigint>("obs", "getVotes", [address ?? NO_WALLET]);
   const { data: remaining } = useRead<bigint>("obs", "remainingMintable");
 
   return (

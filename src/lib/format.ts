@@ -6,8 +6,12 @@ export const shortAddr = (a?: string, size = 4) =>
 export const isAddress = (a?: string) => /^0x[0-9a-fA-F]{40}$/.test(a ?? "");
 
 /** Format a bigint token amount with the given decimals. */
-export const fmt = (v?: bigint, decimals = 18, dp = 4) => {
+export const fmt = (v?: unknown, decimals = 18, dp = 4) => {
   if (v === undefined || v === null) return "—";
+  if (typeof v !== "bigint") {
+    // Never render "[object Object]" for a failed read.
+    return typeof v === "number" || typeof v === "string" ? String(v) : "—";
+  }
   const s = formatUnits(v, decimals);
   const [i, f = ""] = s.split(".");
   const grouped = i.replace(/\B(?=(\d{3})+(?!\d))/g, ",");

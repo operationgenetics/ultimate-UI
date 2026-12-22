@@ -5,10 +5,12 @@ import { useAccount } from "wagmi";
 import { Card, ActionBanner, Field, PageHeader, Row, SectionTitle, Stat, StatGrid, LinkPill } from "@/components/ui";
 import { TokenPair } from "@/components/token-images";
 import { PqcConsent } from "@/components/pqc-consent";
-import { CONTRACTS } from "@/lib/contracts";
 import { useAction, useReadMany } from "@/lib/hooks";
 import { bytesToString, shortAddr, unwrapBytes } from "@/lib/format";
 import { parseUnits } from "viem";
+
+/** Placeholder for "no wallet": never a contract or a real holder. */
+const NO_WALLET = "0x0000000000000000000000000000000000000001" as const;
 
 function MerchantPanel() {
   const [commitment, setCommitment] = useState("");
@@ -133,7 +135,7 @@ function ConsentCheckoutPanel() {
 
 export default function PosPage() {
   const { address } = useAccount();
-  const who = address ?? CONTRACTS.pos.address;
+  const who = address ?? NO_WALLET;
   const { data, isLoading } = useReadMany("pos", [
     { fn: "owner" },
     { fn: "paused" },

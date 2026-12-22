@@ -18,12 +18,12 @@ test("plain wallet address", () => {
 
 test("EIP-681 payment URI with recipient and amount", () => {
   const uri = `ethereum:${A}@42161/transfer?address=${B}&uint256=1500000000000000000`;
-  assert.deepEqual(parseQrPayload(uri), { address: B, amount: "1.5" });
+  assert.deepEqual(parseQrPayload(uri), { address: B, amount: "1.5", token: A });
 });
 
-test("EIP-681 URI keeps the path recipient when no address param", () => {
+test("EIP-681 transfer URI without address param exposes the token, never as recipient", () => {
   const uri = `ethereum:${A}@42161/transfer?uint256=1000000000000000000`;
-  assert.deepEqual(parseQrPayload(uri), { address: A, amount: "1" });
+  assert.deepEqual(parseQrPayload(uri), { amount: "1", token: A });
 });
 
 test("bare ethereum URI", () => {

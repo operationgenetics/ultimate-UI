@@ -10,6 +10,9 @@ import { useAction, useRead, useReadMany } from "@/lib/hooks";
 import { fmt } from "@/lib/format";
 import { erc20Abi } from "@/lib/external";
 
+/** Placeholder for "no wallet": never a contract or a real holder. */
+const NO_WALLET = "0x0000000000000000000000000000000000000001" as const;
+
 const toWei = (v: string) => {
   try { return v ? parseUnits(v, 18) : 0n; } catch { return 0n; }
 };
@@ -18,8 +21,8 @@ function LpActions() {
   const { address } = useAccount();
   const [amount, setAmount] = useState("");
   const amountWei = toWei(amount);
-  const { data: obsBalance } = useRead<bigint>("obs", "balanceOf", [address ?? CONTRACTS.dac.address]);
-  const { data: allowance } = useRead<bigint>("obs", "allowance", [address ?? CONTRACTS.dac.address, CONTRACTS.dac.address]);
+  const { data: obsBalance } = useRead<bigint>("obs", "balanceOf", [address ?? NO_WALLET]);
+  const { data: allowance } = useRead<bigint>("obs", "allowance", [address ?? NO_WALLET, CONTRACTS.dac.address]);
   const approve = useAction();
   const deposit = useAction();
   const join = useAction();
@@ -79,7 +82,7 @@ function LpActions() {
  */
 function LpVotePanel() {
   const { address } = useAccount();
-  const who = address ?? CONTRACTS.dac.address;
+  const who = address ?? NO_WALLET;
   const [proposalId, setProposalId] = useState("0");
   const [support, setSupport] = useState(true);
   const [weight, setWeight] = useState("");
@@ -142,8 +145,8 @@ function LpVotePanel() {
 export default function LpPage() {
   const { address } = useAccount();
   const { data, isLoading } = useReadMany("dac", [
-    { fn: "lpBalances", args: [address ?? CONTRACTS.dac.address] },
-    { fn: "lastClaimEpoch", args: [address ?? CONTRACTS.dac.address] },
+    { fn: "lpBalances", args: [address ?? NO_WALLET] },
+    { fn: "lastClaimEpoch", args: [address ?? NO_WALLET] },
     { fn: "currentEpoch" },
     { fn: "memberCount" },
     { fn: "proposalCount" },

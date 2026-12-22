@@ -12,6 +12,9 @@ import { fmt, bytesToString, shortAddr } from "@/lib/format";
 import { ARB_DAI, erc20Abi } from "@/lib/external";
 import { PqcConsent } from "@/components/pqc-consent";
 
+/** Placeholder for "no wallet": never a contract or a real holder. */
+const NO_WALLET = "0x0000000000000000000000000000000000000001" as const;
+
 function parseAmount(value: string, decimals = 18) {
   try {
     return value.trim() ? parseUnits(value, decimals) : 0n;
@@ -22,7 +25,7 @@ function parseAmount(value: string, decimals = 18) {
 
 function TokenBalances() {
   const { address } = useAccount();
-  const { data: obs } = useRead<bigint>("obs", "balanceOf", [address ?? CONTRACTS.obs.address]);
+  const { data: obs } = useRead<bigint>("obs", "balanceOf", [address ?? NO_WALLET]);
   const dai = useReadContract({
     address: ARB_DAI,
     abi: erc20Abi,
@@ -136,7 +139,7 @@ function ExitPanel() {
   const { address } = useAccount();
   const [amount, setAmount] = useState("");
   const tokens = parseAmount(amount);
-  const { data: balance } = useRead<bigint>("obs", "balanceOf", [address ?? CONTRACTS.obs.address]);
+  const { data: balance } = useRead<bigint>("obs", "balanceOf", [address ?? NO_WALLET]);
   const { data: quote } = useRead<Hex>("obs", "quoteExit", [tokens], {
     enabled: tokens > 0n,
     staleTime: 3_000,
@@ -185,9 +188,9 @@ function GovernancePanel() {
   const { address } = useAccount();
   const [delegate, setDelegate] = useState("");
   const { data } = useReadMany("obs", [
-    { fn: "delegates", args: [address ?? CONTRACTS.obs.address] },
-    { fn: "getVotes", args: [address ?? CONTRACTS.obs.address] },
-    { fn: "nonces", args: [address ?? CONTRACTS.obs.address] },
+    { fn: "delegates", args: [address ?? NO_WALLET] },
+    { fn: "getVotes", args: [address ?? NO_WALLET] },
+    { fn: "nonces", args: [address ?? NO_WALLET] },
   ]);
   const action = useAction();
   return (
