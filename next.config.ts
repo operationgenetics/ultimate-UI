@@ -4,9 +4,15 @@ import type { NextConfig } from "next";
 // The Node server build (default) keeps the API routes, standalone output,
 // cache components and security headers.
 const staticExport = process.env.STATIC_EXPORT === "1";
+// Optional URL prefix for the static export. IPFS folder pins always nest the
+// site one directory deep (e.g. /ipfs/<cid>/site/), so building with
+// NEXT_BASE_PATH=/site and pinning the folder as "site" makes every absolute
+// asset/link path resolve. Leave unset for root hosting.
+const basePath = process.env.NEXT_BASE_PATH?.trim() || undefined;
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  ...(basePath ? { basePath } : {}),
   output: staticExport ? "export" : "standalone",
   // The full type check runs as its own gate (`tsc --noEmit`, also `pnpm lint`).
   // Static export always skips Next's duplicate check; SKIP_TYPE_CHECK=1 allows

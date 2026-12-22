@@ -259,6 +259,22 @@ pnpm build
 
 Then the site URL set via `setSite(...)` is visible on the home page.
 
+## IPFS folder hosting (live view)
+
+A Pinata folder pin always nests the site one directory deep
+(`/ipfs/<cid>/<folder>/`). Next's export uses absolute asset paths, so build
+with a matching prefix and pin the folder with the same name:
+
+```bash
+NEXT_BASE_PATH=/site pnpm build:static
+# pin out/ as a folder named "site" (e.g. pinata.upload.folder with
+# metadata { name: "site" }), then open:
+#   https://dweb.link/ipfs/<cid>/site/index.html
+# (dweb.link redirects to the subdomain gateway, where /site/* resolves)
+```
+
+Without `NEXT_BASE_PATH` the export is unchanged (root hosting).
+
 ## Safety
 
 - Never put a private key in this repository or an environment variable used
