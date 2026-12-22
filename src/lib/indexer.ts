@@ -67,6 +67,29 @@ function purgeAbove(block: bigint) {
   }
 }
 
+/** Stable fingerprint of the contract address set this DB was built for. */
+function contractSetId(): string {
+  return ADDRESSES.map((a) => a.toLowerCase()).sort().join(",");
+}
+
+/** Wipe every indexed row and restart from START_BLOCK (fresh-DB equivalent). */
+function purgeAll() {
+  const db = getDb();
+  db.exec("BEGIN");
+  try {
+    db.exec("DELETE FROM events");
+    db.exec("DELETE FROM transfers");
+    db.exec("DELETE FROM votes");
+    db.exec("DELETE FROM proposals");
+    db.exec("DELETE FROM blocks");
+    db.exec("COMMIT");
+  } catch (e) {
+    db.exec("ROLLBACK");
+    throw e;
+  }
+  setMeta("skippedRanges", "[]");
+}
+
 async function runSync({ chunk = DEFAULT_CHUNK, maxBlocks = 200_000n }: SyncOpts = {}): Promise<SyncResult> {
   const started = Date.now();
   const client = getServerClient();
@@ -75,6 +98,29 @@ async function runSync({ chunk = DEFAULT_CHUNK, maxBlocks = 200_000n }: SyncOpts
   const cursorRaw = getMeta("cursor");
   let cursor = cursorRaw ? BigInt(cursorRaw) : START_BLOCK - 1n;
   if (cursor > latest) cursor = latest;
+
+  // Address-set change (e.g. pointing the UI at a redeployment): the global
+  // cursor may already sit past the new contracts' first events, so a plain
+  // incremental pass would silently skip their early history. Detect the
+  // change and rebuild from START_BLOCK instead. Legacy DBs written before
+  // set tracking are detected by rows naming foreign addresses.
+  const setId = contractSetId();
+  const storedSet = getMeta("contractSet");
+  let staleSet = storedSet !== null && storedSet !== setId;
+  if (!staleSet && storedSet === null && cursorRaw) {
+    const placeholders = ADDRESSES.map(() => "?").join(",");
+    const foreign = getDb()
+      .prepare(`SELECT 1 FROM events WHERE lower(address) NOT IN (${placeholders}) LIMIT 1`)
+      .get(...ADDRESSES.map((a) => a.toLowerCase())) as { 1: number } | undefined;
+    staleSet = !!foreign;
+  }
+  if (staleSet) {
+    purgeAll();
+    cursor = START_BLOCK - 1n;
+    setMeta("cursor", cursor.toString());
+    console.warn("[indexer] contract address set changed; purged index and rescanning from", START_BLOCK.toString());
+  }
+  setMeta("contractSet", setId);
 
   // Reorg guard: compare the stored tip hash with the canonical chain. Rare on
   // Arbitrum, but possible before L1 finality; rewind a small window and re-scan.

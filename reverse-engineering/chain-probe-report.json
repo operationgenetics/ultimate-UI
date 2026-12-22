@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-12-21T14:42:29.086Z",
+  "generatedAt": "2026-12-22T03:59:16.683Z",
   "rpc": "https://arb1.arbitrum.io/rpc",
   "chainId": 42161,
-  "blockNumber": 535387896,
+  "blockNumber": 535556771,
   "contracts": {
     "obs": {
-      "address": "0x0EBa7906FbEF9cba9B18A25e407A004A7dd9eAc8",
-      "codeBytes": 23807,
+      "address": "0x57f77AeD5605Be539C055A56fB267D38d794Ec4A",
+      "codeBytes": 23977,
       "functions": [
         {
           "name": "ARBITRUM_DAI",
@@ -103,8 +103,8 @@
           "selector": "0x1296ee62",
           "mutability": "payable",
           "status": "ok",
-          "result": "0xa106",
-          "raw": "0xa106",
+          "result": "0x9a2e",
+          "raw": "0x9a2e",
           "inferredPresent": true
         },
         {
@@ -121,8 +121,8 @@
           "selector": "0x1b8fe7db",
           "mutability": "view",
           "status": "ok",
-          "result": "109361880995261881565215275104708613070516006812061560036991044690737319174998n",
-          "raw": "0xf1c8a190623af10c9de8e75be79076fa8306a785c9162664915bca17e544e356",
+          "result": "76905301301613265700539737200289849904619421714360365736186741176701562567442n",
+          "raw": "0xaa06dba61589b9f714d940c3e369deee4afae1dcb224efac2c61269d7416bb12",
           "inferredPresent": true
         },
         {
@@ -130,8 +130,8 @@
           "selector": "0x1bf82c98",
           "mutability": "view",
           "status": "ok",
-          "result": "22195524696356802882796739862870476859080041190751218329284883607129154680996n",
-          "raw": "0x311238c736f0d242d42d6252ff08b50970f5cbd5bba89608a451b8969ed478a4",
+          "result": "80274386207801723682535456247040828058209637172350923807900267226962860069301n",
+          "raw": "0xb179b146a577a08115149b9378d8ac404915c40f5acf82bea265f238b49e51b5",
           "inferredPresent": true
         },
         {
@@ -139,8 +139,8 @@
           "selector": "0x1f0bad97",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x79d4",
-          "raw": "0x79d4",
+          "result": "0x752e",
+          "raw": "0x752e",
           "inferredPresent": true
         },
         {
@@ -148,8 +148,8 @@
           "selector": "0x23b872dd",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x9189",
-          "raw": "0x9189",
+          "result": "0x89bf",
+          "raw": "0x89bf",
           "inferredPresent": true
         },
         {
@@ -166,8 +166,8 @@
           "selector": "0x28c48d06",
           "mutability": "view",
           "status": "ok",
-          "result": "10954231760003240712014975504986547484376993461488757403810797034665155140754n",
-          "raw": "0x1837e01e33dd47092e5f804aedb4c965ee9760fde17642a97dc0daa1c7869c92",
+          "result": "12886161316790879752501869501471860707200901563111557609579321813428263408252n",
+          "raw": "0x1c7d4f102660893a15e24467a49a54d8a5e7faa46c6065663f2083727a63527c",
           "inferredPresent": true
         },
         {
@@ -200,8 +200,8 @@
           "selector": "0x2fc5cbf6",
           "mutability": "view",
           "status": "ok",
-          "result": "15229397526341208136005391744197048578784187179530566845821097137689314700005n",
-          "raw": "0x21ab8895c27ac9c0c208ced96dd5d02287d1048f4c81676ad9fc5b1169bbaae5",
+          "result": "64500099362708799517987994821493814656846917989054447124319601356468952801698n",
+          "raw": "0x8e99c334c2d6feeafb1068f0795633f1b6901b0fd041b1cff490cbab756ca1a2",
           "inferredPresent": true
         },
         {
@@ -236,8 +236,8 @@
           "selector": "0x3a8b5256",
           "mutability": "view",
           "status": "ok",
-          "result": "23941147654529970828079772669484754752889420025250492960538484349270806811889n",
-          "raw": "0x34ee359958d3e0bf7b0f1940ebbab7990b12f3792c8f952e1db687ad55d0d4f1",
+          "result": "16794651708583133647606075191355230436674181714762560419966984639711281974425n",
+          "raw": "0x25216f9e294aacc692fe9c85c725e64ac3486cb4db7b4bfa30f3b60201ec8c99",
           "inferredPresent": true
         },
         {
@@ -262,8 +262,8 @@
           "selector": "0x4000aea0",
           "mutability": "payable",
           "status": "ok",
-          "result": "0xa6c2",
-          "raw": "0xa6c2",
+          "result": "0x9ee0",
+          "raw": "0x9ee0",
           "inferredPresent": true
         },
         {
@@ -280,8 +280,8 @@
           "selector": "0x42966c68",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x11e2f",
-          "raw": "0x11e2f",
+          "result": "0x11875",
+          "raw": "0x11875",
           "inferredPresent": true
         },
         {
@@ -289,8 +289,8 @@
           "selector": "0x4302f887",
           "mutability": "payable",
           "status": "ok",
-          "result": "0xb3f0",
-          "raw": "0xb3f0",
+          "result": "0xaf4a",
+          "raw": "0xaf4a",
           "inferredPresent": true
         },
         {
@@ -332,7 +332,7 @@
           "selector": "0x4c65bf1a",
           "mutability": "payable",
           "status": "revert",
-          "revertReason": "{\"code\":3,\"message\":\"execution reverted\",\"data\":\"0x4a8bdce3\"}",
+          "revertReason": "{\"code\":3,\"message\":\"execution reverted\",\"data\":\"0xa315e81d\"}",
           "inferredPresent": true
         },
         {
@@ -411,8 +411,8 @@
           "selector": "0x669bfe03",
           "mutability": "view",
           "status": "ok",
-          "result": "19111554750234618719874790648882086515337763763141296634822600169091351799304n",
-          "raw": "0x2a40c1b449a67ad9e73ab3c699b1b1a41ed94192bc75317ff3f57f595a896608",
+          "result": "79397258284607481476779674232932823215951354633936194749647610417520951116287n",
+          "raw": "0xaf894173c5142a2c09e48686efc99c71357936f84117c6803a0e2c3936d341ff",
           "inferredPresent": true
         },
         {
@@ -447,8 +447,8 @@
           "selector": "0x6b73f4fb",
           "mutability": "payable",
           "status": "ok",
-          "result": "0xa74d",
-          "raw": "0xa74d",
+          "result": "0xa2d3",
+          "raw": "0xa2d3",
           "inferredPresent": true
         },
         {
@@ -508,8 +508,8 @@
           "selector": "0x79cc6790",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x12df2",
-          "raw": "0x12df2",
+          "result": "0x12756",
+          "raw": "0x12756",
           "inferredPresent": true
         },
         {
@@ -622,8 +622,8 @@
           "selector": "0xa8f9e43d",
           "mutability": "pure",
           "status": "ok",
-          "result": "112883781583921638661728599526451439637763460242n",
-          "raw": "0x00000000000000000000000013c5e242e0de4edb17eba6eb466fb8cda6440c92",
+          "result": "464396661222174941169336641133039468163016574344n",
+          "raw": "0x0000000000000000000000005158443984bc23aaedcc920ee39e3f2fea1e4588",
           "inferredPresent": true
         },
         {
@@ -631,8 +631,8 @@
           "selector": "0xa9059cbb",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x8bc7",
-          "raw": "0x8bc7",
+          "result": "0x8546",
+          "raw": "0x8546",
           "inferredPresent": true
         },
         {
@@ -648,8 +648,8 @@
           "selector": "0xb0a49615",
           "mutability": "payable",
           "status": "revert",
-          "revertReason": "{\"code\":3,\"message\":\"execution reverted\",\"data\":\"0xe2209503\"}",
-          "inferredPresent": true
+          "revertReason": "{\"code\":3,\"message\":\"execution reverted\",\"data\":\"0x\"}",
+          "inferredPresent": false
         },
         {
           "name": "Unresolved_b1c8fffb",
@@ -699,8 +699,8 @@
           "selector": "0xc1d34b89",
           "mutability": "payable",
           "status": "ok",
-          "result": "0xb87c",
-          "raw": "0xb87c",
+          "result": "0xb08b",
+          "raw": "0xb08b",
           "inferredPresent": true
         },
         {
@@ -708,8 +708,8 @@
           "selector": "0xc1d587db",
           "mutability": "view",
           "status": "ok",
-          "result": "88048618937307413129585290711001898910262782750812990124250797228069070877282n",
-          "raw": "0xc2a9c09537caab84750ba23e9a6e5710049084a79e3731425624f455c118b262",
+          "result": "60096341570125225709899528929509999056244033416191975850382538931639579813227n",
+          "raw": "0x84dd52eddb71e341c1802b962d8ccb0cab14c76a247185aea80c2d34c4d7a56b",
           "inferredPresent": true
         },
         {
@@ -752,8 +752,8 @@
           "selector": "0xcae9ca51",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x9803",
-          "raw": "0x9803",
+          "result": "0x91ba",
+          "raw": "0x91ba",
           "inferredPresent": true
         },
         {
@@ -787,8 +787,8 @@
           "selector": "0xd8fbe994",
           "mutability": "payable",
           "status": "ok",
-          "result": "0xb755",
-          "raw": "0xb755",
+          "result": "0xafa0",
+          "raw": "0xafa0",
           "inferredPresent": true
         },
         {
@@ -873,8 +873,8 @@
           "selector": "0xffb6455e",
           "mutability": "view",
           "status": "ok",
-          "result": "67069479123765854572740360382531840251310464848245105793600076477565289310891n",
-          "raw": "0x9447fadce48a8d40b11ee1c9b5fd0ec77fffa051225e1547cd8f81a4c15b2aab",
+          "result": "38350786994492435260503737158984750205868808586618361345714529744707920527150n",
+          "raw": "0x54c9c6b60968202abf39ee21192cb5ed14a781985dd29e7a1b8bd761ccc6ff2e",
           "inferredPresent": true
         },
         {
@@ -891,8 +891,8 @@
           "selector": "0x095ea7b3",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x6eca",
-          "raw": "0x6eca",
+          "result": "0x6812",
+          "raw": "0x6812",
           "inferredPresent": true
         },
         {
@@ -900,8 +900,8 @@
           "selector": "0x3177029f",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x8e63",
-          "raw": "0x8e63",
+          "result": "0x8794",
+          "raw": "0x8794",
           "inferredPresent": true
         },
         {
@@ -935,8 +935,8 @@
           "selector": "0x91ddadf4",
           "mutability": "view",
           "status": "ok",
-          "result": 1797864157,
-          "raw": "0x000000000000000000000000000000000000000000000000000000006b293add",
+          "result": 1797911966,
+          "raw": "0x000000000000000000000000000000000000000000000000000000006b29f59e",
           "inferredPresent": true
         },
         {
@@ -953,8 +953,8 @@
           "selector": "0xe2771ec8",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x7977",
-          "raw": "0x7977",
+          "result": "0x74fc",
+          "raw": "0x74fc",
           "inferredPresent": true
         },
         {
@@ -971,8 +971,8 @@
           "selector": "0x5c19a95c",
           "mutability": "payable",
           "status": "ok",
-          "result": "0xc847",
-          "raw": "0xc847",
+          "result": "0xc2b1",
+          "raw": "0xc2b1",
           "inferredPresent": true
         },
         {
@@ -998,7 +998,7 @@
           "mutability": "view",
           "status": "ok",
           "result": "6784692728748995825599862402852807100777538164002376799186967812963659939840n",
-          "raw": "0x0f0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000e00000000000000000000000000000000000000000000000000000000000000120000000000000000000000000000000000000000000000000000000000000a4b10000000000000000000000000eba7906fbef9cba9b18a25e407a004a7dd9eac80000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000016000000000000000000000000000000000000000000000000000000000000000074f62736375726100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000131000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "raw": "0x0f0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000e00000000000000000000000000000000000000000000000000000000000000120000000000000000000000000000000000000000000000000000000000000a4b100000000000000000000000057f77aed5605be539c055a56fb267d38d794ec4a0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000016000000000000000000000000000000000000000000000000000000000000000074f62736375726100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000131000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
           "inferredPresent": true
         },
         {
@@ -1015,8 +1015,8 @@
           "selector": "0x3644e515",
           "mutability": "view",
           "status": "ok",
-          "result": "25260308625186011553645649799364699291377376230887871171247564777203725062583n",
-          "raw": "0x37d8d3f935411c373b7bd35e11579be58769e263302c0248c8737d1e32a151b7",
+          "result": "36492614406732430195585938529578459238356794024619116859045619344931292783706n",
+          "raw": "0x50ae167a1f048fb3e30a3087ed201635010beb116de75c993b31d2a15a99245a",
           "inferredPresent": true
         },
         {
@@ -1077,8 +1077,8 @@
           "selector": "0xe248a237",
           "mutability": "view",
           "status": "ok",
-          "result": "0x0000000000000000000000000000000000000000",
-          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "result": "0xBe53702c6f57aF155410f883f38f92414d39E3d5",
+          "raw": "0x000000000000000000000000be53702c6f57af155410f883f38f92414d39e3d5",
           "inferredPresent": true
         },
         {
@@ -1104,8 +1104,8 @@
           "selector": "0x2e31deba",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x6624",
-          "raw": "0x6624",
+          "result": "0x6078",
+          "raw": "0x6078",
           "inferredPresent": true
         },
         {
@@ -1183,7 +1183,7 @@
       ]
     },
     "wots": {
-      "address": "0x13C5E242e0dE4edB17Eba6eB466Fb8Cda6440c92",
+      "address": "0x5158443984BC23AAEdcc920Ee39e3f2fEA1E4588",
       "codeBytes": 1844,
       "functions": [
         {
@@ -1241,8 +1241,8 @@
       ]
     },
     "loan": {
-      "address": "0x1c8E59AE1a511345955Ef1E789d1Ffb726Ef4745",
-      "codeBytes": 16492,
+      "address": "0x704E66Cd783F0C5892bC649876f470a04331cA9E",
+      "codeBytes": 16549,
       "functions": [
         {
           "name": "AI_MAX_DELTA",
@@ -1258,8 +1258,8 @@
           "selector": "0xfe6968df",
           "mutability": "view",
           "status": "ok",
-          "result": "0xe66E76ca63b51a45710D4f400cC5Cb01E4a12fa1",
-          "raw": "0x000000000000000000000000e66e76ca63b51a45710d4f400cc5cb01e4a12fa1",
+          "result": "0x817CCc3772fE68c3256cCBeCfd0027df1ea617fB",
+          "raw": "0x000000000000000000000000817ccc3772fe68c3256ccbecfd0027df1ea617fb",
           "inferredPresent": true
         },
         {
@@ -1420,8 +1420,8 @@
           "selector": "0xac10ff07",
           "mutability": "view",
           "status": "ok",
-          "result": "0xa473BdD164F992717Bdbd5F7e10F168C7Ad5D7B0",
-          "raw": "0x000000000000000000000000a473bdd164f992717bdbd5f7e10f168c7ad5d7b0",
+          "result": "0x57f77AeD5605Be539C055A56fB267D38d794Ec4A",
+          "raw": "0x00000000000000000000000057f77aed5605be539c055a56fb267d38d794ec4a",
           "inferredPresent": true
         },
         {
@@ -1429,8 +1429,8 @@
           "selector": "0x72728eca",
           "mutability": "view",
           "status": "ok",
-          "result": "0xa473BdD164F992717Bdbd5F7e10F168C7Ad5D7B0",
-          "raw": "0x000000000000000000000000a473bdd164f992717bdbd5f7e10f168c7ad5d7b0",
+          "result": "0x57f77AeD5605Be539C055A56fB267D38d794Ec4A",
+          "raw": "0x00000000000000000000000057f77aed5605be539c055a56fb267d38d794ec4a",
           "inferredPresent": true
         },
         {
@@ -1734,8 +1734,8 @@
           "selector": "0xa7ace852",
           "mutability": "view",
           "status": "ok",
-          "result": "0x1360eec65ae593c1d041f5253403dbc351394e6671cb2e5d2ed32a47220a8aec",
-          "raw": "0x1360eec65ae593c1d041f5253403dbc351394e6671cb2e5d2ed32a47220a8aec",
+          "result": "0x3be4f5cdc17cc3cacde248eb25a003ea22a6a0d9b1928c4e5be885cb0faf635f",
+          "raw": "0x3be4f5cdc17cc3cacde248eb25a003ea22a6a0d9b1928c4e5be885cb0faf635f",
           "inferredPresent": true
         },
         {
@@ -1761,8 +1761,8 @@
           "selector": "0x4f1cd1aa",
           "mutability": "view",
           "status": "ok",
-          "result": "0x5963eb221a97de10fd6e336a692c6ebba7cfe10a15c94312480f71f5c12ad272",
-          "raw": "0x5963eb221a97de10fd6e336a692c6ebba7cfe10a15c94312480f71f5c12ad272",
+          "result": "0xd13db34720ae49190b403bfd398a8e416657e1a904c7c0d9109b496e897c9219",
+          "raw": "0xd13db34720ae49190b403bfd398a8e416657e1a904c7c0d9109b496e897c9219",
           "inferredPresent": true
         },
         {
@@ -1963,8 +1963,8 @@
       ]
     },
     "bee": {
-      "address": "0x8Ba629324dc888F0Ace5767fAE36C87e1F710a93",
-      "codeBytes": 13609,
+      "address": "0x689d8c105bbD958a74dA485eFdd845D8b6345cFF",
+      "codeBytes": 15417,
       "functions": [
         {
           "name": "BPS_DENOMINATOR",
@@ -1989,8 +1989,8 @@
           "selector": "0xc0b3d927",
           "mutability": "pure",
           "status": "ok",
-          "result": "84084352361632758490604742879788493692980554440n",
-          "raw": "0x0000000000000000000000000eba7906fbef9cba9b18a25e407a004a7dd9eac8",
+          "result": "502201189585859166940593323205208995284420717642n",
+          "raw": "0x00000000000000000000000057f77aed5605be539c055a56fb267d38d794ec4a",
           "inferredPresent": true
         },
         {
@@ -2379,8 +2379,8 @@
           "selector": "0x9883dfcd",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x8c1d",
-          "raw": "0x8c1d",
+          "result": "0x8811",
+          "raw": "0x8811",
           "inferredPresent": true
         },
         {
@@ -2787,8 +2787,8 @@
           "selector": "0xed12e8ef",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x7cf7",
-          "raw": "0x7cf7",
+          "result": "0x7944",
+          "raw": "0x7944",
           "inferredPresent": true
         },
         {
@@ -2823,8 +2823,8 @@
           "selector": "0x58d350ee",
           "mutability": "pure",
           "status": "ok",
-          "result": "84084352361632758490604742879788493692980554440n",
-          "raw": "0x0000000000000000000000000eba7906fbef9cba9b18a25e407a004a7dd9eac8",
+          "result": "502201189585859166940593323205208995284420717642n",
+          "raw": "0x00000000000000000000000057f77aed5605be539c055a56fb267d38d794ec4a",
           "inferredPresent": true
         },
         {
@@ -2851,7 +2851,7 @@
           "mutability": "view",
           "status": "ok",
           "result": false,
-          "raw": "0x000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
           "inferredPresent": true
         },
         {
@@ -2874,7 +2874,7 @@
       ]
     },
     "pos": {
-      "address": "0x54761ec912927b39b5935d4cda75265c23876e5b",
+      "address": "0xaFeBD23Dc7b908bfB0C6eE411d6A6dBb7BBc364c",
       "codeBytes": 5325,
       "functions": [
         {
@@ -2951,8 +2951,8 @@
           "selector": "0x58d350ee",
           "mutability": "pure",
           "status": "ok",
-          "result": "84084352361632758490604742879788493692980554440n",
-          "raw": "0x0000000000000000000000000eba7906fbef9cba9b18a25e407a004a7dd9eac8",
+          "result": "502201189585859166940593323205208995284420717642n",
+          "raw": "0x00000000000000000000000057f77aed5605be539c055a56fb267d38d794ec4a",
           "inferredPresent": true
         },
         {
@@ -2986,8 +2986,8 @@
           "selector": "0xf1b075ef",
           "mutability": "pure",
           "status": "ok",
-          "result": "112883781583921638661728599526451439637763460242n",
-          "raw": "0x00000000000000000000000013c5e242e0de4edb17eba6eb466fb8cda6440c92",
+          "result": "464396661222174941169336641133039468163016574344n",
+          "raw": "0x0000000000000000000000005158443984bc23aaedcc920ee39e3f2fea1e4588",
           "inferredPresent": true
         },
         {
@@ -3036,7 +3036,7 @@
       ]
     },
     "corral": {
-      "address": "0xfb2822b86707ed4d4d50c9b5507e78f037bd528c",
+      "address": "0xFc5314058D38E28291b6C97B2cdb6Ba462CCc54A",
       "codeBytes": 15125,
       "functions": [
         {
@@ -3044,8 +3044,8 @@
           "selector": "0x3a3c3b87",
           "mutability": "pure",
           "status": "ok",
-          "result": "84084352361632758490604742879788493692980554440n",
-          "raw": "0x0000000000000000000000000eba7906fbef9cba9b18a25e407a004a7dd9eac8",
+          "result": "502201189585859166940593323205208995284420717642n",
+          "raw": "0x00000000000000000000000057f77aed5605be539c055a56fb267d38d794ec4a",
           "inferredPresent": true
         },
         {
@@ -3080,8 +3080,8 @@
           "selector": "0xc0b3d927",
           "mutability": "pure",
           "status": "ok",
-          "result": "84084352361632758490604742879788493692980554440n",
-          "raw": "0x0000000000000000000000000eba7906fbef9cba9b18a25e407a004a7dd9eac8",
+          "result": "502201189585859166940593323205208995284420717642n",
+          "raw": "0x00000000000000000000000057f77aed5605be539c055a56fb267d38d794ec4a",
           "inferredPresent": true
         },
         {
@@ -3151,8 +3151,8 @@
           "selector": "0x2048ce42",
           "mutability": "view",
           "status": "ok",
-          "result": "1797662835n",
-          "raw": "0x000000000000000000000000000000000000000000000000000000006b262873",
+          "result": "1797890934n",
+          "raw": "0x000000000000000000000000000000000000000000000000000000006b29a376",
           "inferredPresent": true
         },
         {
@@ -3254,8 +3254,8 @@
           "selector": "0x6bc53470",
           "mutability": "pure",
           "status": "ok",
-          "result": "112883781583921638661728599526451439637763460242n",
-          "raw": "0x00000000000000000000000013c5e242e0de4edb17eba6eb466fb8cda6440c92",
+          "result": "464396661222174941169336641133039468163016574344n",
+          "raw": "0x0000000000000000000000005158443984bc23aaedcc920ee39e3f2fea1e4588",
           "inferredPresent": true
         },
         {
@@ -3332,8 +3332,8 @@
           "selector": "0x9ea02e4b",
           "mutability": "view",
           "status": "ok",
-          "result": "1802846835n",
-          "raw": "0x000000000000000000000000000000000000000000000000000000006b754273",
+          "result": "1803074934n",
+          "raw": "0x000000000000000000000000000000000000000000000000000000006b78bd76",
           "inferredPresent": true
         },
         {
@@ -3350,8 +3350,8 @@
           "selector": "0xa3cc2e90",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x7d44",
-          "raw": "0x7d44",
+          "result": "0x78c9",
+          "raw": "0x78c9",
           "inferredPresent": true
         },
         {
@@ -3512,8 +3512,8 @@
           "selector": "0x4499d14b",
           "mutability": "pure",
           "status": "ok",
-          "result": "84084352361632758490604742879788493692980554440n",
-          "raw": "0x0000000000000000000000000eba7906fbef9cba9b18a25e407a004a7dd9eac8",
+          "result": "502201189585859166940593323205208995284420717642n",
+          "raw": "0x00000000000000000000000057f77aed5605be539c055a56fb267d38d794ec4a",
           "inferredPresent": true
         },
         {
@@ -3610,8 +3610,8 @@
           "selector": "0xf63d13d7",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x1f649",
-          "raw": "0x1f649",
+          "result": "0x1f1a0",
+          "raw": "0x1f1a0",
           "inferredPresent": true
         },
         {
@@ -3655,8 +3655,8 @@
           "selector": "0xf1b075ef",
           "mutability": "view",
           "status": "ok",
-          "result": "0x13C5E242e0dE4edB17Eba6eB466Fb8Cda6440c92",
-          "raw": "0x00000000000000000000000013c5e242e0de4edb17eba6eb466fb8cda6440c92",
+          "result": "0x5158443984BC23AAEdcc920Ee39e3f2fEA1E4588",
+          "raw": "0x0000000000000000000000005158443984bc23aaedcc920ee39e3f2fea1e4588",
           "inferredPresent": true
         },
         {
@@ -3763,8 +3763,8 @@
           "selector": "0x0bf6cc08",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x74e4",
-          "raw": "0x74e4",
+          "result": "0x706a",
+          "raw": "0x706a",
           "inferredPresent": true
         },
         {
@@ -3893,8 +3893,8 @@
           "selector": "0x6bc53470",
           "mutability": "view",
           "status": "ok",
-          "result": "0x13C5E242e0dE4edB17Eba6eB466Fb8Cda6440c92",
-          "raw": "0x00000000000000000000000013c5e242e0de4edb17eba6eb466fb8cda6440c92",
+          "result": "0x5158443984BC23AAEdcc920Ee39e3f2fEA1E4588",
+          "raw": "0x0000000000000000000000005158443984bc23aaedcc920ee39e3f2fea1e4588",
           "inferredPresent": true
         },
         {
@@ -3909,7 +3909,7 @@
       ]
     },
     "grow": {
-      "address": "0xD8F809e73c0D65894CE5ca64Cea871dC8E9608e6",
+      "address": "0x9d7561cC884b26630CBf16aCbba2A70C57C99171",
       "codeBytes": 15355,
       "functions": [
         {
@@ -3953,8 +3953,8 @@
           "selector": "0x0b8dc77a",
           "mutability": "pure",
           "status": "ok",
-          "result": "84084352361632758490604742879788493692980554440n",
-          "raw": "0x0000000000000000000000000eba7906fbef9cba9b18a25e407a004a7dd9eac8",
+          "result": "464396661222174941169336641133039468163016574344n",
+          "raw": "0x0000000000000000000000005158443984bc23aaedcc920ee39e3f2fea1e4588",
           "inferredPresent": true
         },
         {
@@ -3980,8 +3980,8 @@
           "selector": "0x171ae729",
           "mutability": "pure",
           "status": "ok",
-          "result": "259923625152172771795593748941831179884039419211n",
-          "raw": "0x0000000000000000000000002d8760e2877148d239a54952a458710553b2b54b",
+          "result": "502201189585859166940593323205208995284420717642n",
+          "raw": "0x00000000000000000000000057f77aed5605be539c055a56fb267d38d794ec4a",
           "inferredPresent": true
         },
         {
@@ -4296,8 +4296,8 @@
           "selector": "0xcc3ab5c6",
           "mutability": "nonpayable",
           "status": "ok",
-          "result": "0x73ca",
-          "raw": "0x73ca",
+          "result": "0x6f23",
+          "raw": "0x6f23",
           "inferredPresent": true
         },
         {
@@ -4339,8 +4339,8 @@
           "selector": "0xdd146e77",
           "mutability": "nonpayable",
           "status": "ok",
-          "result": "0x7515",
-          "raw": "0x7515",
+          "result": "0x7533",
+          "raw": "0x7533",
           "inferredPresent": true
         },
         {
@@ -4391,8 +4391,8 @@
           "selector": "0xb0eb5dd4",
           "mutability": "nonpayable",
           "status": "ok",
-          "result": "0x72d5",
-          "raw": "0x72d5",
+          "result": "0x6e2f",
+          "raw": "0x6e2f",
           "inferredPresent": true
         },
         {
@@ -4418,8 +4418,8 @@
           "selector": "0xf63d13d7",
           "mutability": "nonpayable",
           "status": "ok",
-          "result": "0x1736a",
-          "raw": "0x1736a",
+          "result": "0x16ec2",
+          "raw": "0x16ec2",
           "inferredPresent": true
         },
         {
@@ -4436,8 +4436,8 @@
           "selector": "0x58d350ee",
           "mutability": "pure",
           "status": "ok",
-          "result": "259923625152172771795593748941831179884039419211n",
-          "raw": "0x0000000000000000000000002d8760e2877148d239a54952a458710553b2b54b",
+          "result": "502201189585859166940593323205208995284420717642n",
+          "raw": "0x00000000000000000000000057f77aed5605be539c055a56fb267d38d794ec4a",
           "inferredPresent": true
         },
         {
@@ -4470,8 +4470,8 @@
       ]
     },
     "iskon": {
-      "address": "0x065daAC1da822B884B2B96BBD92b6C8e23A0Db3e",
-      "codeBytes": 24103,
+      "address": "0xE797761C61250E85bbBe182ce4fC33943bD6886F",
+      "codeBytes": 22087,
       "functions": [
         {
           "name": "CREATOR_WALLET",
@@ -4514,26 +4514,25 @@
           "selector": "0x049872ca",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x80ce",
-          "raw": "0x80ce",
+          "result": "0x7bfc",
+          "raw": "0x7bfc",
           "inferredPresent": true
         },
         {
           "name": "Unresolved_091b9b18",
           "selector": "0x091b9b18",
           "mutability": "view",
-          "status": "ok",
-          "result": false,
-          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
-          "inferredPresent": true
+          "status": "revert",
+          "revertReason": "{\"code\":3,\"message\":\"execution reverted: ETH not accepted: use OBS vault token\",\"data\":\"0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000025455448206e6f742061636365707465643a20757365204f4253207661756c7420746f6b656e000000000000000000000000000000000000000000000000000000\"}",
+          "inferredPresent": false
         },
         {
           "name": "Unresolved_171ae729",
           "selector": "0x171ae729",
           "mutability": "pure",
           "status": "ok",
-          "result": "84084352361632758490604742879788493692980554440n",
-          "raw": "0x0000000000000000000000000eba7906fbef9cba9b18a25e407a004a7dd9eac8",
+          "result": "502201189585859166940593323205208995284420717642n",
+          "raw": "0x00000000000000000000000057f77aed5605be539c055a56fb267d38d794ec4a",
           "inferredPresent": true
         },
         {
@@ -4576,7 +4575,7 @@
           "selector": "0x2241928b",
           "mutability": "payable",
           "status": "revert",
-          "revertReason": "{\"code\":3,\"message\":\"execution reverted: DAO PQC Failure: hybrid WOTS+ECDSA invalid or signer not master\",\"data\":\"0x08c379a00000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000003f44414f20505143204661696c7572653a2068796272696420574f54532b454344534120696e76616c6964206f72207369676e6572206e6f74206d617374657200\"}",
+          "revertReason": "{\"code\":3,\"message\":\"execution reverted: DAO PQC Failure: hybrid WOTS+ECDSA invalid or signer not robot\",\"data\":\"0x08c379a00000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000003e44414f20505143204661696c7572653a2068796272696420574f54532b454344534120696e76616c6964206f72207369676e6572206e6f7420726f626f740000\"}",
           "inferredPresent": true
         },
         {
@@ -4610,17 +4609,16 @@
           "selector": "0x28545036",
           "mutability": "payable",
           "status": "revert",
-          "revertReason": "{\"code\":3,\"message\":\"execution reverted: Unauthorized: Master Controller only\",\"data\":\"0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000024556e617574686f72697a65643a204d617374657220436f6e74726f6c6c6572206f6e6c7900000000000000000000000000000000000000000000000000000000\"}",
+          "revertReason": "{\"code\":3,\"message\":\"execution reverted: Unauthorized: PQC setup controller only\",\"data\":\"0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000027556e617574686f72697a65643a2050514320736574757020636f6e74726f6c6c6572206f6e6c7900000000000000000000000000000000000000000000000000\"}",
           "inferredPresent": true
         },
         {
           "name": "Unresolved_31a70e7f",
           "selector": "0x31a70e7f",
           "mutability": "view",
-          "status": "ok",
-          "result": false,
-          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
-          "inferredPresent": true
+          "status": "revert",
+          "revertReason": "{\"code\":3,\"message\":\"execution reverted: ETH not accepted: use OBS vault token\",\"data\":\"0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000025455448206e6f742061636365707465643a20757365204f4253207661756c7420746f6b656e000000000000000000000000000000000000000000000000000000\"}",
+          "inferredPresent": false
         },
         {
           "name": "Unresolved_33894a15",
@@ -4690,8 +4688,8 @@
           "selector": "0x4d08e491",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x7e55",
-          "raw": "0x7e55",
+          "result": "0x7983",
+          "raw": "0x7983",
           "inferredPresent": true
         },
         {
@@ -4717,7 +4715,7 @@
           "selector": "0x576c599b",
           "mutability": "payable",
           "status": "revert",
-          "revertReason": "{\"code\":3,\"message\":\"execution reverted: Unauthorized: Master Controller only\",\"data\":\"0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000024556e617574686f72697a65643a204d617374657220436f6e74726f6c6c6572206f6e6c7900000000000000000000000000000000000000000000000000000000\"}",
+          "revertReason": "{\"code\":3,\"message\":\"execution reverted: Unauthorized: PQC setup controller only\",\"data\":\"0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000027556e617574686f72697a65643a2050514320736574757020636f6e74726f6c6c6572206f6e6c7900000000000000000000000000000000000000000000000000\"}",
           "inferredPresent": true
         },
         {
@@ -4734,8 +4732,8 @@
           "selector": "0x6695fd8b",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x727a",
-          "raw": "0x727a",
+          "result": "0x6dd4",
+          "raw": "0x6dd4",
           "inferredPresent": true
         },
         {
@@ -4788,26 +4786,25 @@
           "selector": "0x7a4db2da",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x7890",
-          "raw": "0x7890",
+          "result": "0x7392",
+          "raw": "0x7392",
           "inferredPresent": true
         },
         {
           "name": "Unresolved_8297b2fc",
           "selector": "0x8297b2fc",
           "mutability": "pure",
-          "status": "ok",
-          "result": "172800n",
-          "raw": "0x000000000000000000000000000000000000000000000000000000000002a300",
-          "inferredPresent": true
+          "status": "revert",
+          "revertReason": "{\"code\":3,\"message\":\"execution reverted: ETH not accepted: use OBS vault token\",\"data\":\"0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000025455448206e6f742061636365707465643a20757365204f4253207661756c7420746f6b656e000000000000000000000000000000000000000000000000000000\"}",
+          "inferredPresent": false
         },
         {
           "name": "Unresolved_90fe3a71",
           "selector": "0x90fe3a71",
           "mutability": "pure",
           "status": "ok",
-          "result": "112883781583921638661728599526451439637763460242n",
-          "raw": "0x00000000000000000000000013c5e242e0de4edb17eba6eb466fb8cda6440c92",
+          "result": "464396661222174941169336641133039468163016574344n",
+          "raw": "0x0000000000000000000000005158443984bc23aaedcc920ee39e3f2fea1e4588",
           "inferredPresent": true
         },
         {
@@ -4815,8 +4812,8 @@
           "selector": "0x934f4b31",
           "mutability": "payable",
           "status": "ok",
-          "result": "0xbd55",
-          "raw": "0xbd55",
+          "result": "0xb75c",
+          "raw": "0xb75c",
           "inferredPresent": true
         },
         {
@@ -4824,8 +4821,8 @@
           "selector": "0x93c94933",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x779b",
-          "raw": "0x779b",
+          "result": "0x729c",
+          "raw": "0x729c",
           "inferredPresent": true
         },
         {
@@ -4860,8 +4857,8 @@
           "selector": "0xa020d9a1",
           "mutability": "pure",
           "status": "ok",
-          "result": "84084352361632758490604742879788493692980554440n",
-          "raw": "0x0000000000000000000000000eba7906fbef9cba9b18a25e407a004a7dd9eac8",
+          "result": "502201189585859166940593323205208995284420717642n",
+          "raw": "0x00000000000000000000000057f77aed5605be539c055a56fb267d38d794ec4a",
           "inferredPresent": true
         },
         {
@@ -4869,24 +4866,24 @@
           "selector": "0xa30d2fdf",
           "mutability": "payable",
           "status": "revert",
-          "revertReason": "{\"code\":3,\"message\":\"execution reverted: Unauthorized: Master Controller only\",\"data\":\"0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000024556e617574686f72697a65643a204d617374657220436f6e74726f6c6c6572206f6e6c7900000000000000000000000000000000000000000000000000000000\"}",
-          "inferredPresent": true
+          "revertReason": "{\"code\":3,\"message\":\"execution reverted: ETH not accepted: use OBS vault token\",\"data\":\"0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000025455448206e6f742061636365707465643a20757365204f4253207661756c7420746f6b656e000000000000000000000000000000000000000000000000000000\"}",
+          "inferredPresent": false
         },
         {
           "name": "Unresolved_a367c9f6",
           "selector": "0xa367c9f6",
           "mutability": "payable",
           "status": "revert",
-          "revertReason": "{\"code\":3,\"message\":\"execution reverted: Unauthorized: Master Controller only\",\"data\":\"0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000024556e617574686f72697a65643a204d617374657220436f6e74726f6c6c6572206f6e6c7900000000000000000000000000000000000000000000000000000000\"}",
-          "inferredPresent": true
+          "revertReason": "{\"code\":3,\"message\":\"execution reverted: ETH not accepted: use OBS vault token\",\"data\":\"0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000025455448206e6f742061636365707465643a20757365204f4253207661756c7420746f6b656e000000000000000000000000000000000000000000000000000000\"}",
+          "inferredPresent": false
         },
         {
           "name": "Unresolved_a3cc2e90",
           "selector": "0xa3cc2e90",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x811b",
-          "raw": "0x811b",
+          "result": "0x7bf0",
+          "raw": "0x7bf0",
           "inferredPresent": true
         },
         {
@@ -4894,7 +4891,7 @@
           "selector": "0xa677053f",
           "mutability": "payable",
           "status": "revert",
-          "revertReason": "{\"code\":3,\"message\":\"execution reverted: Unauthorized: Master Controller only\",\"data\":\"0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000024556e617574686f72697a65643a204d617374657220436f6e74726f6c6c6572206f6e6c7900000000000000000000000000000000000000000000000000000000\"}",
+          "revertReason": "{\"code\":3,\"message\":\"execution reverted: Unauthorized: PQC setup controller only\",\"data\":\"0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000027556e617574686f72697a65643a2050514320736574757020636f6e74726f6c6c6572206f6e6c7900000000000000000000000000000000000000000000000000\"}",
           "inferredPresent": true
         },
         {
@@ -4911,8 +4908,8 @@
           "selector": "0xafe8439f",
           "mutability": "payable",
           "status": "revert",
-          "revertReason": "{\"code\":3,\"message\":\"execution reverted: No pending transfer\",\"data\":\"0x08c379a0000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000134e6f2070656e64696e67207472616e7366657200000000000000000000000000\"}",
-          "inferredPresent": true
+          "revertReason": "{\"code\":3,\"message\":\"execution reverted: ETH not accepted: use OBS vault token\",\"data\":\"0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000025455448206e6f742061636365707465643a20757365204f4253207661756c7420746f6b656e000000000000000000000000000000000000000000000000000000\"}",
+          "inferredPresent": false
         },
         {
           "name": "Unresolved_b84c7f7e",
@@ -4954,10 +4951,9 @@
           "name": "Unresolved_c49460c9",
           "selector": "0xc49460c9",
           "mutability": "pure",
-          "status": "ok",
-          "result": "1001014672556140418273971261330510456146752568206n",
-          "raw": "0x000000000000000000000000af570ce3b32d765b1236635b0f541a7487a1fb8e",
-          "inferredPresent": true
+          "status": "revert",
+          "revertReason": "{\"code\":3,\"message\":\"execution reverted: ETH not accepted: use OBS vault token\",\"data\":\"0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000025455448206e6f742061636365707465643a20757365204f4253207661756c7420746f6b656e000000000000000000000000000000000000000000000000000000\"}",
+          "inferredPresent": false
         },
         {
           "name": "Unresolved_c7f758a8",
@@ -4989,8 +4985,8 @@
           "selector": "0xce392c78",
           "mutability": "pure",
           "status": "ok",
-          "result": "0x00000000000000000000000000000000000000000000000000000000000000400000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000019a566572746963616c2047726f7720496e6469612049534b434f4e2044414f2065737461626c69736865732066756c6c79206f66662d6772696420766572746963616c2067726f77732c20626174746572792073746f726167652c20616e642061746d6f737068657269632077617465722067656e65726174696f6e20666163696c697469657320696e20496e6469612c20646f6e61746564203130302070657263656e74206672656520616e64206e6f6e70726f66697420746f2049534b434f4e2e20466163696c6974696573206172652048696e64752074656d706c6573207769746820646f726d20686f7573696e672c20686561746564206f7574646f6f72204f6c796d70696320706f6f6c2c206d656469746174696f6e2068616c6c2c206179757276656461206d65646963616c20616e642068657262732c206f6e7369746520766572746963616c2067726f77732c20736f6c617220626174746572792061746d6f7370686572696320776174657220616e6420636f6d706f7374696e6720746f696c6574732c2066756c6c79206f6666677269642e00000000000000000000000000000000000000000000000000000000000000000000000001cc4f666667726964206f6e6c793a2048696e64752074656d706c657320313030303020646f726d732c204f6c796d70696320706f6f6c2c203168206d656469746174696f6e2c2070686f6e657320696e20646f726d732c206179757276656461206d65646963616c2f68657262732c20766572746963616c2d67726f7720627566666574732033782f6461792c20736f6c61722f626174746572792f4157472f636f6d706f7374696e6720746f696c6574732c203530312863292837292032312b20776565642d6c6567616c207374617465732c2063726561746f72206c69666574696d6520646f726d2e204f4e4c5920414c4c4f5745445f494e4752454449454e5453202831313429206d61792062652067726f776e2f68656c642e2036302d64617920636f6f6c646f776e2e2035422044414920756e6c6f636b2e20313030204c50207065722033302d646179206275636b65742c203530204c502070726f706f73616c2c20313a3120766f74652e2048796272696420574f54532028323134342d6279746520706b2920706c757320736563703235366b312045434453412e20372d646179207265766f6b652064656c61793b20322d646179206d617374657220726f746174696f6e2e0000000000000000000000000000000000000000",
-          "raw": "0x00000000000000000000000000000000000000000000000000000000000000400000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000019a566572746963616c2047726f7720496e6469612049534b434f4e2044414f2065737461626c69736865732066756c6c79206f66662d6772696420766572746963616c2067726f77732c20626174746572792073746f726167652c20616e642061746d6f737068657269632077617465722067656e65726174696f6e20666163696c697469657320696e20496e6469612c20646f6e61746564203130302070657263656e74206672656520616e64206e6f6e70726f66697420746f2049534b434f4e2e20466163696c6974696573206172652048696e64752074656d706c6573207769746820646f726d20686f7573696e672c20686561746564206f7574646f6f72204f6c796d70696320706f6f6c2c206d656469746174696f6e2068616c6c2c206179757276656461206d65646963616c20616e642068657262732c206f6e7369746520766572746963616c2067726f77732c20736f6c617220626174746572792061746d6f7370686572696320776174657220616e6420636f6d706f7374696e6720746f696c6574732c2066756c6c79206f6666677269642e00000000000000000000000000000000000000000000000000000000000000000000000001cc4f666667726964206f6e6c793a2048696e64752074656d706c657320313030303020646f726d732c204f6c796d70696320706f6f6c2c203168206d656469746174696f6e2c2070686f6e657320696e20646f726d732c206179757276656461206d65646963616c2f68657262732c20766572746963616c2d67726f7720627566666574732033782f6461792c20736f6c61722f626174746572792f4157472f636f6d706f7374696e6720746f696c6574732c203530312863292837292032312b20776565642d6c6567616c207374617465732c2063726561746f72206c69666574696d6520646f726d2e204f4e4c5920414c4c4f5745445f494e4752454449454e5453202831313429206d61792062652067726f776e2f68656c642e2036302d64617920636f6f6c646f776e2e2035422044414920756e6c6f636b2e20313030204c50207065722033302d646179206275636b65742c203530204c502070726f706f73616c2c20313a3120766f74652e2048796272696420574f54532028323134342d6279746520706b2920706c757320736563703235366b312045434453412e20372d646179207265766f6b652064656c61793b20322d646179206d617374657220726f746174696f6e2e0000000000000000000000000000000000000000",
+          "result": "0x00000000000000000000000000000000000000000000000000000000000000400000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000019a566572746963616c2047726f7720496e6469612049534b434f4e2044414f2065737461626c69736865732066756c6c79206f66662d6772696420766572746963616c2067726f77732c20626174746572792073746f726167652c20616e642061746d6f737068657269632077617465722067656e65726174696f6e20666163696c697469657320696e20496e6469612c20646f6e61746564203130302070657263656e74206672656520616e64206e6f6e70726f66697420746f2049534b434f4e2e20466163696c6974696573206172652048696e64752074656d706c6573207769746820646f726d20686f7573696e672c20686561746564206f7574646f6f72204f6c796d70696320706f6f6c2c206d656469746174696f6e2068616c6c2c206179757276656461206d65646963616c20616e642068657262732c206f6e7369746520766572746963616c2067726f77732c20736f6c617220626174746572792061746d6f7370686572696320776174657220616e6420636f6d706f7374696e6720746f696c6574732c2066756c6c79206f6666677269642e00000000000000000000000000000000000000000000000000000000000000000000000001c84f666667726964206f6e6c793a2048696e64752074656d706c657320313030303020646f726d732c204f6c796d70696320706f6f6c2c203168206d656469746174696f6e2c2070686f6e657320696e20646f726d732c206179757276656461206d65646963616c2f68657262732c20766572746963616c2d67726f7720627566666574732033782f6461792c20736f6c61722f626174746572792f4157472f636f6d706f7374696e6720746f696c6574732c2063726561746f72206c69666574696d6520646f726d2e204f4e4c5920414c4c4f5745445f494e4752454449454e5453202831313429206d61792062652067726f776e2f68656c642e2036302d64617920636f6f6c646f776e2e2035422044414920756e6c6f636b2e204f70656e206d656d626572736869702c20313030204c50207065722033302d646179206275636b65742c203530204c502070726f706f73616c2c20313a3120766f74652e2048796272696420574f54532028323134342d6279746520706b2920706c757320736563703235366b312045434453412e20372d646179207265766f6b652064656c61792e204e6f206d61737465722c206e6f2070617573652c206e6f204554482073776565702e000000000000000000000000000000000000000000000000",
+          "raw": "0x00000000000000000000000000000000000000000000000000000000000000400000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000019a566572746963616c2047726f7720496e6469612049534b434f4e2044414f2065737461626c69736865732066756c6c79206f66662d6772696420766572746963616c2067726f77732c20626174746572792073746f726167652c20616e642061746d6f737068657269632077617465722067656e65726174696f6e20666163696c697469657320696e20496e6469612c20646f6e61746564203130302070657263656e74206672656520616e64206e6f6e70726f66697420746f2049534b434f4e2e20466163696c6974696573206172652048696e64752074656d706c6573207769746820646f726d20686f7573696e672c20686561746564206f7574646f6f72204f6c796d70696320706f6f6c2c206d656469746174696f6e2068616c6c2c206179757276656461206d65646963616c20616e642068657262732c206f6e7369746520766572746963616c2067726f77732c20736f6c617220626174746572792061746d6f7370686572696320776174657220616e6420636f6d706f7374696e6720746f696c6574732c2066756c6c79206f6666677269642e00000000000000000000000000000000000000000000000000000000000000000000000001c84f666667726964206f6e6c793a2048696e64752074656d706c657320313030303020646f726d732c204f6c796d70696320706f6f6c2c203168206d656469746174696f6e2c2070686f6e657320696e20646f726d732c206179757276656461206d65646963616c2f68657262732c20766572746963616c2d67726f7720627566666574732033782f6461792c20736f6c61722f626174746572792f4157472f636f6d706f7374696e6720746f696c6574732c2063726561746f72206c69666574696d6520646f726d2e204f4e4c5920414c4c4f5745445f494e4752454449454e5453202831313429206d61792062652067726f776e2f68656c642e2036302d64617920636f6f6c646f776e2e2035422044414920756e6c6f636b2e204f70656e206d656d626572736869702c20313030204c50207065722033302d646179206275636b65742c203530204c502070726f706f73616c2c20313a3120766f74652e2048796272696420574f54532028323134342d6279746520706b2920706c757320736563703235366b312045434453412e20372d646179207265766f6b652064656c61792e204e6f206d61737465722c206e6f2070617573652c206e6f204554482073776565702e000000000000000000000000000000000000000000000000",
           "inferredPresent": true
         },
         {
@@ -5016,25 +5012,24 @@
           "selector": "0xddc09042",
           "mutability": "payable",
           "status": "revert",
-          "revertReason": "{\"code\":3,\"message\":\"execution reverted: Unauthorized: Master Controller only\",\"data\":\"0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000024556e617574686f72697a65643a204d617374657220436f6e74726f6c6c6572206f6e6c7900000000000000000000000000000000000000000000000000000000\"}",
-          "inferredPresent": true
+          "revertReason": "{\"code\":3,\"message\":\"execution reverted: ETH not accepted: use OBS vault token\",\"data\":\"0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000025455448206e6f742061636365707465643a20757365204f4253207661756c7420746f6b656e000000000000000000000000000000000000000000000000000000\"}",
+          "inferredPresent": false
         },
         {
           "name": "Unresolved_e2ab3c0e",
           "selector": "0xe2ab3c0e",
           "mutability": "view",
-          "status": "ok",
-          "result": "0n",
-          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
-          "inferredPresent": true
+          "status": "revert",
+          "revertReason": "{\"code\":3,\"message\":\"execution reverted: ETH not accepted: use OBS vault token\",\"data\":\"0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000025455448206e6f742061636365707465643a20757365204f4253207661756c7420746f6b656e000000000000000000000000000000000000000000000000000000\"}",
+          "inferredPresent": false
         },
         {
           "name": "Unresolved_f8aff21f",
           "selector": "0xf8aff21f",
           "mutability": "view",
           "status": "ok",
-          "result": "1792528863n",
-          "raw": "0x000000000000000000000000000000000000000000000000000000006ad7d1df",
+          "result": "1792712253n",
+          "raw": "0x000000000000000000000000000000000000000000000000000000006ada9e3d",
           "inferredPresent": true
         },
         {
@@ -5051,25 +5046,24 @@
           "selector": "0x29213a2f",
           "mutability": "payable",
           "status": "revert",
-          "revertReason": "{\"code\":3,\"message\":\"execution reverted: Unauthorized: Master Controller only\",\"data\":\"0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000024556e617574686f72697a65643a204d617374657220436f6e74726f6c6c6572206f6e6c7900000000000000000000000000000000000000000000000000000000\"}",
-          "inferredPresent": true
+          "revertReason": "{\"code\":3,\"message\":\"execution reverted: ETH not accepted: use OBS vault token\",\"data\":\"0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000025455448206e6f742061636365707465643a20757365204f4253207661756c7420746f6b656e000000000000000000000000000000000000000000000000000000\"}",
+          "inferredPresent": false
         },
         {
           "name": "approvedMembers",
           "selector": "0xc9031934",
           "mutability": "view",
-          "status": "ok",
-          "result": false,
-          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
-          "inferredPresent": true
+          "status": "revert",
+          "revertReason": "{\"code\":3,\"message\":\"execution reverted: ETH not accepted: use OBS vault token\",\"data\":\"0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000025455448206e6f742061636365707465643a20757365204f4253207661756c7420746f6b656e000000000000000000000000000000000000000000000000000000\"}",
+          "inferredPresent": false
         },
         {
           "name": "cancelMasterTransfer",
           "selector": "0xe82935dd",
           "mutability": "payable",
           "status": "revert",
-          "revertReason": "{\"code\":3,\"message\":\"execution reverted: Unauthorized: Master Controller only\",\"data\":\"0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000024556e617574686f72697a65643a204d617374657220436f6e74726f6c6c6572206f6e6c7900000000000000000000000000000000000000000000000000000000\"}",
-          "inferredPresent": true
+          "revertReason": "{\"code\":3,\"message\":\"execution reverted: ETH not accepted: use OBS vault token\",\"data\":\"0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000025455448206e6f742061636365707465643a20757365204f4253207661756c7420746f6b656e000000000000000000000000000000000000000000000000000000\"}",
+          "inferredPresent": false
         },
         {
           "name": "disbursementCount",
@@ -5112,8 +5106,8 @@
           "selector": "0x997072f7",
           "mutability": "view",
           "status": "ok",
-          "result": "1n",
-          "raw": "0x0000000000000000000000000000000000000000000000000000000000000001",
+          "result": "0n",
+          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
           "inferredPresent": true
         },
         {
@@ -5121,8 +5115,8 @@
           "selector": "0xed12e8ef",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x7b79",
-          "raw": "0x7b79",
+          "result": "0x75ca",
+          "raw": "0x75ca",
           "inferredPresent": true
         },
         {
@@ -5147,26 +5141,25 @@
           "name": "joinDAO",
           "selector": "0xf63d13d7",
           "mutability": "payable",
-          "status": "revert",
-          "revertReason": "{\"code\":3,\"message\":\"execution reverted: Membership not approved\",\"data\":\"0x08c379a0000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000174d656d62657273686970206e6f7420617070726f766564000000000000000000\"}",
+          "status": "ok",
+          "result": "0x21eeb",
+          "raw": "0x21eeb",
           "inferredPresent": true
         },
         {
           "name": "masterController",
           "selector": "0x743a073e",
           "mutability": "view",
-          "status": "ok",
-          "result": "0xaF570ce3b32D765b1236635B0f541a7487A1fB8e",
-          "raw": "0x000000000000000000000000af570ce3b32d765b1236635b0f541a7487a1fb8e",
-          "inferredPresent": true
+          "status": "revert",
+          "revertReason": "{\"code\":3,\"message\":\"execution reverted: ETH not accepted: use OBS vault token\",\"data\":\"0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000025455448206e6f742061636365707465643a20757365204f4253207661756c7420746f6b656e000000000000000000000000000000000000000000000000000000\"}",
+          "inferredPresent": false
         },
         {
           "name": "memberList",
           "selector": "0xb307fc6d",
           "mutability": "view",
-          "status": "ok",
-          "result": "0xaF570ce3b32D765b1236635B0f541a7487A1fB8e",
-          "raw": "0x000000000000000000000000af570ce3b32d765b1236635b0f541a7487a1fb8e",
+          "status": "revert",
+          "revertReason": "{\"code\":3,\"message\":\"execution reverted\",\"data\":\"0x\"}",
           "inferredPresent": true
         },
         {
@@ -5192,18 +5185,17 @@
           "selector": "0x58d350ee",
           "mutability": "pure",
           "status": "ok",
-          "result": "84084352361632758490604742879788493692980554440n",
-          "raw": "0x0000000000000000000000000eba7906fbef9cba9b18a25e407a004a7dd9eac8",
+          "result": "502201189585859166940593323205208995284420717642n",
+          "raw": "0x00000000000000000000000057f77aed5605be539c055a56fb267d38d794ec4a",
           "inferredPresent": true
         },
         {
           "name": "pendingMaster",
           "selector": "0xc9b6e974",
           "mutability": "view",
-          "status": "ok",
-          "result": "0x0000000000000000000000000000000000000000",
-          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
-          "inferredPresent": true
+          "status": "revert",
+          "revertReason": "{\"code\":3,\"message\":\"execution reverted: ETH not accepted: use OBS vault token\",\"data\":\"0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000025455448206e6f742061636365707465643a20757365204f4253207661756c7420746f6b656e000000000000000000000000000000000000000000000000000000\"}",
+          "inferredPresent": false
         },
         {
           "name": "proposalCount",
@@ -5228,15 +5220,15 @@
           "selector": "0x1163b2b0",
           "mutability": "payable",
           "status": "revert",
-          "revertReason": "{\"code\":3,\"message\":\"execution reverted: Unauthorized: Master Controller only\",\"data\":\"0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000024556e617574686f72697a65643a204d617374657220436f6e74726f6c6c6572206f6e6c7900000000000000000000000000000000000000000000000000000000\"}",
-          "inferredPresent": true
+          "revertReason": "{\"code\":3,\"message\":\"execution reverted: ETH not accepted: use OBS vault token\",\"data\":\"0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000025455448206e6f742061636365707465643a20757365204f4253207661756c7420746f6b656e000000000000000000000000000000000000000000000000000000\"}",
+          "inferredPresent": false
         },
         {
           "name": "setupRoomieRobotAndLock",
           "selector": "0x576c599b",
           "mutability": "nonpayable",
           "status": "revert",
-          "revertReason": "{\"code\":3,\"message\":\"execution reverted: Unauthorized: Master Controller only\",\"data\":\"0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000024556e617574686f72697a65643a204d617374657220436f6e74726f6c6c6572206f6e6c7900000000000000000000000000000000000000000000000000000000\"}",
+          "revertReason": "{\"code\":3,\"message\":\"execution reverted: Unauthorized: PQC setup controller only\",\"data\":\"0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000027556e617574686f72697a65643a2050514320736574757020636f6e74726f6c6c6572206f6e6c7900000000000000000000000000000000000000000000000000\"}",
           "inferredPresent": true
         },
         {
@@ -5244,7 +5236,7 @@
           "selector": "0xa677053f",
           "mutability": "nonpayable",
           "status": "revert",
-          "revertReason": "{\"code\":3,\"message\":\"execution reverted: Unauthorized: Master Controller only\",\"data\":\"0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000024556e617574686f72697a65643a204d617374657220436f6e74726f6c6c6572206f6e6c7900000000000000000000000000000000000000000000000000000000\"}",
+          "revertReason": "{\"code\":3,\"message\":\"execution reverted: Unauthorized: PQC setup controller only\",\"data\":\"0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000027556e617574686f72697a65643a2050514320736574757020636f6e74726f6c6c6572206f6e6c7900000000000000000000000000000000000000000000000000\"}",
           "inferredPresent": true
         },
         {
@@ -5252,7 +5244,7 @@
           "selector": "0x28545036",
           "mutability": "nonpayable",
           "status": "revert",
-          "revertReason": "{\"code\":3,\"message\":\"execution reverted: Unauthorized: Master Controller only\",\"data\":\"0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000024556e617574686f72697a65643a204d617374657220436f6e74726f6c6c6572206f6e6c7900000000000000000000000000000000000000000000000000000000\"}",
+          "revertReason": "{\"code\":3,\"message\":\"execution reverted: Unauthorized: PQC setup controller only\",\"data\":\"0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000027556e617574686f72697a65643a2050514320736574757020636f6e74726f6c6c6572206f6e6c7900000000000000000000000000000000000000000000000000\"}",
           "inferredPresent": true
         },
         {
@@ -5269,8 +5261,8 @@
           "selector": "0x6695fd8b",
           "mutability": "view",
           "status": "ok",
-          "result": "0x13C5E242e0dE4edB17Eba6eB466Fb8Cda6440c92",
-          "raw": "0x00000000000000000000000013c5e242e0de4edb17eba6eb466fb8cda6440c92",
+          "result": "0x5158443984BC23AAEdcc920Ee39e3f2fEA1E4588",
+          "raw": "0x0000000000000000000000005158443984bc23aaedcc920ee39e3f2fea1e4588",
           "inferredPresent": true
         },
         {
@@ -5287,7 +5279,7 @@
           "selector": "0x2241928b",
           "mutability": "nonpayable",
           "status": "revert",
-          "revertReason": "{\"code\":3,\"message\":\"execution reverted: DAO PQC Failure: hybrid WOTS+ECDSA invalid or signer not master\",\"data\":\"0x08c379a00000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000003f44414f20505143204661696c7572653a2068796272696420574f54532b454344534120696e76616c6964206f72207369676e6572206e6f74206d617374657200\"}",
+          "revertReason": "{\"code\":3,\"message\":\"execution reverted: DAO PQC Failure: hybrid WOTS+ECDSA invalid or signer not robot\",\"data\":\"0x08c379a00000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000003e44414f20505143204661696c7572653a2068796272696420574f54532b454344534120696e76616c6964206f72207369676e6572206e6f7420726f626f740000\"}",
           "inferredPresent": true
         },
         {
@@ -5340,14 +5332,14 @@
           "selector": "0xf9ec5249",
           "mutability": "view",
           "status": "ok",
-          "result": "1797712863n",
-          "raw": "0x000000000000000000000000000000000000000000000000000000006b26ebdf",
+          "result": "1797896253n",
+          "raw": "0x000000000000000000000000000000000000000000000000000000006b29b83d",
           "inferredPresent": true
         }
       ]
     },
     "dac": {
-      "address": "0xb5FC8408ff9b2FAFb249D39C4c198d4C906F0DEC",
+      "address": "0xA47Be0FcEC10a57a1E2E509a5D4d5DB54fa8a566",
       "codeBytes": 10832,
       "functions": [
         {
@@ -5391,8 +5383,8 @@
           "selector": "0xc0b3d927",
           "mutability": "pure",
           "status": "ok",
-          "result": "84084352361632758490604742879788493692980554440n",
-          "raw": "0x0000000000000000000000000eba7906fbef9cba9b18a25e407a004a7dd9eac8",
+          "result": "502201189585859166940593323205208995284420717642n",
+          "raw": "0x00000000000000000000000057f77aed5605be539c055a56fb267d38d794ec4a",
           "inferredPresent": true
         },
         {
@@ -5418,8 +5410,8 @@
           "selector": "0x080df064",
           "mutability": "view",
           "status": "ok",
-          "result": "74149710198557012097283485648865294689500809304269313934064580825562763850797n",
-          "raw": "0xa3ef3fab66dab7c4225a859e2a08a942fc63b4f391ddd4d0015aa7a956c1742d",
+          "result": "56007421349458929075824608037717202483998913693709743266661422077040260556589n",
+          "raw": "0x7bd313bd8919d7c6912b315c3118d25527eab8914ed0f0458ab4ce538b08272d",
           "inferredPresent": true
         },
         {
@@ -5436,8 +5428,8 @@
           "selector": "0x13ed8a22",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x8627",
-          "raw": "0x8627",
+          "result": "0x81ad",
+          "raw": "0x81ad",
           "inferredPresent": true
         },
         {
@@ -5604,8 +5596,8 @@
           "selector": "0x970baee7",
           "mutability": "pure",
           "status": "ok",
-          "result": "112883781583921638661728599526451439637763460242n",
-          "raw": "0x00000000000000000000000013c5e242e0de4edb17eba6eb466fb8cda6440c92",
+          "result": "464396661222174941169336641133039468163016574344n",
+          "raw": "0x0000000000000000000000005158443984bc23aaedcc920ee39e3f2fea1e4588",
           "inferredPresent": true
         },
         {
@@ -5666,8 +5658,8 @@
           "selector": "0xc6bf40f0",
           "mutability": "view",
           "status": "ok",
-          "result": "1797864205n",
-          "raw": "0x000000000000000000000000000000000000000000000000000000006b293b0d",
+          "result": "1797912025n",
+          "raw": "0x000000000000000000000000000000000000000000000000000000006b29f5d9",
           "inferredPresent": true
         },
         {
@@ -5700,8 +5692,8 @@
           "selector": "0xd97f06ff",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x8a47",
-          "raw": "0x8a47",
+          "result": "0x85cd",
+          "raw": "0x85cd",
           "inferredPresent": true
         },
         {
@@ -5770,8 +5762,8 @@
           "selector": "0xf3cfed04",
           "mutability": "view",
           "status": "ok",
-          "result": "113129625974520392584904043870823103113838779586088489383514214954999189497190n",
-          "raw": "0xfa1d1964e5869981216dc44b1be297020194e531b880fcaf07be9d89c28a6566",
+          "result": "67300990262767659303330774799794684100687867172754006880931520886741945442186n",
+          "raw": "0x94cb02b64cd4b3c783a429d8b7ad472f0a0df67397b150dc3ff81a68828a5f8a",
           "inferredPresent": true
         },
         {
@@ -5814,8 +5806,8 @@
           "selector": "0xf698da25",
           "mutability": "view",
           "status": "ok",
-          "result": "56970672616317583001498190879716808788498091436150983177652334643456676177816n",
-          "raw": "0x7df4420cc5bf0a13dd98107a9776549534d2ba27710e567ccaffc298cfe7a798",
+          "result": "95731712208457622538831557167524635187119894855900356163549744615059469029633n",
+          "raw": "0xd3a63a9d64fd605fe0f5e06ef5cda19c488ca5c4d8d453eaa3755e818f62d101",
           "inferredPresent": true
         },
         {
@@ -5823,8 +5815,8 @@
           "selector": "0x84b0196e",
           "mutability": "view",
           "status": "ok",
-          "result": "0x0f0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000e00000000000000000000000000000000000000000000000000000000000000120000000000000000000000000000000000000000000000000000000000000a4b1000000000000000000000000b5fc8408ff9b2fafb249d39c4c198d4c906f0dec0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000016000000000000000000000000000000000000000000000000000000000000000134469726563744169724361707475726544414f00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000131000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
-          "raw": "0x0f0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000e00000000000000000000000000000000000000000000000000000000000000120000000000000000000000000000000000000000000000000000000000000a4b1000000000000000000000000b5fc8408ff9b2fafb249d39c4c198d4c906f0dec0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000016000000000000000000000000000000000000000000000000000000000000000134469726563744169724361707475726544414f00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000131000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "result": "0x0f0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000e00000000000000000000000000000000000000000000000000000000000000120000000000000000000000000000000000000000000000000000000000000a4b1000000000000000000000000a47be0fcec10a57a1e2e509a5d4d5db54fa8a5660000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000016000000000000000000000000000000000000000000000000000000000000000134469726563744169724361707475726544414f00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000131000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "raw": "0x0f0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000e00000000000000000000000000000000000000000000000000000000000000120000000000000000000000000000000000000000000000000000000000000a4b1000000000000000000000000a47be0fcec10a57a1e2e509a5d4d5db54fa8a5660000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000016000000000000000000000000000000000000000000000000000000000000000134469726563744169724361707475726544414f00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000131000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
           "inferredPresent": true
         },
         {
@@ -5840,8 +5832,8 @@
           "selector": "0x7f4e4849",
           "mutability": "payable",
           "status": "ok",
-          "result": "0xdc93",
-          "raw": "0xdc93",
+          "result": "0xd842",
+          "raw": "0xd842",
           "inferredPresent": true
         },
         {
@@ -5858,8 +5850,8 @@
           "selector": "0x94655d0f",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x88af",
-          "raw": "0x88af",
+          "result": "0x8435",
+          "raw": "0x8435",
           "inferredPresent": true
         },
         {
@@ -5867,8 +5859,8 @@
           "selector": "0xf63d13d7",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x1cf8a",
-          "raw": "0x1cf8a",
+          "result": "0x1cae1",
+          "raw": "0x1cae1",
           "inferredPresent": true
         },
         {
@@ -5946,8 +5938,8 @@
       ]
     },
     "forest": {
-      "address": "0x705e75701a014e23e43f4349D50497f4d78901df",
-      "codeBytes": 8692,
+      "address": "0x2A9798212be072aC450e548D8520433DEF78aC80",
+      "codeBytes": 8783,
       "functions": [
         {
           "name": "DAI_DECIMALS",
@@ -6026,8 +6018,8 @@
           "selector": "0x171ae729",
           "mutability": "pure",
           "status": "ok",
-          "result": "84084352361632758490604742879788493692980554440n",
-          "raw": "0x0000000000000000000000000eba7906fbef9cba9b18a25e407a004a7dd9eac8",
+          "result": "502201189585859166940593323205208995284420717642n",
+          "raw": "0x00000000000000000000000057f77aed5605be539c055a56fb267d38d794ec4a",
           "inferredPresent": true
         },
         {
@@ -6122,8 +6114,8 @@
           "selector": "0x6ca9804d",
           "mutability": "payable",
           "status": "ok",
-          "result": "0xbc3b",
-          "raw": "0xbc3b",
+          "result": "0xb67e",
+          "raw": "0xb67e",
           "inferredPresent": true
         },
         {
@@ -6131,8 +6123,8 @@
           "selector": "0x6e82be97",
           "mutability": "pure",
           "status": "ok",
-          "result": "112883781583921638661728599526451439637763460242n",
-          "raw": "0x00000000000000000000000013c5e242e0de4edb17eba6eb466fb8cda6440c92",
+          "result": "464396661222174941169336641133039468163016574344n",
+          "raw": "0x0000000000000000000000005158443984bc23aaedcc920ee39e3f2fea1e4588",
           "inferredPresent": true
         },
         {
@@ -6158,8 +6150,8 @@
           "selector": "0x883587d3",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x64c3",
-          "raw": "0x64c3",
+          "result": "0x601d",
+          "raw": "0x601d",
           "inferredPresent": true
         },
         {
@@ -6237,8 +6229,9 @@
           "name": "Unresolved_c5612b1f",
           "selector": "0xc5612b1f",
           "mutability": "payable",
-          "status": "revert",
-          "revertReason": "{\"code\":3,\"message\":\"execution reverted\",\"data\":\"0x\"}",
+          "status": "ok",
+          "result": "0x79d6",
+          "raw": "0x79d6",
           "inferredPresent": true
         },
         {
@@ -6290,7 +6283,7 @@
           "selector": "0x0d61b519",
           "mutability": "payable",
           "status": "revert",
-          "revertReason": "{\"code\":3,\"message\":\"execution reverted\",\"data\":\"0x\"}",
+          "revertReason": "{\"code\":3,\"message\":\"execution reverted\",\"data\":\"0x84d97f05\"}",
           "inferredPresent": true
         },
         {
@@ -6325,8 +6318,8 @@
           "selector": "0xed12e8ef",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x80ca",
-          "raw": "0x80ca",
+          "result": "0x7c50",
+          "raw": "0x7c50",
           "inferredPresent": true
         },
         {
@@ -6352,8 +6345,8 @@
           "selector": "0xf63d13d7",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x16985",
-          "raw": "0x16985",
+          "result": "0x164dd",
+          "raw": "0x164dd",
           "inferredPresent": true
         },
         {
@@ -6396,15 +6389,15 @@
           "selector": "0x19b21e58",
           "mutability": "payable",
           "status": "ok",
-          "result": "0xc876",
-          "raw": "0xc876",
+          "result": "0xc2ca",
+          "raw": "0xc2ca",
           "inferredPresent": true
         }
       ]
     },
     "ant": {
-      "address": "0x97dc000EBCaE35C840a5B69DDD255286Ced0a7AE",
-      "codeBytes": 14817,
+      "address": "0xd40659072c07496a09A2Ff2FD5338654bcb9B51A",
+      "codeBytes": 15962,
       "functions": [
         {
           "name": "DAI",
@@ -6438,8 +6431,8 @@
           "selector": "0xc0b3d927",
           "mutability": "pure",
           "status": "ok",
-          "result": "84084352361632758490604742879788493692980554440n",
-          "raw": "0x0000000000000000000000000eba7906fbef9cba9b18a25e407a004a7dd9eac8",
+          "result": "502201189585859166940593323205208995284420717642n",
+          "raw": "0x00000000000000000000000057f77aed5605be539c055a56fb267d38d794ec4a",
           "inferredPresent": true
         },
         {
@@ -6491,8 +6484,8 @@
           "selector": "0x384f025b",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x801f",
-          "raw": "0x801f",
+          "result": "0x7b76",
+          "raw": "0x7b76",
           "inferredPresent": true
         },
         {
@@ -6509,8 +6502,8 @@
           "selector": "0x3b4b6d3c",
           "mutability": "view",
           "status": "ok",
-          "result": "63803275884584951200240176787927945975529188551885666086955171038419273458763n",
-          "raw": "0x8d0f5fd9737a96343989320bd5c301c5f322f87cb4b20b789d20200e1d89244b",
+          "result": "56082001105063787690577666658258672502860250305624248528644538707631689861962n",
+          "raw": "0x7bfd49aa6ae8ba4d8ee9b70ab152ac9d02f45c4d4b144edc4bed130c9a3a8b4a",
           "inferredPresent": true
         },
         {
@@ -6631,8 +6624,8 @@
           "selector": "0x90fe3a71",
           "mutability": "pure",
           "status": "ok",
-          "result": "112883781583921638661728599526451439637763460242n",
-          "raw": "0x00000000000000000000000013c5e242e0de4edb17eba6eb466fb8cda6440c92",
+          "result": "464396661222174941169336641133039468163016574344n",
+          "raw": "0x0000000000000000000000005158443984bc23aaedcc920ee39e3f2fea1e4588",
           "inferredPresent": true
         },
         {
@@ -6666,8 +6659,8 @@
           "selector": "0x9a9e511a",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x6f53",
-          "raw": "0x6f53",
+          "result": "0x6ab1",
+          "raw": "0x6ab1",
           "inferredPresent": true
         },
         {
@@ -6684,8 +6677,8 @@
           "selector": "0xa40c4a74",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x74a8",
-          "raw": "0x74a8",
+          "result": "0x7033",
+          "raw": "0x7033",
           "inferredPresent": true
         },
         {
@@ -6827,8 +6820,8 @@
           "selector": "0x824ea8ed",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x66e8",
-          "raw": "0x66e8",
+          "result": "0x613e",
+          "raw": "0x613e",
           "inferredPresent": true
         },
         {
@@ -6941,10 +6934,10 @@
   },
   "summary": {
     "functions": 774,
-    "ok": 635,
-    "reverted": 139,
+    "ok": 628,
+    "reverted": 146,
     "unsupported": 0,
-    "selectorNotFoundInBytecode": 0,
+    "selectorNotFoundInBytecode": 16,
     "contracts": 11
   }
 }

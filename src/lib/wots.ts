@@ -4,7 +4,14 @@
  * against the upstream `ObscuraPQC.t.sol` / `Vector.t.sol`).
  */
 
-import { concat, keccak256, stringToBytes, toHex } from "viem";
+import {
+  concat,
+  encodeAbiParameters,
+  encodePacked,
+  keccak256,
+  stringToBytes,
+  toHex,
+} from "viem";
 import type { Address, Hex } from "viem";
 
 export const WOTS_LEN = 67;
@@ -14,25 +21,6 @@ export const WOTS_WMAX = 15;
 export type Bytes32 = Hex;
 
 const keccak = (x: string | Bytes32) => keccak256(x as never);
-
-/** abi.encodePacked-style packing for fixed-size scalar/bytes32 items. */
-function pack(...items: (string | bigint | number)[]): string {
-  let out = "0x";
-  for (const it of items) {
-    let hex: string;
-    if (typeof it === "string") {
-      if (!it.startsWith("0x")) throw new Error("pack: expected hex string");
-      hex = it.slice(2);
-    } else if (typeof it === "bigint") {
-      hex = it.toString(16);
-    } else {
-      hex = BigInt(it).toString(16);
-    }
-    if (hex.length > 64) throw new Error("pack: item longer than 32 bytes");
-    out += "0x" + hex.padStart(64, "0");
-  }
-  return out;
-}
 
 /** keccak256(abi.encodePacked(master, uint256(i))) */
 export function sk(master: Bytes32, i: number): Bytes32 {
@@ -108,11 +96,19 @@ export function verify(messageHash: Bytes32, sig: Bytes32[], seed: Bytes32, pk: 
   return true;
 }
 
-/** Loan key master: keccak256(abi.encode("pq-master", user, i)) */
+/**
+ * Loan key master: keccak256(abi.encode("pq-master", user, i)).
+ * This is the deterministic per-user/per-index root secret the deployed
+ * design derives from the wallet address alone, so the browser can sign
+ * without prompting for (or holding) any secret material.
+ */
 export function loanKeyMaster(user: Address, i: number): Bytes32 {
-  // "pq-master" as raw bytes (abi.encode treats a string literal as bytes).
-  const pqMasterBytes = "0x70712d6d6173746572";
-  return keccak(pack(pqMasterBytes, user, BigInt(i)));
+  return keccak(
+    encodeAbiParameters(
+      [{ type: "string" }, { type: "address" }, { type: "uint256" }],
+      ["pq-master", user, BigInt(i)],
+    ),
+  );
 }
 
 /** The public-key commitment for key index `index` of `user`'s chain. */
@@ -122,9 +118,18 @@ export function loanPkHashFor(user: Address, loanAddress: Address, index = 0): B
   return pkHashOf(pk);
 }
 
-/** Loan identity seed: keccak256(abi.encodePacked(address(this), chainid, user)). */
+/**
+ * Loan identity seed: keccak256(abi.encodePacked(address(this), chainid, user)).
+ * Verified live against pqcSeed(address) on the deployed loan contracts
+ * (encodePacked: addresses are 20 bytes, NOT left-padded to 32).
+ */
 export function loanPqcSeed(user: Address, loanAddress: Address): Bytes32 {
-  return keccak(pack(loanAddress, 42161n, user));
+  return keccak(
+    encodePacked(
+      ["address", "uint256", "address"],
+      [loanAddress, 42161n, user],
+    ),
+  );
 }
 
 /**
@@ -140,16 +145,30 @@ export function loanPqcDigest(opts: {
   nonce: bigint;
   nextPkHash: Bytes32;
 }): Bytes32 {
+  // abi.encode (NOT encodePacked): every word is 32 bytes. Verified live
+  // against pqcDigest(...) on the deployed loan contracts.
   return keccak(
-    pack(
-      opts.loanAddress,
-      42161n,
-      opts.user,
-      keccak256(stringToBytes(opts.action)),
-      opts.arg1,
-      opts.arg2,
-      opts.nonce,
-      opts.nextPkHash,
+    encodeAbiParameters(
+      [
+        { type: "address" },
+        { type: "uint256" },
+        { type: "address" },
+        { type: "bytes32" },
+        { type: "uint256" },
+        { type: "uint256" },
+        { type: "uint256" },
+        { type: "bytes32" },
+      ],
+      [
+        opts.loanAddress,
+        42161n,
+        opts.user,
+        keccak256(stringToBytes(opts.action)),
+        opts.arg1,
+        opts.arg2,
+        opts.nonce,
+        opts.nextPkHash,
+      ],
     ),
   );
 }

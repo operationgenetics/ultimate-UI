@@ -3,9 +3,12 @@
 import { useState } from "react";
 import { useAccount } from "wagmi";
 import { Card, ActionBanner, Field, PageHeader, Row, SectionTitle, Stat, StatGrid, LinkPill } from "@/components/ui";
+import { TokenPair } from "@/components/token-images";
+import { PqcConsent } from "@/components/pqc-consent";
 import { CONTRACTS } from "@/lib/contracts";
 import { useAction, useReadMany } from "@/lib/hooks";
 import { bytesToString, shortAddr, unwrapBytes } from "@/lib/format";
+import { parseUnits } from "viem";
 
 function MerchantPanel() {
   const [commitment, setCommitment] = useState("");
@@ -86,6 +89,10 @@ function MerchantOpsPanel() {
 }
 
 function ConsentCheckoutPanel() {
+  const [amount, setAmount] = useState("");
+  const amountWei = (() => {
+    try { return amount.trim() ? parseUnits(amount, 18) : 0n; } catch { return 0n; }
+  })();
   return (
     <Card>
       <SectionTitle right={<span className="chip chip-violet">PQC-gated</span>}>Consent checkout</SectionTitle>
@@ -100,6 +107,22 @@ function ConsentCheckoutPanel() {
         <li>Build the consent proof in the PQC lab, then submit it via the raw console.</li>
         <li>Replay protection: leaves, nonces and proof hashes are all checked on-chain.</li>
       </ul>
+      <div className="mt-4">
+        <Field label="Checkout amount (OBS)" hint="signs the consent digest for the proof payload">
+          <input
+            className="input"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))}
+            placeholder="0.0"
+            inputMode="decimal"
+          />
+        </Field>
+        <PqcConsent contract="pos" action="consent-checkout" arg1={amountWei} arg2={0n} label="Sign checkout consent (PQC)" mode="local" />
+        <p className="mt-2 text-xs leading-5 text-ink-500">
+          The signed digest above is the consent material for this checkout; the verifier checks
+          the full proof payload on-chain when submitted through the console entry point.
+        </p>
+      </div>
       <div className="mt-4 flex flex-wrap gap-2">
         <LinkPill href="/console?contract=pos">Submit consent proof</LinkPill>
         <LinkPill href="/pqc">PQC lab</LinkPill>
@@ -126,7 +149,7 @@ export default function PosPage() {
   return (
     <div>
       <PageHeader
-        title="Point of Sale"
+        title={<span className="flex flex-wrap items-center gap-3"><TokenPair size={38} linked />Point of Sale</span>}
         subtitle="Merchant registration and consent-proof settlement for OBS payments. The terminal contracts PQC verifier state into every protected checkout."
         right={<LinkPill href="/console?contract=pos">Raw POS console</LinkPill>}
       />

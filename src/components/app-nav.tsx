@@ -32,7 +32,7 @@ export function AppNav() {
             width={36}
             height={36}
             unoptimized
-            className="h-9 w-9 rounded-xl border border-ink-700 object-cover shadow-[0_8px_25px_-10px_rgb(52_211_153)]"
+            className="h-9 w-9 rounded-xl border border-emerald-400/40 object-cover shadow-[0_0_18px_rgb(0_255_136/0.45)]"
           />
           <span className="hidden flex-col leading-none sm:flex">
             <span className="text-sm font-bold tracking-tight">OBSCURA</span>

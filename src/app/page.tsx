@@ -15,6 +15,8 @@ import {
   StatGrid,
 } from "@/components/ui";
 import { DaoQuickLinks } from "@/components/app-nav";
+import { SitePointerCard } from "@/components/site-pointer-card";
+import { ObsTokenImage, TokenPair } from "@/components/token-images";
 
 function NetworkBanner() {
   const chainId = useChainId();
@@ -47,9 +49,7 @@ function TokenSnapshot() {
       <div className="absolute -right-14 -top-20 h-56 w-56 rounded-full bg-emerald-500/10 blur-3xl" />
       <div className="relative flex items-start justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="grid h-12 w-12 place-items-center rounded-2xl border border-emerald-400/30 bg-emerald-400/10 text-lg font-bold text-emerald-300">
-            ◈
-          </div>
+          <ObsTokenImage size={48} />
           <div>
             <div className="label">Bonding-curve asset</div>
             <h2 className="mt-1 text-xl font-bold">{name ?? "Obscura"} <span className="text-emerald-300">{symbol ?? "OBS"}</span></h2>
@@ -132,9 +132,7 @@ function DaoPulseCard({
       className="group flex items-center justify-between rounded-xl border border-ink-800 bg-ink-900/60 p-3 transition hover:border-emerald-500/40 hover:bg-ink-800/80"
     >
       <div className="flex min-w-0 items-center gap-3">
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-ink-800 text-xs font-bold text-emerald-300 ring-1 ring-ink-700">
-          {dao.short.slice(0, 2)}
-        </span>
+        <TokenPair size={34} />
         <div className="min-w-0">
           <div className="truncate text-sm font-semibold text-ink-100">{dao.name}</div>
           <div className="mt-0.5 truncate text-xs text-ink-400">{dao.role}</div>
@@ -258,9 +256,12 @@ export default function Home() {
               voting rail and verify merchant consent with a post-quantum signature.
             </p>
           </div>
-          <div className="flex shrink-0 flex-wrap gap-2">
-            <Link href="/token" className="btn btn-primary">Open OBS terminal</Link>
-            <Link href="/daos" className="btn btn-ghost">Enter governance</Link>
+          <div className="flex shrink-0 flex-col items-start gap-4 lg:items-end">
+            <TokenPair size={52} linked />
+            <div className="flex flex-wrap gap-2">
+              <Link href="/token" className="btn btn-primary">Open OBS terminal</Link>
+              <Link href="/daos" className="btn btn-ghost">Enter governance</Link>
+            </div>
           </div>
         </div>
         <div className="mt-6 grid gap-2 sm:grid-cols-3">
@@ -294,6 +295,7 @@ export default function Home() {
       <div className="mt-5 grid gap-5 lg:grid-cols-4">
         <DaoPulse />
         <ActivityCard />
+        <SitePointerCard />
       </div>
 
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-ink-800 pt-5">

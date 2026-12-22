@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { DAOS } from "@/lib/contracts";
 import { PageHeader, Card, LinkPill } from "@/components/ui";
+import { TokenPair } from "@/components/token-images";
 
 const THEMES: Record<string, string> = {
   bee: "from-yellow-400/20 to-amber-500/5",
@@ -24,7 +25,9 @@ export default function DaosPage() {
       />
 
       <div className="mb-5 grid gap-4 overflow-hidden rounded-2xl border border-fuchsia-500/20 bg-gradient-to-br from-fuchsia-500/10 via-ink-900/80 to-violet-500/10 p-5 sm:grid-cols-[1fr_auto] sm:items-center sm:p-7">
-        <div>
+        <div className="flex items-center gap-4">
+          <TokenPair size={56} linked className="hidden sm:inline-flex" />
+          <div>
           <div className="label text-fuchsia-300">Monthly voting layer</div>
           <h2 className="mt-2 text-xl font-bold text-ink-50">Your DAC LP share is the governance passport.</h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-ink-300">
@@ -32,6 +35,7 @@ export default function DaosPage() {
             OBSCURA surfaces that balance next to every DAO and keeps the monthly claim
             history visible.
           </p>
+          </div>
         </div>
         <Link href="/lp" className="btn btn-violet">Open LP dashboard →</Link>
       </div>
@@ -41,9 +45,7 @@ export default function DaosPage() {
           <Link key={dao.key} href={`/daos/${dao.key}`} className="group">
             <Card className={`h-full overflow-hidden bg-gradient-to-br ${THEMES[dao.key] ?? ""}`} hover>
               <div className="flex items-start justify-between gap-3">
-                <span className="grid h-11 w-11 place-items-center rounded-2xl border border-ink-700 bg-ink-950/40 text-sm font-bold text-emerald-300">
-                  {dao.short.slice(0, 2)}
-                </span>
+                <TokenPair size={44} />
                 <span className="chip">{dao.short}</span>
               </div>
               <h2 className="mt-5 text-lg font-bold text-ink-50 group-hover:text-emerald-300">{dao.name}</h2>

@@ -1,58 +1,660 @@
 "use client";
 
 import { useState } from "react";
-import { useAccount } from "wagmi";
-import { Card, ActionBanner, Field, PageHeader, Row, SectionTitle, Stat, StatGrid, LinkPill } from "@/components/ui";
+import { encodeFunctionData, parseAbi, parseUnits } from "viem";
+import { useAccount, usePublicClient } from "wagmi";
+import {
+  ActionBanner,
+  Card,
+  Field,
+  PageHeader,
+  Row,
+  SectionTitle,
+  Stat,
+  StatGrid,
+  LinkPill,
+} from "@/components/ui";
+import { ObsTokenImage } from "@/components/token-images";
 import { CONTRACTS } from "@/lib/contracts";
-import { useAction, useReadMany } from "@/lib/hooks";
-import { bytesToString, fmt, pct, unwrapBytes } from "@/lib/format";
+import { useAction, useRead, useReadMany } from "@/lib/hooks";
+import { fmt, pct, shortAddr } from "@/lib/format";
+import { erc20Abi } from "@/lib/external";
+import {
+  loanKeyMaster,
+  loanPkHashFor,
+  loanPqcDigest,
+  loanPqcSeed,
+  sign,
+  type Bytes32,
+} from "@/lib/wots";
 
-const zeroKey = `0x${"00".repeat(32)}` as const;
+const LOAN = CONTRACTS.loan.address;
+const OBS = CONTRACTS.obs.address;
 
-function KeyPanel() {
-  const [key, setKey] = useState("");
+const loanReadAbi = parseAbi([
+  "function pqcNonce(address) view returns (uint256)",
+  "function pqcSeed(address) view returns (bytes32)",
+  "function pqcDigest(address,string,uint256,uint256,bytes32) view returns (bytes32)",
+]);
+
+const parseAmount = (v: string) => {
+  try {
+    return v.trim() ? parseUnits(v, 18) : 0n;
+  } catch {
+    return 0n;
+  }
+};
+
+const dateOf = (secs?: bigint) =>
+  secs && secs > 0n ? new Date(Number(secs) * 1000).toLocaleDateString() : "—";
+
+const TERM_LABELS = ["30 days", "90 days", "1 year", "10 years"] as const;
+
+/**
+ * Browser-side WOTS+ signer for loan actions.
+ *
+ * The loan contract's value-moving entry points (stake, unstake,
+ * requestLoan, repay, payInterest) take (…, nextPkHash, pqcSig[67]).
+ * Keys are derived deterministically from the wallet address by the
+ * deployed design (loanKeyMaster), so signing needs no secret input: the
+ * root secret for the current on-chain nonce stays in this page's memory,
+ * the signature is computed locally, and useAction() gas-simulates the
+ * call before anything is broadcast. The digest and seed are read from
+ * the contract itself (pqcDigest/pqcSeed views) so we sign exactly what
+ * the contract will verify.
+ */
+function useLoanSigner() {
+  const { address } = useAccount();
+  const client = usePublicClient();
+  return async (action: string, arg1: bigint, arg2: bigint) => {
+    if (!address) throw new Error("Connect a wallet first.");
+    if (!client) throw new Error("RPC client unavailable.");
+    const nonce = await client.readContract({
+      address: LOAN,
+      abi: loanReadAbi,
+      functionName: "pqcNonce",
+      args: [address],
+    });
+    const root = loanKeyMaster(address, Number(nonce));
+    const nextPkHash = loanPkHashFor(address, LOAN, Number(nonce) + 1);
+    let digest: Bytes32;
+    try {
+      digest = await client.readContract({
+        address: LOAN,
+        abi: loanReadAbi,
+        functionName: "pqcDigest",
+        args: [address, action, arg1, arg2, nextPkHash],
+      });
+    } catch {
+      digest = loanPqcDigest({
+        user: address,
+        loanAddress: LOAN,
+        action,
+        arg1,
+        arg2,
+        nonce,
+        nextPkHash,
+      });
+    }
+    let seed: Bytes32;
+    try {
+      seed = await client.readContract({
+        address: LOAN,
+        abi: loanReadAbi,
+        functionName: "pqcSeed",
+        args: [address],
+      });
+    } catch {
+      seed = loanPqcSeed(address, LOAN);
+    }
+    return { nextPkHash, sig: sign(digest, root, seed) };
+  };
+}
+
+/** OBS approval button: approves `amountWei` of OBS to the loan contract. */
+function ApproveObs({ amountWei, disabled }: { amountWei: bigint; disabled?: boolean }) {
+  const { address } = useAccount();
+  const approve = useAction();
+  const { data: allowance } = useRead<bigint>("obs", "allowance", [
+    address ?? OBS,
+    LOAN,
+  ]);
+  const approved = !!allowance && allowance >= amountWei && amountWei > 0n;
+  return (
+    <>
+      <button
+        className="btn btn-ghost w-full"
+        disabled={disabled || !amountWei || approved || approve.isPending || !address}
+        onClick={() =>
+          void approve.write({
+            contract: "obs",
+            fn: "approve",
+            to: OBS,
+            data: encodeFunctionData({
+              abi: erc20Abi,
+              functionName: "approve",
+              args: [LOAN, amountWei],
+            }),
+          })
+        }
+      >
+        {approve.isPending ? "Approving…" : approved ? "✓ OBS approved" : "1 · Approve OBS"}
+      </button>
+      <ActionBanner {...approve} onReset={approve.reset} successText="OBS allowance updated" />
+    </>
+  );
+}
+
+function PqcCard() {
+  const { address } = useAccount();
+  const { data } = useReadMany("loan", [
+    { fn: "isPqcEnrolled", args: [address ?? LOAN] },
+    { fn: "pqcNonce", args: [address ?? LOAN] },
+    { fn: "pqcKeyHash", args: [address ?? LOAN] },
+  ]);
   const action = useAction();
-  const valid = /^0x[0-9a-fA-F]{64}$/.test(key);
+  const enrolled = data?.isPqcEnrolled === true;
+  const nonce = typeof data?.pqcNonce === "bigint" ? data.pqcNonce : undefined;
+  const keyHash = typeof data?.pqcKeyHash === "string" ? data.pqcKeyHash : undefined;
   return (
     <Card>
-      <SectionTitle right={<span className="chip chip-violet">WOTS+ link</span>}>Register PQC key</SectionTitle>
+      <SectionTitle right={<span className={enrolled ? "chip chip-ok" : "chip chip-warn"}>{enrolled ? "Enrolled" : "Not enrolled"}</span>}>
+        PQC identity
+      </SectionTitle>
       <p className="text-sm leading-6 text-ink-400">
-        Register a 32-byte post-quantum public-key commitment before using a protected
-        lending flow. The loan contract emits <span className="mono">PqcKeyRegistered</span>.
+        Every loan action carries a one-time WOTS+ signature. Your key chain is derived
+        deterministically from your wallet address, so this page signs locally — no seed
+        phrase, no private key, nothing to upload. Each action rotates to the next key.
       </p>
-      <div className="mt-4">
-        <Field label="Compressed WOTS key" hint="bytes32">
-          <input className="input" value={key} onChange={(e) => setKey(e.target.value)} placeholder={zeroKey} />
-        </Field>
-        <button className="btn btn-violet mt-3 w-full" disabled={!valid || action.isPending} onClick={() => void action.write({ contract: "loan", fn: "registerPqcKey", args: [key] })}>
-          {action.isPending ? "Registering…" : "Register PQC key"}
-        </button>
+      <div className="mt-3">
+        <Row k="Enrolled" v={enrolled ? <span className="text-emerald-300">Yes</span> : <span className="text-amber-300">No — enroll to transact</span>} />
+        <Row k="Key index (nonce)" v={nonce !== undefined ? nonce.toString() : "—"} />
+        <Row k="Current key hash" v={keyHash ? <span className="mono text-xs">{shortAddr(keyHash, 8)}</span> : "—"} />
       </div>
-      <ActionBanner {...action} onReset={action.reset} successText="PQC key registered" />
+      {!enrolled && (
+        <>
+          <div className="mt-3 rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-xs leading-5 text-amber-100/80">
+            Enrolling stores your first WOTS+ key commitment on-chain (<span className="mono">registerPqcKey</span>).
+            It cannot be undone, and there is no unregister.
+          </div>
+          <button
+            className="btn btn-violet mt-3 w-full"
+            disabled={!address || action.isPending}
+            onClick={() =>
+              void action.write({
+                contract: "loan",
+                fn: "registerPqcKey",
+                args: [loanPkHashFor(address!, LOAN, 0)],
+              })
+            }
+          >
+            {action.isPending ? "Enrolling…" : "Enroll this wallet in PQC"}
+          </button>
+          {!address && <p className="mt-2 text-xs text-ink-500">Connect a wallet to enroll.</p>}
+        </>
+      )}
+      <ActionBanner {...action} onReset={action.reset} successText="PQC enrollment recorded" />
     </Card>
   );
 }
 
-function LoanActions() {
+function useEnrolled() {
   const { address } = useAccount();
-  const [borrower, setBorrower] = useState("");
+  const { data } = useRead<boolean>("loan", "isPqcEnrolled", [address ?? LOAN]);
+  return !!address && data === true;
+}
+
+function AmountInput({
+  label,
+  hint,
+  value,
+  onChange,
+  suffix = "OBS",
+}: {
+  label: string;
+  hint?: string;
+  value: string;
+  onChange: (v: string) => void;
+  suffix?: string;
+}) {
+  return (
+    <Field label={label} hint={hint}>
+      <div className="relative">
+        <input
+          className="input pr-14"
+          value={value}
+          onChange={(e) => onChange(e.target.value.replace(/[^0-9.]/g, ""))}
+          placeholder="0.0"
+          inputMode="decimal"
+        />
+        <span className="absolute right-3 top-2.5 text-xs text-ink-400">{suffix}</span>
+      </div>
+    </Field>
+  );
+}
+
+function StakePanel() {
+  const signer = useLoanSigner();
+  const enrolled = useEnrolled();
+  const [amount, setAmount] = useState("");
+  const wei = parseAmount(amount);
   const action = useAction();
-  const target = /^0x[0-9a-fA-F]{40}$/.test(borrower) ? borrower : address;
+  const [busy, setBusy] = useState(false);
+  const [signError, setSignError] = useState<string | undefined>();
+  const { data: sharesQuote } = useRead<bigint>("loan", "convertToShares", [wei], {
+    enabled: wei > 0n,
+    staleTime: 3_000,
+  });
+  const { data: minStake } = useRead<bigint>("loan", "MIN_STAKE");
+  const belowMin = wei > 0n && minStake !== undefined && minStake !== null && wei < (minStake as bigint);
+
+  const stake = async () => {
+    if (!wei || busy) return;
+    setBusy(true);
+    try {
+      const { nextPkHash, sig } = await signer("stake", wei, 0n);
+      await action.write({ contract: "loan", fn: "stake", args: [wei, nextPkHash, sig] });
+    } catch (e) {
+      setSignError(String((e as Error)?.message ?? e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <Card>
-      <SectionTitle>Market operations</SectionTitle>
+      <SectionTitle right={<span className="chip chip-ok">earn · stake OBS</span>}>Stake OBS — earn from borrowers</SectionTitle>
+      <p className="mb-4 text-sm leading-6 text-ink-400">
+        Deposit OBS into the pool and receive shares. Interest paid by borrowers (net of the
+        reserve fee) accrues to stakers. Minimum stake{" "}
+        <span className="mono text-ink-200">{fmt(minStake as bigint, 18, 4)} OBS</span>.
+      </p>
+      <div className="space-y-3">
+        <AmountInput label="Amount to stake" value={amount} onChange={setAmount} />
+        <div className="rounded-xl border border-ink-800 bg-ink-950/40 p-3">
+          <Row k="Shares you would receive" v={fmt(sharesQuote, 18, 4)} />
+          <Row k="Minimum stake" v={`${fmt(minStake as bigint, 18, 4)} OBS`} />
+        </div>
+        {belowMin && <p className="text-xs text-amber-300">Below the minimum stake for this pool.</p>}
+        {!enrolled && <p className="text-xs text-amber-300">Enroll in PQC (card below) before staking.</p>}
+        <ApproveObs amountWei={wei} disabled={!enrolled} />
+        <button
+          className="btn btn-primary w-full"
+          disabled={!enrolled || !wei || belowMin || busy || action.isPending}
+          onClick={() => void stake().catch(() => undefined)}
+        >
+          {busy || action.isPending ? "Staking…" : "2 · Stake OBS"}
+        </button>
+      </div>
+      {signError && <p className="mt-2 text-xs text-red-300">Signing failed: {signError}</p>}
+      <ActionBanner {...action} onReset={action.reset} successText="OBS staked — shares minted" />
+    </Card>
+  );
+}
+
+function UnstakePanel() {
+  const { address } = useAccount();
+  const signer = useLoanSigner();
+  const enrolled = useEnrolled();
+  const [shares, setShares] = useState("");
+  const wei = parseAmount(shares);
+  const action = useAction();
+  const [busy, setBusy] = useState(false);
+  const [signError, setSignError] = useState<string | undefined>();
+  const { data: myShares } = useRead<bigint>("loan", "shares", [address ?? LOAN]);
+  const { data: assetsQuote } = useRead<bigint>("loan", "convertToAssets", [wei], {
+    enabled: wei > 0n,
+    staleTime: 3_000,
+  });
+
+  const unstake = async () => {
+    if (!wei || busy) return;
+    setBusy(true);
+    try {
+      const { nextPkHash, sig } = await signer("unstake", wei, 0n);
+      await action.write({ contract: "loan", fn: "unstake", args: [wei, nextPkHash, sig] });
+    } catch (e) {
+      setSignError(String((e as Error)?.message ?? e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card>
+      <SectionTitle right={<span className="chip">withdraw</span>}>Unstake</SectionTitle>
+      <div className="space-y-3">
+        <AmountInput
+          label="Shares to burn"
+          hint={`you hold ${fmt(myShares, 18, 4)}`}
+          value={shares}
+          onChange={setShares}
+          suffix="SH"
+        />
+        <div className="rounded-xl border border-ink-800 bg-ink-950/40 p-3">
+          <Row k="You would receive" v={`${fmt(assetsQuote, 18, 4)} OBS`} />
+          <Row k="Your shares" v={fmt(myShares, 18, 4)} />
+        </div>
+        <div className="flex gap-2">
+          <button
+            className="btn btn-ghost btn-sm"
+            disabled={!myShares}
+            onClick={() => myShares && setShares(fmt(myShares as bigint, 18, 18).replace(/,/g, ""))}
+          >
+            Max
+          </button>
+        </div>
+        {!enrolled && <p className="text-xs text-amber-300">Enroll in PQC before unstaking.</p>}
+        <button
+          className="btn btn-primary w-full"
+          disabled={!enrolled || !wei || busy || action.isPending}
+          onClick={() => void unstake()}
+        >
+          {busy || action.isPending ? "Unstaking…" : "Unstake shares"}
+        </button>
+      </div>
+      {signError && <p className="mt-2 text-xs text-red-300">Signing failed: {signError}</p>}
+      <ActionBanner {...action} onReset={action.reset} successText="Unstaked — OBS returned" />
+    </Card>
+  );
+}
+
+function BorrowPanel() {
+  const { address } = useAccount();
+  const signer = useLoanSigner();
+  const enrolled = useEnrolled();
+  const [amount, setAmount] = useState("");
+  const [collateral, setCollateral] = useState("");
+  const [term, setTerm] = useState(0);
+  const amt = parseAmount(amount);
+  const coll = parseAmount(collateral);
+  const action = useAction();
+  const [busy, setBusy] = useState(false);
+  const [signError, setSignError] = useState<string | undefined>();
+
+  const { data: score } = useRead<bigint>("loan", "creditScore", [address ?? LOAN]);
+  const { data: ceiling } = useRead<bigint>("loan", "scoreLtvCeiling", [address ?? LOAN]);
+  const { data: rate } = useRead<bigint>("loan", "annualRateFor", [score ?? 0n, term], {
+    enabled: score !== undefined && score !== null,
+    staleTime: 3_000,
+  });
+  const { data: termSecs } = useRead<bigint>("loan", "termSeconds", [term], { staleTime: 60_000 });
+  const { data: elig } = useRead<unknown>(
+    "loan",
+    "loanEligibility",
+    [address ?? LOAN, amt, coll],
+    { enabled: !!address && amt > 0n && coll > 0n, staleTime: 3_000 },
+  );
+  const eligTuple = Array.isArray(elig) ? (elig as [boolean, string]) : undefined;
+  const ltv = coll > 0n && amt > 0n ? Number((amt * 10000n) / coll) / 100 : undefined;
+  const maxAmt = ceiling && coll > 0n ? (coll * (ceiling as bigint)) / 10000n : undefined;
+
+  const borrow = async () => {
+    if (!amt || !coll || busy) return;
+    setBusy(true);
+    try {
+      const { nextPkHash, sig } = await signer("requestLoan", amt, coll);
+      await action.write({
+        contract: "loan",
+        fn: "requestLoan",
+        args: [amt, coll, term, nextPkHash, sig],
+      });
+    } catch (e) {
+      setSignError(String((e as Error)?.message ?? e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card>
+      <SectionTitle right={<span className="chip chip-violet">borrow · over-collateralised</span>}>Take a loan</SectionTitle>
+      <p className="mb-4 text-sm leading-6 text-ink-400">
+        Lock OBS as collateral and borrow against your credit-score LTV ceiling. Your rate is
+        read live from the contract for your score and term. Genesis score is 500; it rises
+        with full repayments.
+      </p>
+      <div className="space-y-3">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <AmountInput label="Amount to borrow" value={amount} onChange={setAmount} />
+          <AmountInput label="Collateral (OBS)" value={collateral} onChange={setCollateral} />
+        </div>
+        <Field label="Term" hint={termSecs ? `locks collateral for ${Number(termSecs as bigint) / 86400} days` : undefined}>
+          <select className="input" value={term} onChange={(e) => setTerm(Number(e.target.value))}>
+            {TERM_LABELS.map((label, i) => (
+              <option key={label} value={i}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <div className="rounded-xl border border-ink-800 bg-ink-950/40 p-3">
+          <Row k="Your credit score" v={score !== undefined && score !== null ? String(score) : "—"} />
+          <Row k="Your LTV ceiling" v={pct(ceiling as bigint)} />
+          <Row k="Rate for this term" v={`${pct(rate as bigint)} / year`} />
+          <Row k="Loan-to-value" v={ltv !== undefined ? `${ltv.toFixed(2)}%` : "—"} />
+          <Row k="Max borrow at ceiling" v={maxAmt ? `${fmt(maxAmt, 18, 4)} OBS` : "—"} />
+          <Row
+            k="Contract eligibility"
+            v={
+              eligTuple ? (
+                eligTuple[0] ? (
+                  <span className="text-emerald-300">Eligible</span>
+                ) : (
+                  <span className="text-amber-300">Blocked: {eligTuple[1]}</span>
+                )
+              ) : (
+                "Enter amount + collateral"
+              )
+            }
+          />
+        </div>
+        {!enrolled && <p className="text-xs text-amber-300">Enroll in PQC before borrowing.</p>}
+        <ApproveObs amountWei={coll} disabled={!enrolled} />
+        <button
+          className="btn btn-violet w-full"
+          disabled={!enrolled || !amt || !coll || busy || action.isPending}
+          onClick={() => void borrow()}
+        >
+          {busy || action.isPending ? "Requesting…" : "2 · Request loan"}
+        </button>
+      </div>
+      {signError && <p className="mt-2 text-xs text-red-300">Signing failed: {signError}</p>}
+      <ActionBanner {...action} onReset={action.reset} successText="Loan opened" />
+    </Card>
+  );
+}
+
+function RepayPanel() {
+  const { address } = useAccount();
+  const signer = useLoanSigner();
+  const enrolled = useEnrolled();
+  const [principal, setPrincipal] = useState("");
+  const [interest, setInterest] = useState("");
+  const pWei = parseAmount(principal);
+  const iWei = parseAmount(interest);
+  const repayAction = useAction();
+  const interestAction = useAction();
+  const [busy, setBusy] = useState(false);
+  const [signError, setSignError] = useState<string | undefined>();
+
+  const { data: debt } = useRead<unknown>("loan", "debtOf", [address ?? LOAN]);
+  const debtTuple = Array.isArray(debt) ? (debt as [bigint, bigint]) : undefined;
+  const [owedPrincipal, owedInterest] = debtTuple ?? [undefined, undefined];
+
+  const doRepay = async () => {
+    if (!pWei || busy) return;
+    setBusy(true);
+    try {
+      const { nextPkHash, sig } = await signer("repay", pWei, 0n);
+      await repayAction.write({ contract: "loan", fn: "repay", args: [pWei, nextPkHash, sig] });
+    } catch (e) {
+      setSignError(String((e as Error)?.message ?? e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const doPayInterest = async () => {
+    if (!iWei || busy) return;
+    setBusy(true);
+    try {
+      const { nextPkHash, sig } = await signer("payInterest", iWei, 0n);
+      await interestAction.write({ contract: "loan", fn: "payInterest", args: [iWei, nextPkHash, sig] });
+    } catch (e) {
+      setSignError(String((e as Error)?.message ?? e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card>
+      <SectionTitle right={<span className="chip chip-ok">repay</span>}>Repay principal &amp; interest</SectionTitle>
+      <div className="space-y-4">
+        <div className="rounded-xl border border-ink-800 bg-ink-950/40 p-3">
+          <Row k="Principal owed" v={`${fmt(owedPrincipal, 18, 4)} OBS`} />
+          <Row k="Interest owed" v={`${fmt(owedInterest, 18, 4)} OBS`} />
+        </div>
+        <div className="space-y-2">
+          <AmountInput label="Principal to repay" value={principal} onChange={setPrincipal} />
+          {owedPrincipal !== undefined && (
+            <button className="btn btn-ghost btn-sm" onClick={() => setPrincipal(fmt(owedPrincipal, 18, 18).replace(/,/g, ""))}>
+              Repay full principal
+            </button>
+          )}
+          <ApproveObs amountWei={pWei} disabled={!enrolled} />
+          <button className="btn btn-primary w-full" disabled={!enrolled || !pWei || busy || repayAction.isPending} onClick={() => void doRepay()}>
+            {busy || repayAction.isPending ? "Repaying…" : "Repay principal"}
+          </button>
+          {signError && <p className="mt-2 text-xs text-red-300">Signing failed: {signError}</p>}
+          <ActionBanner {...repayAction} onReset={repayAction.reset} successText="Principal repaid" />
+        </div>
+        <div className="space-y-2 border-t border-ink-800 pt-4">
+          <AmountInput label="Interest to pay now" value={interest} onChange={setInterest} />
+          <ApproveObs amountWei={iWei} disabled={!enrolled} />
+          <button className="btn btn-ghost w-full" disabled={!enrolled || !iWei || busy || interestAction.isPending} onClick={() => void doPayInterest()}>
+            {busy || interestAction.isPending ? "Paying…" : "Pay interest"}
+          </button>
+          <ActionBanner {...interestAction} onReset={interestAction.reset} successText="Interest paid" />
+        </div>
+        <p className="text-xs leading-5 text-ink-500">
+          Fully repaying a loan earns credit score. Interest accrues over time — use
+          “Accrue interest” in Risk tools if the on-chain figure looks stale.
+        </p>
+      </div>
+    </Card>
+  );
+}
+
+function PositionCard() {
+  const { address } = useAccount();
+  const who = address ?? LOAN;
+  const { data } = useReadMany("loan", [
+    { fn: "creditScore", args: [who] },
+    { fn: "scoreLtvCeiling", args: [who] },
+    { fn: "shares", args: [who] },
+    { fn: "balanceOfAssets", args: [who] },
+    { fn: "debtOf", args: [who] },
+    { fn: "loans", args: [who] },
+    { fn: "isLiquidatable", args: [who] },
+    { fn: "earnedScore", args: [who] },
+    { fn: "fullRepayments", args: [who] },
+  ]);
+  const debt = Array.isArray(data?.debtOf) ? (data.debtOf as [bigint, bigint]) : undefined;
+  const loan = Array.isArray(data?.loans) ? (data.loans as unknown[]) : undefined;
+  const liq = Array.isArray(data?.isLiquidatable) ? (data.isLiquidatable as [boolean, string]) : undefined;
+  const hasLoan = loan ? (loan[0] as bigint) > 0n || (loan[9] as bigint) > 0n : false;
+  return (
+    <Card>
+      <SectionTitle right={<span className="chip">your position</span>}>Your position</SectionTitle>
+      <Row k="Credit score" v={data?.creditScore !== undefined ? String(data.creditScore) : "—"} />
+      <Row k="Earned score / full repayments" v={`${data?.earnedScore ?? "—"} / ${data?.fullRepayments ?? "—"}`} />
+      <Row k="LTV ceiling" v={pct(data?.scoreLtvCeiling as bigint)} />
+      <Row k="Staking shares" v={`${fmt(data?.shares as bigint, 18, 4)} SH`} />
+      <Row k="Staked assets" v={`${fmt(data?.balanceOfAssets as bigint, 18, 4)} OBS`} />
+      <Row k="Debt (principal + interest)" v={debt ? `${fmt(debt[0], 18, 4)} + ${fmt(debt[1], 18, 4)} OBS` : "—"} />
+      {hasLoan && loan && (
+        <>
+          <Row k="Collateral locked" v={`${fmt(loan[1] as bigint, 18, 4)} OBS`} />
+          <Row k="Loan rate" v={`${pct(loan[6] as bigint)} / year`} />
+          <Row k="Origination LTV" v={pct(loan[7] as bigint)} />
+          <Row k="Maturity" v={dateOf(loan[5] as bigint)} />
+          <Row k="Term" v={TERM_LABELS[Number(loan[10])] ?? String(loan[10])} />
+          <Row k="Top-tier loan" v={loan[11] ? "Yes" : "No"} />
+        </>
+      )}
+      <Row
+        k="Liquidatable"
+        v={liq ? (liq[0] ? <span className="text-red-300">Yes — {liq[1]}</span> : <span className="text-emerald-300">No</span>) : "—"}
+      />
+      {!address && <p className="mt-2 text-xs text-ink-500">Connect a wallet to see your position.</p>}
+    </Card>
+  );
+}
+
+function RiskCard() {
+  const { data } = useReadMany("loan", [
+    { fn: "insuranceReserve" },
+    { fn: "accruedReserve" },
+    { fn: "totalCollateralHeld" },
+    { fn: "totalPrincipalOut" },
+    { fn: "totalUnsecuredOut" },
+    { fn: "MIN_STAKE" },
+    { fn: "MIN_ANNUAL_RATE_BPS" },
+    { fn: "MAX_ANNUAL_RATE_BPS" },
+    { fn: "MAX_UTILIZATION_BPS" },
+    { fn: "GRACE_PERIOD" },
+    { fn: "solvency" },
+  ]);
+  const solv = Array.isArray(data?.solvency) ? (data.solvency as bigint[]) : undefined;
+  return (
+    <Card>
+      <SectionTitle right={<span className="chip chip-warn">risk</span>}>Pool risk &amp; reserves</SectionTitle>
+      <Row k="Insurance reserve" v={`${fmt(data?.insuranceReserve as bigint, 18, 4)} OBS`} />
+      <Row k="Accrued reserve" v={`${fmt(data?.accruedReserve as bigint, 18, 4)} OBS`} />
+      <Row k="Collateral held (all loans)" v={`${fmt(data?.totalCollateralHeld as bigint, 18, 4)} OBS`} />
+      <Row k="Principal out (all loans)" v={`${fmt(data?.totalPrincipalOut as bigint, 18, 4)} OBS`} />
+      <Row k="Unsecured out" v={`${fmt(data?.totalUnsecuredOut as bigint, 18, 4)} OBS`} />
+      <Row k="Rate floor / ceiling" v={`${pct(data?.MIN_ANNUAL_RATE_BPS as bigint)} – ${pct(data?.MAX_ANNUAL_RATE_BPS as bigint)}`} />
+      <Row k="Max utilization" v={pct(data?.MAX_UTILIZATION_BPS as bigint)} />
+      <Row k="Grace period" v={data?.GRACE_PERIOD ? `${Number(data.GRACE_PERIOD as bigint) / 86400}d` : "—"} />
+      {solv && (
+        <>
+          <Row k="Solvency · cash" v={`${fmt(solv[0], 18, 4)} OBS`} />
+          <Row k="Solvency · collateral owed" v={`${fmt(solv[1], 18, 4)} OBS`} />
+          <Row k="Solvency · reserve owed" v={`${fmt(solv[2], 18, 4)} OBS`} />
+          <Row k="Solvency · lent out" v={`${fmt(solv[3], 18, 4)} OBS`} />
+        </>
+      )}
+    </Card>
+  );
+}
+
+function MarketOps() {
+  const { address } = useAccount();
+  const [target, setTarget] = useState("");
+  const action = useAction();
+  const valid = /^0x[0-9a-fA-F]{40}$/.test(target);
+  const who = valid ? target : address;
+  return (
+    <Card>
+      <SectionTitle right={<span className="chip">permissionless</span>}>Risk tools</SectionTitle>
       <p className="text-sm leading-6 text-ink-400">
-        Accrue interest for an account or liquidate an account that fails the live LTV
-        requirement. Borrow / repay / collateral entry points that were unresolved in the
-        bytecode are available in the raw console.
+        Accrue interest for any account, or liquidate an account that fails its live LTV
+        requirement (the liquidator bounty is paid by the contract).
       </p>
       <div className="mt-4 space-y-3">
-        <Field label="Account">
-          <input className="input" value={borrower} onChange={(e) => setBorrower(e.target.value)} placeholder={address ?? "0x…"} />
+        <Field label="Account" hint="defaults to your wallet">
+          <input className="input" value={target} onChange={(e) => setTarget(e.target.value.trim())} placeholder={address ?? "0x…"} spellCheck={false} />
         </Field>
         <div className="grid gap-2 sm:grid-cols-2">
-          <button className="btn btn-ghost" disabled={!target || action.isPending} onClick={() => void action.write({ contract: "loan", fn: "accrue", args: [target] })}>Accrue interest</button>
-          <button className="btn btn-danger" disabled={!target || action.isPending} onClick={() => void action.write({ contract: "loan", fn: "liquidate", args: [target] })}>Liquidate</button>
+          <button className="btn btn-ghost" disabled={!who || action.isPending} onClick={() => void action.write({ contract: "loan", fn: "accrue", args: [who] })}>
+            Accrue interest
+          </button>
+          <button className="btn btn-danger" disabled={!who || action.isPending} onClick={() => void action.write({ contract: "loan", fn: "liquidate", args: [who] })}>
+            Liquidate account
+          </button>
         </div>
       </div>
       <ActionBanner {...action} onReset={action.reset} />
@@ -61,73 +663,86 @@ function LoanActions() {
 }
 
 export default function LoansPage() {
-  const { address } = useAccount();
-  const who = address ?? CONTRACTS.loan.address;
   const { data, isLoading } = useReadMany("loan", [
     { fn: "totalPoolAssets" },
     { fn: "availableLiquidity" },
     { fn: "totalShares" },
     { fn: "totalPrincipalOut" },
-    { fn: "totalCollateralHeld" },
     { fn: "utilizationBps" },
-    { fn: "insuranceReserve" },
-    { fn: "accruedReserve" },
-    { fn: "creditScore", args: [who] },
-    { fn: "shares", args: [who] },
-    { fn: "balanceOfAssets", args: [who] },
-    { fn: "isLiquidatable", args: [who] },
-    { fn: "debtOf", args: [who] },
-    { fn: "loans", args: [who] },
-    { fn: "MIN_STAKE" },
-    { fn: "LTV_TIER_1" },
-    { fn: "LTV_TIER_2" },
-    { fn: "LTV_TIER_3" },
-    { fn: "MIN_ANNUAL_RATE_BPS" },
-    { fn: "MAX_ANNUAL_RATE_BPS" },
+    { fn: "stakerAprBps" },
   ]);
+  const apr = Array.isArray(data?.stakerAprBps) ? (data.stakerAprBps as bigint[]) : undefined;
+  const util = data?.utilizationBps as bigint | undefined;
+  const utilPct = util !== undefined ? Math.min(100, Number(util) / 100) : 0;
+
   return (
     <div>
       <PageHeader
-        title="OBS lending market"
-        subtitle="A transparent over-collateralised pool with credit-score tiers, dynamic LTV, interest accrual, reserve accounting, liquidations and PQC identity."
+        title={
+          <span className="flex flex-wrap items-center gap-3">
+            <ObsTokenImage size={44} />
+            OBS lending market
+            <span className="chip chip-ok">Live pool</span>
+          </span>
+        }
+        subtitle="Stake OBS to earn borrower interest, or lock OBS collateral and borrow against your credit-score LTV ceiling. Every value-moving action is WOTS+ signed in your browser and gas-simulated before your wallet signs."
         right={<LinkPill href="/console?contract=loan">Raw loan console</LinkPill>}
       />
+
+      <div className="mb-5 overflow-hidden rounded-2xl border border-sky-500/20 bg-gradient-to-br from-sky-500/10 via-ink-900/70 to-violet-500/10 p-5 sm:p-7">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <div className="label text-sky-300">How it works</div>
+            <h2 className="mt-1 text-xl font-bold text-ink-50">1 · Enroll in PQC &nbsp;→&nbsp; 2 · Approve OBS &nbsp;→&nbsp; 3 · Stake, borrow or repay</h2>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-ink-300">
+              Stakers earn the net APR; borrowers pay a score-based rate (50% at genesis score
+              500, down to 2% at 850) and build credit with each full repayment.
+            </p>
+          </div>
+          <span className="chip mono shrink-0">loan {shortAddr(LOAN, 6)}</span>
+        </div>
+        <div className="mt-5">
+          <div className="flex items-center justify-between text-xs text-ink-400">
+            <span>Pool utilization</span>
+            <span className="mono text-ink-100">{pct(util)}</span>
+          </div>
+          <div className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-ink-800">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-sky-400 to-violet-400 transition-all"
+              style={{ width: `${utilPct}%` }}
+            />
+          </div>
+        </div>
+      </div>
+
       <StatGrid>
-        <Stat label="Pool assets" value={fmt(data?.totalPoolAssets as bigint, 18, 2)} sub="Live pool" tone="ok" />
-        <Stat label="Available liquidity" value={fmt(data?.availableLiquidity as bigint, 18, 2)} sub="Withdrawable" tone="violet" />
-        <Stat label="Utilization" value={pct(data?.utilizationBps as bigint)} sub="Basis points" tone="warn" />
-        <Stat label="Principal out" value={fmt(data?.totalPrincipalOut as bigint, 18, 2)} sub="Borrowed" />
+        <Stat label="Pool assets (OBS)" value={fmt(data?.totalPoolAssets as bigint, 18, 2)} sub="All staked OBS" tone="ok" />
+        <Stat label="Available liquidity" value={fmt(data?.availableLiquidity as bigint, 18, 2)} sub="Borrowable now" tone="violet" />
+        <Stat label="Staker APR (net)" value={apr ? `${pct(apr[1])}` : "—"} sub={apr ? `gross ${pct(apr[0])}` : "No loans yet"} tone="warn" />
+        <Stat label="Principal out" value={fmt(data?.totalPrincipalOut as bigint, 18, 2)} sub="Borrowed across pool" />
       </StatGrid>
+
       <div className="mt-5 grid gap-5 lg:grid-cols-2">
-        <Card>
-          <SectionTitle>Your position</SectionTitle>
-          <Row k="Credit score" v={String(data?.creditScore ?? "—")} />
-          <Row k="Shares" v={fmt(data?.shares as bigint, 18, 4)} />
-          <Row k="Assets represented" v={fmt(data?.balanceOfAssets as bigint, 18, 4)} />
-          <Row k="Debt record" v={bytesToString(data?.debtOf) || String(unwrapBytes(data?.debtOf) ?? "—")} />
-          <Row k="Loan record" v={bytesToString(data?.loans) || String(unwrapBytes(data?.loans) ?? "—")} />
-          <Row k="Liquidatable" v={data?.isLiquidatable === true ? <span className="text-red-300">Yes</span> : <span className="text-emerald-300">No</span>} />
-        </Card>
-        <Card>
-          <SectionTitle>Risk parameters</SectionTitle>
-          <Row k="Minimum stake" v={fmt(data?.MIN_STAKE as bigint, 18, 4)} />
-          <Row k="LTV tier 1" v={pct(data?.LTV_TIER_1 as bigint)} />
-          <Row k="LTV tier 2" v={pct(data?.LTV_TIER_2 as bigint)} />
-          <Row k="LTV tier 3" v={pct(data?.LTV_TIER_3 as bigint)} />
-          <Row k="Annual rate floor" v={pct(data?.MIN_ANNUAL_RATE_BPS as bigint)} />
-          <Row k="Annual rate ceiling" v={pct(data?.MAX_ANNUAL_RATE_BPS as bigint)} />
-          <Row k="Insurance reserve" v={fmt(data?.insuranceReserve as bigint, 18, 4)} />
-        </Card>
+        <StakePanel />
+        <UnstakePanel />
+        <BorrowPanel />
+        <RepayPanel />
       </div>
+
       <div className="mt-5 grid gap-5 lg:grid-cols-2">
-        <KeyPanel />
-        <LoanActions />
+        <PqcCard />
+        <PositionCard />
+        <RiskCard />
+        <MarketOps />
       </div>
+
       {isLoading && <div className="mt-4 text-xs text-ink-500">Reading pool state from Arbitrum…</div>}
-      <div className="mt-6 rounded-xl border border-amber-500/20 bg-amber-500/5 p-4 text-xs leading-5 text-amber-100/80">
-        Borrow / repay parameter names were not exposed in the recovered ABI. The raw console
-        preserves every selector and argument type; do not submit a write until you have
-        verified the decoded preconditions for your account.
+      <div className="mt-6 rounded-xl border border-ink-700/70 bg-ink-900/50 p-4 text-xs leading-5 text-ink-400">
+        Signing note: the deployed design derives each WOTS key deterministically from the
+        wallet address, and the contract checks the signature against your enrolled key
+        commitment. The signature proves possession of the current key in that chain; treat
+        enrollment as the permanent opt-in it is. Every write is simulated first — if a
+        signature or gate fails, the transaction is blocked before your wallet is asked to send.
       </div>
     </div>
   );

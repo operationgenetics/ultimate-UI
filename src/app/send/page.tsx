@@ -28,8 +28,10 @@ import {
 import { useAction, useRead } from "@/lib/hooks";
 import { ARB_DAI, erc20Abi } from "@/lib/external";
 import { fmt, shortAddr } from "@/lib/format";
-import { parseQrPayload } from "@/lib/qr";
+import { buildPaymentUri, parseQrPayload } from "@/lib/qr";
+import { loanPkHashFor } from "@/lib/wots";
 import { QrCode } from "@/components/qr-code";
+import { PqcConsent } from "@/components/pqc-consent";
 import { QrScanner } from "@/components/qr-scanner";
 
 type AssetId = "obs" | "dai";
@@ -45,6 +47,69 @@ function parseAmount(value: string) {
   } catch {
     return 0n;
   }
+}
+
+/**
+ * PQC enrollment toggle for senders.
+ *
+ * This switch reflects (and sets) the wallet's on-chain loan PQC enrollment:
+ * flipping it on calls registerPqcKey(key0) on the loan contract, which is
+ * permanent — there is no on-chain unregister, so once enrolled the switch
+ * stays on. Scope is stated plainly: enrollment WOTS-signs loan-market
+ * actions (stake/borrow/repay…); a plain OBS/DAI transfer remains a normal
+ * wallet-signed ERC-20 transfer either way (the token has no per-transfer
+ * WOTS gate).
+ */
+function PqcToggle() {
+  const { address } = useAccount();
+  const { data: enrolled } = useRead<boolean>("loan", "isPqcEnrolled", [
+    address ?? CONTRACTS.loan.address,
+  ]);
+  const action = useAction();
+  const on = enrolled === true;
+  return (
+    <div className="rounded-xl border border-violet-500/25 bg-violet-500/5 p-3">
+      <div className="flex items-center justify-between gap-3">
+      <div className="min-w-0">
+        <div className="text-sm font-semibold text-ink-100">
+          PQC identity <span className="text-violet-300">· post-quantum signing</span>
+        </div>
+        <p className="mt-0.5 text-xs leading-5 text-ink-400">
+          {on
+            ? "Enrolled (permanent). Loan actions from this wallet are WOTS+ signed; plain transfers stay wallet-signed."
+            : "Off — enroll to WOTS-sign loan actions with a quantum-resistant key. One-way on-chain switch."}
+        </p>
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={on}
+        aria-label="Toggle PQC enrollment"
+        disabled={!address || on || action.isPending}
+        onClick={() =>
+          address &&
+          void action.write({
+            contract: "loan",
+            fn: "registerPqcKey",
+            args: [loanPkHashFor(address, CONTRACTS.loan.address, 0)],
+          })
+        }
+        className={`relative h-7 w-12 shrink-0 rounded-full transition ${
+          on ? "bg-violet-500" : "bg-ink-700"
+        } ${!address || on ? "cursor-default opacity-80" : "cursor-pointer hover:bg-violet-400/70"}`}
+        title={on ? "PQC enrolled — permanent" : "Enroll this wallet in PQC"}
+      >
+        <span
+          className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${
+            on ? "left-6" : "left-1"
+          }`}
+        />
+      </button>
+      </div>
+      {!address && <p className="mt-1 text-xs text-ink-500">Connect a wallet to enroll.</p>}
+      <ActionBanner {...action} onReset={action.reset} successText="PQC enrollment recorded" />
+    </div>
+  );
 }
 
 function SendPanel() {
@@ -67,6 +132,9 @@ function SendPanel() {
       ? obsBalance
       : (daiBalance as bigint | undefined)
     : undefined;
+  const { data: pqcEnrolled } = useRead<boolean>("loan", "isPqcEnrolled", [
+    address ?? CONTRACTS.loan.address,
+  ]);
   const parsed = parseAmount(amount);
   const validTo = isAddress(to);
   const selectedAsset = ASSETS.find((a) => a.id === asset)!;
@@ -101,6 +169,7 @@ function SendPanel() {
     <Card>
       <SectionTitle right={<span className="chip chip-ok">wallet transaction</span>}>Send</SectionTitle>
       <div className="space-y-4">
+        <PqcToggle />
         <Field label="Asset" hint={`balance ${fmt(balance, 18, 4)} ${selectedAsset.symbol}`}>
           <div className="grid grid-cols-2 gap-2">
             {ASSETS.map((a) => (
@@ -194,7 +263,16 @@ function SendPanel() {
           <Row k="To" v={validTo ? shortAddr(to, 6) : "—"} />
           <Row k="Amount" v={`${fmt(parsed, 18, 6)} ${selectedAsset.symbol}`} />
           <Row k="Network" v="Arbitrum One · 42161" />
+          <Row k="PQC enrolled (wallet)" v={pqcEnrolled ? <span className="text-violet-300">Yes</span> : "No"} />
         </div>
+
+        <PqcConsent
+          contract="obs"
+          action="transfer"
+          arg1={parsed}
+          arg2={validTo ? BigInt(to) : 0n}
+          label="Sign transfer consent (PQC)"
+        />
 
         <button
           className="btn btn-primary w-full"
@@ -212,12 +290,26 @@ function SendPanel() {
 function ReceivePanel() {
   const { address } = useAccount();
   const [copied, setCopied] = useState(false);
+  const [asset, setAsset] = useState<AssetId>("obs");
+  const [amount, setAmount] = useState("");
   const { data: obsMeta } = useRead("obs", "symbol");
+
+  const amountWei = parseAmount(amount);
+  // No amount → plain address QR (maximum wallet compatibility). With an
+  // amount → EIP-681 payment URI so scanning wallets prefill the transfer.
+  const qrValue =
+    address && amountWei > 0n
+      ? buildPaymentUri({
+          token: asset === "obs" ? CONTRACTS.obs.address : ARB_DAI,
+          to: address,
+          amountWei,
+        })
+      : (address ?? "");
 
   const copy = async () => {
     if (!address) return;
     try {
-      await navigator.clipboard.writeText(address);
+      await navigator.clipboard.writeText(qrValue);
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {
@@ -231,13 +323,41 @@ function ReceivePanel() {
         <SectionTitle right={<span className="chip chip-violet">Arbitrum One</span>}>Receive</SectionTitle>
         {address ? (
           <div className="flex flex-col items-center gap-4">
-            <QrCode value={address} size={220} />
-            <div className="mono break-all text-center text-xs text-ink-300">{address}</div>
+            <div className="grid w-full grid-cols-2 gap-2">
+              {ASSETS.map((a) => (
+                <button
+                  key={a.id}
+                  type="button"
+                  onClick={() => setAsset(a.id)}
+                  className={`rounded-xl border px-3 py-2 text-left text-sm transition ${
+                    asset === a.id
+                      ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-200"
+                      : "border-ink-700 bg-ink-900/60 text-ink-300 hover:border-ink-500"
+                  }`}
+                >
+                  {a.label}
+                </button>
+              ))}
+            </div>
+            <input
+              className="input w-full"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))}
+              placeholder="Amount (optional) — e.g. 25"
+              inputMode="decimal"
+              aria-label="Requested amount (optional)"
+            />
+            <QrCode value={qrValue} size={220} />
+            <div className="mono break-all text-center text-xs text-ink-300">
+              {amountWei > 0n ? qrValue : address}
+            </div>
             <button className="btn btn-ghost w-full" onClick={() => void copy()}>
-              {copied ? "Copied ✓" : "Copy address"}
+              {copied ? "Copied ✓" : amountWei > 0n ? "Copy payment URI" : "Copy address"}
             </button>
-            <div className="text-xs leading-5 text-ink-500">
-              Scan this QR with any wallet to receive OBS, DAI or LP on Arbitrum One.
+            <div className="text-center text-xs leading-5 text-ink-500">
+              {amountWei > 0n
+                ? `Payment-request QR: scanning wallets prefill ${fmt(amountWei, 18, 4)} ${asset === "obs" ? "OBS" : "DAI"} to your address on Arbitrum One.`
+                : "Scan this QR with any wallet to receive OBS, DAI or LP on Arbitrum One. Add an amount above to generate a payment-request QR."}
             </div>
           </div>
         ) : (

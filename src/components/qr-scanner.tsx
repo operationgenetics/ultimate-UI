@@ -52,7 +52,10 @@ export function QrScanner({ onResult, onClose }: { onResult: (text: string) => v
       return;
     }
     navigator.mediaDevices
-      .getUserMedia({ video: { facingMode: "environment" }, audio: false })
+      .getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false })
+      // Some mobile browsers reject the environment constraint outright;
+      // fall back to any available camera rather than failing the scan.
+      .catch(() => navigator.mediaDevices.getUserMedia({ video: true, audio: false }))
       .then((media) => {
         stream = media;
         if (stopped) {

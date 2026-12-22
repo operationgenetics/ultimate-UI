@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card, Empty, PageHeader, SectionTitle, Stat, StatGrid, Tabs } from "@/components/ui";
+import { TokenPair } from "@/components/token-images";
 import { CONTRACTS, DAO_KEYS, apiUrl } from "@/lib/contracts";
 import { fmt, shortAddr } from "@/lib/format";
 
@@ -225,7 +226,7 @@ export default function ActivityPage() {
 
   return (
     <div>
-      <PageHeader title="Protocol activity" subtitle="Indexed events, transfers, proposals and votes from every live deployment. The API also supports filters for your own analytics stack." right={<a className="btn btn-ghost btn-sm" href={apiUrl("/api/status")} target="_blank" rel="noreferrer">Open API ↗</a>} />
+      <PageHeader title={<span className="flex flex-wrap items-center gap-3"><TokenPair size={38} linked />Protocol activity</span>} subtitle="Indexed events, transfers, proposals and votes from every live deployment. The API also supports filters for your own analytics stack." right={<a className="btn btn-ghost btn-sm" href={apiUrl("/api/status")} target="_blank" rel="noreferrer">Open API ↗</a>} />
       <IndexerCard />
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
         <Tabs

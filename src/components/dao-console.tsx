@@ -20,6 +20,8 @@ import {
   Stat,
   Tabs,
 } from "@/components/ui";
+import { TokenPair } from "@/components/token-images";
+import { PqcConsent } from "@/components/pqc-consent";
 
 const DUMMY = "0x0000000000000000000000000000000000000001" as const;
 
@@ -62,7 +64,7 @@ function readConfig(key: ContractKey, address?: string) {
       { fn: "getCurrentMonth" },
       { fn: "getVotingPower", args: [who] },
       { fn: "fundsUnlocked" },
-      { fn: "masterController" },
+      { fn: "obsToken" },
     ],
     dac: [
       { fn: "proposalCount" },
@@ -71,6 +73,7 @@ function readConfig(key: ContractKey, address?: string) {
       { fn: "lpBalances", args: [who] },
       { fn: "lastClaimEpoch", args: [who] },
       { fn: "isMember", args: [who] },
+      { fn: "isVaultUnlocked" },
     ],
     forest: [
       { fn: "proposalCount" },
@@ -115,6 +118,8 @@ const READ_LABELS: Record<string, string> = {
   windowSpent: "Spent",
   windowCap: "Window cap",
   fundsUnlocked: "Funds unlocked",
+  obsToken: "Vault token",
+  isVaultUnlocked: "Vault unlocked",
   isImmutable: "Immutable",
   members: "Member",
   isMember: "Member",
@@ -162,7 +167,7 @@ function Proposals({ dao }: { dao: ContractKey }) {
   const { data, isLoading, error } = useQuery({
     queryKey: ["proposals", dao],
     queryFn: async () => {
-      const r = await fetch(apiUrl(`/api/proposals?contract=${dao}&limit=50`));
+      const r = await fetch(apiUrl(`/api/proposals?contract=${dao}&limit=200`));
       if (!r.ok) throw new Error("Indexer unavailable");
       return (await r.json()) as { items: Array<Record<string, unknown>>; total: number };
     },
@@ -228,11 +233,10 @@ const DAO_OPS: Partial<Record<ContractKey, DaoOp[]>> = {
     { fn: "syncVault", label: "Sync vault balance", kind: "none" },
   ],
   grow: [{ fn: "depositDAI", label: "Deposit DAI", kind: "amount", hint: "Approve DAI first" }],
-  iskon: [
-    { fn: "approveMember", label: "Approve member", kind: "address" },
-    { fn: "sweepETH", label: "Sweep ETH to", kind: "address" },
-    { fn: "cancelMasterTransfer", label: "Cancel master transfer", kind: "none" },
-  ],
+  // The redeployed Iskon dropped the sponsor-approval / master-transfer
+  // surface (approveMember, sweepETH, cancelMasterTransfer, masterController
+  // are absent from its bytecode — see tests/chain.test.ts KNOWN_ABSENT).
+  // Joining is open via joinDAO() below; no extra ops are exposed.
   forest: [{ fn: "timeoutProposal", label: "Timeout proposal", kind: "proposal" }],
   ant: [{ fn: "depositOBS", label: "Deposit OBS", kind: "amount", hint: "Approve OBS first" }],
 };
@@ -263,7 +267,7 @@ const JOIN_NOTES: Partial<Record<ContractKey, string>> = {
   grow: "Open join; grants 100 voting weight. The bytecode rejects any ETH value.",
   dac: "Open join; grants 100 LP. The bytecode rejects any ETH value.",
   forest: "Open join; registers the member but grants no LP weight. The bytecode rejects any ETH value.",
-  iskon: "Join reverts until a sponsor approves the member: approveMember(address) is master-controller only.",
+  iskon: "Open join on this deployment: joinDAO() registers the member directly (the earlier sponsor-approval entry points are not in this bytecode).",
 };
 
 function VoteBox({
@@ -332,6 +336,13 @@ function VoteBox({
       >
         {action.isPending ? "Voting…" : "Cast vote"}
       </button>
+      <PqcConsent
+        contract={dao}
+        action="vote"
+        arg1={BigInt(proposalId || "0")}
+        arg2={support ? 1n : 0n}
+        label="Sign vote consent (PQC)"
+      />
       <ActionBanner {...action} onReset={action.reset} successText="Vote submitted" />
     </div>
   );
@@ -388,6 +399,64 @@ function DaoOps({ dao }: { dao: ContractKey }) {
   );
 }
 
+type ProposeArgSpec = { key: string; label: string; kind: "uint" | "uint32" | "address" | "bool"; def: string; hint?: string };
+
+/**
+ * Best-effort argument layouts recovered from the create entry points in the
+ * decompiled bytecode (positional; argN names are the ABI's). The defaults
+ * encode the observed constraints (e.g. arg1 >= 6, arg4 > 250, arg7 in 3-30
+ * days, arg1 < 20, arg2 > 500000). These are NOT verified — the built-in
+ * simulation shows the real revert reason if an encoding is wrong.
+ */
+const PROPOSE_ARGS: Partial<Record<ContractKey, ProposeArgSpec[]>> = {
+  bee: [
+    { key: "a0", label: "arg0 (uint256)", kind: "uint", def: "0", hint: "must be 0" },
+    { key: "a1", label: "arg1 (uint256)", kind: "uint", def: "0", hint: "must be < 20" },
+    { key: "a2", label: "arg2 (uint256)", kind: "uint", def: "500000", hint: "must be > 500000" },
+    { key: "a3", label: "arg3 (uint256)", kind: "uint", def: "0", hint: "must be 0" },
+    { key: "a4", label: "arg4 (address)", kind: "address", def: DUMMY, hint: "must not be the zero address" },
+    { key: "a5", label: "arg5 (uint256)", kind: "uint", def: "0" },
+    { key: "a6", label: "arg6 (uint256)", kind: "uint", def: "0" },
+    { key: "a7", label: "arg7 (uint256)", kind: "uint", def: "0" },
+    { key: "a8", label: "arg8 (uint256)", kind: "uint", def: "0" },
+    { key: "a9", label: "arg9 (uint256)", kind: "uint", def: "0" },
+  ],
+  corral: [
+    { key: "a0", label: "arg0 (uint256)", kind: "uint", def: "0" },
+    { key: "a1", label: "arg1 (uint256)", kind: "uint", def: "6", hint: "must be ≥ 6" },
+    { key: "a2", label: "arg2 (address)", kind: "address", def: DUMMY, hint: "recipient must not be zero" },
+    { key: "a3", label: "arg3 (uint32)", kind: "uint32", def: "0" },
+    { key: "a4", label: "arg4 (uint32)", kind: "uint32", def: "251", hint: "must be > 250" },
+    { key: "a5", label: "arg5 (uint256)", kind: "uint", def: "0" },
+    { key: "a6", label: "arg6 (bool)", kind: "bool", def: "true" },
+    { key: "a7", label: "arg7 (uint256)", kind: "uint", def: "7", hint: "must be 3–30 (days)" },
+  ],
+  grow: [
+    { key: "a0", label: "arg0 (uint256)", kind: "uint", def: "0" },
+    { key: "a1", label: "arg1 (uint256)", kind: "uint", def: "7", hint: "duration in days, 1–30" },
+  ],
+  iskon: [
+    { key: "a0", label: "arg0 (uint256)", kind: "uint", def: "0" },
+    { key: "a1", label: "arg1 (uint256)", kind: "uint", def: "1", hint: "direction (0/1)" },
+    { key: "a2", label: "arg2 (uint256)", kind: "uint", def: "7", hint: "duration in days, > 0" },
+  ],
+  dac: [
+    { key: "a0", label: "arg0 (uint256)", kind: "uint", def: "0" },
+    { key: "a1", label: "arg1 (uint256)", kind: "uint", def: "0" },
+    { key: "a2", label: "arg2 (uint256)", kind: "uint", def: "0" },
+    { key: "a3", label: "arg3 (uint256)", kind: "uint", def: "0", hint: "must be 0" },
+    { key: "a4", label: "arg4 (uint256)", kind: "uint", def: "121", hint: "must be > 120" },
+  ],
+};
+
+function parseProposeArg(spec: ProposeArgSpec, v: string): unknown {
+  if (spec.kind === "address") return /^0x[0-9a-fA-F]{40}$/.test(v) ? v : undefined;
+  if (spec.kind === "bool") return v === "true" ? true : v === "false" ? false : undefined;
+  const n = v.trim();
+  if (!/^\d+$/.test(n)) return undefined;
+  return BigInt(n);
+}
+
 function ProposeCard({ dao }: { dao: ContractKey }) {
   const spec = PROPOSE_SPEC[dao];
   const abi = getContractAbi(dao).abi;
@@ -396,6 +465,79 @@ function ProposeCard({ dao }: { dao: ContractKey }) {
     spec && fn && "inputs" in fn
       ? `${spec.fn}(${(fn.inputs ?? []).map((i) => i.type).join(", ")})`
       : spec?.fn;
+
+  const { address } = useAccount();
+  const who = address ?? DUMMY;
+
+  // Membership check: bee needs voting power >= PROPOSAL_THRESHOLD;
+  // corral/grow/iskon/dac need membership (dac also needs the vault unlocked).
+  const abiFns = getContractAbi(dao).abi.filter((i) => i.type === "function").map((i) => i.name);
+  const memberFn = abiFns.includes("isMember") ? "isMember" : abiFns.includes("members") ? "members" : undefined;
+  const memberCalls =
+    dao === "bee"
+      ? [{ fn: "getVotingPower", args: [who] }, { fn: "PROPOSAL_THRESHOLD" }]
+      : memberFn
+        ? [{ fn: memberFn, args: [who] }]
+        : [];
+  const beeReads = useReadMany("bee", memberCalls, { enabled: dao === "bee" && !!address });
+  const memReads = useReadMany(dao, memberCalls, { enabled: !!address });
+  const vaultRead = useReadMany(dao, [{ fn: "isVaultUnlocked" }], { enabled: dao === "dac" && !!address });
+
+  let member = false;
+  let memberReason = "Connect a wallet to check membership.";
+  if (address && spec) {
+    if (dao === "bee") {
+      const power = beeReads.data?.getVotingPower;
+      const threshold = beeReads.data?.PROPOSAL_THRESHOLD;
+      member = typeof power === "bigint" && typeof threshold === "bigint" && power >= threshold;
+      memberReason = member
+        ? "Voting power meets the proposal threshold."
+        : "Voting power is below the ≥50 OBS proposal threshold.";
+    } else if (dao === "dac") {
+      member = memReads.data?.isMember === true && vaultRead.data?.isVaultUnlocked === true;
+      memberReason = member
+        ? "Member and DAC vault unlocked."
+        : "Not a member, or the DAC vault is locked.";
+    } else {
+      member = memReads.data?.[memberFn ?? ""] === true;
+      memberReason = member ? "Membership confirmed." : "You are not a member of this DAO.";
+    }
+  }
+
+  const action = useAction();
+  const argSpecs = PROPOSE_ARGS[dao] ?? [];
+  const payable = ["bee", "iskon", "corral", "dac"].includes(dao);
+  const [vals, setVals] = useState<Record<string, string>>({});
+  const [valueStr, setValueStr] = useState("1");
+  const [formError, setFormError] = useState("");
+
+  const setVal = (k: string, v: string) => setVals((s) => ({ ...s, [k]: v }));
+
+  const submit = () => {
+    if (!spec || !address) return;
+    setFormError("");
+    const args = argSpecs.map((s) => parseProposeArg(s, vals[s.key] ?? s.def));
+    if (args.some((a) => a === undefined)) {
+      setFormError("Fill every argument (defaults are best-effort; see hints).");
+      return;
+    }
+    let value = 0n;
+    if (payable) {
+      const n = valueStr.trim();
+      if (!/^\d+$/.test(n) || BigInt(n) <= 0n) {
+        setFormError("This create is payable: enter a value > 0 (wei).");
+        return;
+      }
+      value = BigInt(n);
+    }
+    void action.write({
+      contract: dao,
+      fn: spec.fn,
+      args: args as readonly unknown[],
+      value: value > 0n ? value : undefined,
+    });
+  };
+
   return (
     <Card>
       <SectionTitle right={<span className="chip chip-violet">governance</span>}>Create proposal</SectionTitle>
@@ -405,9 +547,63 @@ function ProposeCard({ dao }: { dao: ContractKey }) {
             Entry point <span className="mono break-all text-emerald-300">{sig}</span>
           </div>
           <p className="mt-2 text-xs leading-5 text-ink-400">
-            {spec.note ?? "Arguments are positional; verify their meaning in the decompiled source first."}{" "}
-            Creation is a wallet transaction; the exact recovered selector is preserved.
+            {spec.note ?? "Requires membership (or voting power)."} Argument order is inferred from the decompiled
+            bytecode and NOT verified; defaults are best-effort. The built-in simulation shows the real revert reason.
           </p>
+          {!address ? (
+            <p className="mt-2 text-xs text-ink-500">Connect a wallet to create proposals.</p>
+          ) : (
+            <p className={`mt-2 text-xs ${member ? "text-emerald-300" : "text-amber-300"}`}>
+              {memberReason}
+            </p>
+          )}
+          {address && member && argSpecs.length > 0 ? (
+            <div className="mt-3 space-y-2">
+              {argSpecs.map((s) => (
+                <label key={s.key} className="block">
+                  <span className="label">
+                    {s.label}
+                    {s.hint ? ` · ${s.hint}` : ""}
+                  </span>
+                  {s.kind === "address" ? (
+                    <input
+                      className="input mono mt-1.5"
+                      value={vals[s.key] ?? s.def}
+                      onChange={(e) => setVal(s.key, e.target.value)}
+                      placeholder="0x…"
+                    />
+                  ) : s.kind === "bool" ? (
+                    <select className="input mt-1.5" value={vals[s.key] ?? s.def} onChange={(e) => setVal(s.key, e.target.value)}>
+                      <option value="true">true</option>
+                      <option value="false">false</option>
+                    </select>
+                  ) : (
+                    <input
+                      className="input mono mt-1.5"
+                      value={vals[s.key] ?? s.def}
+                      onChange={(e) => setVal(s.key, e.target.value.replace(/[^0-9]/g, ""))}
+                      inputMode="numeric"
+                    />
+                  )}
+                </label>
+              ))}
+              {payable ? (
+                <label className="block">
+                  <span className="label">msg.value (wei)</span>
+                  <input className="input mono mt-1.5" value={valueStr} onChange={(e) => setValueStr(e.target.value.replace(/[^0-9]/g, ""))} inputMode="numeric" />
+                </label>
+              ) : null}
+              {formError ? <p className="text-xs text-red-300">{formError}</p> : null}
+              <button className="btn btn-violet mt-3 w-full" disabled={!address || !member || action.isPending} onClick={submit}>
+                {action.isPending ? "Submitting…" : "Create proposal"}
+              </button>
+            </div>
+          ) : null}
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Link href={`/console?contract=${dao}`} className="btn btn-violet btn-sm">
+              Open {dao} console
+            </Link>
+          </div>
         </>
       ) : (
         <p className="text-sm leading-6 text-ink-400">
@@ -415,11 +611,6 @@ function ProposeCard({ dao }: { dao: ContractKey }) {
             "The create-proposal selector for this DAO has not been identified in the recovered bytecode. Use the raw console to call candidate functions by their exact selector."}
         </p>
       )}
-      <div className="mt-4 flex flex-wrap gap-2">
-        <Link href={`/console?contract=${dao}`} className="btn btn-violet btn-sm">
-          Open {dao} console
-        </Link>
-      </div>
     </Card>
   );
 }
@@ -429,6 +620,10 @@ function DacLpRail() {
   const { data } = useRead<bigint>("dac", "lpBalances", [address ?? DUMMY]);
   return (
     <div className="mt-4 rounded-xl border border-fuchsia-500/20 bg-fuchsia-500/5 p-3">
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <TokenPair size={36} linked />
+        <span className="text-xs text-ink-400">OBS joined with DAC LP — the monthly voting rail</span>
+      </div>
       <Row k="Your DAC LP rail" v={fmt(data, 18, 4)} />
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <Link href="/lp" className="btn btn-violet btn-sm">LP dashboard</Link>
@@ -551,7 +746,7 @@ export function DaoConsole({ dao }: { dao: ContractKey }) {
   return (
     <div>
       <PageHeader
-        title={<span className="flex flex-wrap items-center gap-3">{meta.name}<span className="chip chip-ok">Live</span></span>}
+        title={<span className="flex flex-wrap items-center gap-3"><TokenPair size={40} linked />{meta.name}<span className="chip chip-ok">Live</span></span>}
         subtitle={meta.blurb}
         right={<span className="chip mono">{meta.address.slice(0, 8)}…{meta.address.slice(-6)}</span>}
       />

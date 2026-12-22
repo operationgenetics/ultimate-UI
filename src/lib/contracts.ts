@@ -56,13 +56,23 @@ export interface ContractMeta {
   href?: string;
 }
 
-/** Canonical Arbitrum One deployments. Addresses can be overridden per contract via env (see below). */
+/**
+ * Canonical Arbitrum One deployments. Addresses can be overridden per contract via env (see below).
+ *
+ * This is the redeployed set supplied by the project owner and verified live
+ * (block ~535,554,000): every address has bytecode, the recovered ABI
+ * selectors are present (except the documented Iskon/OBS deltas in
+ * tests/chain.test.ts), and cross-links resolve inside the set — loan.OBS()
+ * is the new OBS, POS.obsToken()/pqcVerifier() are the new OBS/WOTS+,
+ * Corral.pqcVerifier() and Iskon.obsWotsVerifier() are the new WOTS+.
+ * The earlier deployment set remains reachable via NEXT_PUBLIC_*_ADDRESS.
+ */
 const CONTRACTS_BASE: Record<ContractKey, ContractMeta> = {
   obs: {
     key: "obs",
     name: "Obscura (OBS)",
     short: "OBS",
-    address: "0x0EBa7906FbEF9cba9B18A25e407A004A7dd9eAc8",
+    address: "0x57f77AeD5605Be539C055A56fB267D38d794Ec4A",
     role: "Core token",
     blurb:
       "ERC-20 with a DAI bonding curve, EIP-2612 permits and delegated voting power. Buy against the curve, exit back to DAI, delegate votes to any address.",
@@ -73,7 +83,7 @@ const CONTRACTS_BASE: Record<ContractKey, ContractMeta> = {
     key: "wots",
     name: "PQC WOTS+ Verifier",
     short: "WOTS+",
-    address: "0x13C5E242e0dE4edB17Eba6eB466Fb8Cda6440c92",
+    address: "0x5158443984BC23AAEdcc920Ee39e3f2fEA1E4588",
     role: "Post-quantum verifier",
     blurb:
       "On-chain Winternitz One-Time Signature (WOTS+) and Merkle proof verifier — the quantum-resistant signature layer used by OBS, the PoS terminal and Corral Farm DAO.",
@@ -84,7 +94,7 @@ const CONTRACTS_BASE: Record<ContractKey, ContractMeta> = {
     key: "loan",
     name: "Loan App",
     short: "LOANS",
-    address: "0x1c8E59AE1a511345955Ef1E789d1Ffb726Ef4745",
+    address: "0x704E66Cd783F0C5892bC649876f470a04331cA9E",
     role: "Lending market",
     blurb:
       "Over-collateralised OBS lending with credit-score tiers, dynamic LTV, interest accrual, insurance reserve, liquidations and PQC key registration.",
@@ -95,7 +105,7 @@ const CONTRACTS_BASE: Record<ContractKey, ContractMeta> = {
     key: "pos",
     name: "Point of Sale",
     short: "POS",
-    address: "0x54761ec912927b39b5935d4cda75265c23876e5b",
+    address: "0xaFeBD23Dc7b908bfB0C6eE411d6A6dBb7BBc364c",
     role: "Payments terminal",
     blurb:
       "Merchant checkout that accepts OBS and records post-quantum consent proofs so each payment can be replayed and audited on-chain.",
@@ -106,7 +116,7 @@ const CONTRACTS_BASE: Record<ContractKey, ContractMeta> = {
     key: "bee",
     name: "Bee DAO",
     short: "BEE",
-    address: "0x8Ba629324dc888F0Ace5767fAE36C87e1F710a93",
+    address: "0x689d8c105bbD958a74dA485eFdd845D8b6345cFF",
     role: "Funding DAO",
     blurb:
       "Proposal + project DAO with milestone-based payouts, quorum percentage, vault deposits and completion votes.",
@@ -117,7 +127,7 @@ const CONTRACTS_BASE: Record<ContractKey, ContractMeta> = {
     key: "corral",
     name: "Corral Farm DAO",
     short: "CORRAL",
-    address: "0xfb2822b86707ed4d4d50c9b5507e78f037bd528c",
+    address: "0xFc5314058D38E28291b6C97B2cdb6Ba462CCc54A",
     role: "Monthly farm DAO",
     blurb:
       "Monthly governance with commit-reveal voting, member staking, capped spend windows and PQC-authorised finalisation.",
@@ -128,7 +138,7 @@ const CONTRACTS_BASE: Record<ContractKey, ContractMeta> = {
     key: "grow",
     name: "USA Vertical Grow",
     short: "GROW",
-    address: "0xD8F809e73c0D65894CE5ca64Cea871dC8E9608e6",
+    address: "0x9d7561cC884b26630CBf16aCbba2A70C57C99171",
     role: "Grow-op DAO",
     blurb:
       "Deposit DAI or OBS into the grow-op vault, join the member roster and vote on monthly proposals. Admin wallet can be rotated or frozen.",
@@ -139,7 +149,7 @@ const CONTRACTS_BASE: Record<ContractKey, ContractMeta> = {
     key: "iskon",
     name: "Off-Grid Iskon DAO",
     short: "ISKON",
-    address: "0x065daAC1da822B884B2B96BBD92b6C8e23A0Db3e",
+    address: "0xE797761C61250E85bbBe182ce4fC33943bD6886F",
     role: "Mutual-aid DAO",
     blurb:
       "Sponsor-approved membership, meal-based monthly disbursements, master-controller handover and treasury sweeping — all denominated in the OBS vault token.",
@@ -150,7 +160,7 @@ const CONTRACTS_BASE: Record<ContractKey, ContractMeta> = {
     key: "dac",
     name: "DAC DAO",
     short: "DAC",
-    address: "0xb5FC8408ff9b2FAFb249D39C4c198d4C906F0DEC",
+    address: "0xA47Be0FcEC10a57a1E2E509a5D4d5DB54fa8a566",
     role: "LP + milestone DAO",
     blurb:
       "Holds the ecosystem LP share: deposit OBS, receive LP, claim monthly epochs and vote with LP weight. Milestone tranches fund projects via EIP-712 intents.",
@@ -161,7 +171,7 @@ const CONTRACTS_BASE: Record<ContractKey, ContractMeta> = {
     key: "forest",
     name: "Arizona Forestation DAO",
     short: "FOREST",
-    address: "0x705e75701a014e23e43f4349D50497f4d78901df",
+    address: "0x2A9798212be072aC450e548D8520433DEF78aC80",
     role: "Reforestation DAO",
     blurb:
       "Monthly voting-weight ballots on planting proposals — execute to fund, or time out an expired proposal.",
@@ -172,7 +182,7 @@ const CONTRACTS_BASE: Record<ContractKey, ContractMeta> = {
     key: "ant",
     name: "Antarctica DAO",
     short: "ANT",
-    address: "0x97dc000EBCaE35C840a5B69DDD255286Ced0a7AE",
+    address: "0xd40659072c07496a09A2Ff2FD5338654bcb9B51A",
     role: "Epoch research DAO",
     blurb:
       "DAI-funded research epochs: contribute DAI, propose projects per epoch, execute or cancel once the epoch decides.",

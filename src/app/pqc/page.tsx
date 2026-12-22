@@ -3,7 +3,9 @@
 import { useState } from "react";
 import { useAccount, useBlock } from "wagmi";
 import { Card, LinkPill, PageHeader, Row, SectionTitle, Stat, StatGrid } from "@/components/ui";
-import { CONTRACTS } from "@/lib/contracts";
+import { TokenPair } from "@/components/token-images";
+import { CONTRACTS, CONTRACT_LIST, type ContractKey } from "@/lib/contracts";
+import { PqcConsent } from "@/components/pqc-consent";
 import { useAction, useReadMany } from "@/lib/hooks";
 import { loanPkHashFor } from "@/lib/wots";
 import type { Address } from "viem";
@@ -211,6 +213,107 @@ function IskonPqcState({ verifier, robot, updatable, immutable }: { verifier?: u
   );
 }
 
+/** Live verifier wiring for every contract: on-chain hook or local-only. */
+function VerifierStatusCard({
+  obsVerifier,
+  corralVerifier,
+  iskonVerifier,
+  loanEnrolled,
+}: {
+  obsVerifier: unknown;
+  corralVerifier: unknown;
+  iskonVerifier: unknown;
+  loanEnrolled: boolean;
+}) {
+  const { data: pos } = useReadMany("pos", [{ fn: "pqcVerifier" }]);
+  const posAddr =
+    typeof pos?.pqcVerifier === "bigint"
+      ? "0x" + pos.pqcVerifier.toString(16).padStart(40, "0")
+      : addrOr(pos?.pqcVerifier);
+  const isWots = (a: string) => a.toLowerCase() === CONTRACTS.wots.address.toLowerCase();
+  const row = (name: string, addr: string, note: string) => (
+    <Row
+      k={name}
+      v={
+        <span className="text-xs">
+          <span className="mono">{shortAddr(addr, 6)}</span>{" "}
+          <span className={isWots(addr) ? "text-emerald-300" : "text-amber-300"}>{note}</span>
+        </span>
+      }
+    />
+  );
+  return (
+    <Card>
+      <SectionTitle right={<span className="chip chip-violet">every contract</span>}>PQC verifier wiring</SectionTitle>
+      {row("OBS pqVerifier (timelock governor)", addrOr(obsVerifier), "EOA — transfers stay wallet-signed")}
+      {row("POS pqcVerifier", posAddr, isWots(posAddr) ? "WOTS+ on-chain" : "check")}
+      {row("Corral pqcVerifier", addrOr(corralVerifier), isWots(addrOr(corralVerifier)) ? "WOTS+ on-chain" : "check")}
+      {row("Iskon obsWotsVerifier", addrOr(iskonVerifier), isWots(addrOr(iskonVerifier)) ? "WOTS+ on-chain" : "check")}
+      <Row
+        k="Loan market (your wallet)"
+        v={loanEnrolled ? <span className="text-emerald-300">Enrolled — WOTS on every action</span> : <span className="text-amber-300">Not enrolled — enroll in the card above</span>}
+      />
+      <Row k="Bee · Grow · DAC · Forest · Ant" v={<span className="text-xs text-ink-400">no verifier hook — local consent attestation (signer below)</span>} />
+      <p className="mt-3 text-xs leading-5 text-ink-500">
+        On-chain WOTS verification covers POS consent proofs, Corral/Iskon PQC actions and
+        enrolled loan actions. Everything else is attested locally with the same key scheme;
+        the underlying Arbitrum transactions remain ECDSA-signed by your wallet.
+      </p>
+    </Card>
+  );
+}
+
+/** Universal signer: any contract × any action → WOTS consent proof. */
+function UniversalPqcSigner() {
+  const [contractKey, setContractKey] = useState<ContractKey>("obs");
+  const [action, setAction] = useState("transfer");
+  const [arg1s, setArg1s] = useState("0");
+  const [arg2s, setArg2s] = useState("0");
+  const parseBig = (s: string) => {
+    try { return BigInt(s.trim() || "0"); } catch { return 0n; }
+  };
+  return (
+    <Card>
+      <SectionTitle right={<span className="chip chip-violet">universal</span>}>Universal PQC consent signer</SectionTitle>
+      <p className="text-sm leading-6 text-ink-400">
+        Produce a WOTS+ consent signature for any contract and action with your derived key
+        chain — the same scheme the loan market verifies on-chain. Use it wherever a flow
+        asks for post-quantum consent material.
+      </p>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        <label className="block">
+          <span className="label">Contract</span>
+          <select className="input mt-1.5" value={contractKey} onChange={(e) => setContractKey(e.target.value as ContractKey)}>
+            {CONTRACT_LIST.map((c) => (
+              <option key={c.key} value={c.key}>{c.name}</option>
+            ))}
+          </select>
+        </label>
+        <label className="block">
+          <span className="label">Action</span>
+          <input className="input mt-1.5" value={action} onChange={(e) => setAction(e.target.value)} placeholder="transfer / vote / checkout…" spellCheck={false} />
+        </label>
+        <label className="block">
+          <span className="label">arg1 (uint256)</span>
+          <input className="input mt-1.5 mono" value={arg1s} onChange={(e) => setArg1s(e.target.value.replace(/[^0-9]/g, ""))} inputMode="numeric" />
+        </label>
+        <label className="block">
+          <span className="label">arg2 (uint256)</span>
+          <input className="input mt-1.5 mono" value={arg2s} onChange={(e) => setArg2s(e.target.value.replace(/[^0-9]/g, ""))} inputMode="numeric" />
+        </label>
+      </div>
+      <PqcConsent
+        contract={contractKey}
+        action={action.trim() || "action"}
+        arg1={parseBig(arg1s)}
+        arg2={parseBig(arg2s)}
+        mode="local"
+        label="Sign with my PQC key"
+      />
+    </Card>
+  );
+}
+
 export default function PqcPage() {
   const { address } = useAccount();
   const who = address ?? CONTRACTS.loan.address;
@@ -240,7 +343,7 @@ export default function PqcPage() {
   return (
     <div>
       <PageHeader
-        title="PQC control center"
+        title={<span className="flex flex-wrap items-center gap-3"><TokenPair size={38} linked />PQC control center</span>}
         subtitle="Live post-quantum control surface for OBS, the loan market, Corral and Iskon. Ordinary EOA transactions are NOT post-quantum signed; this page only shows what the contracts actually allow."
         right={<LinkPill href="/console?contract=loan">Raw loan console</LinkPill>}
       />
@@ -279,6 +382,13 @@ export default function PqcPage() {
           updatable={iskon?.robotConfigUpdatable}
           immutable={iskon?.isFullyImmutable}
         />
+        <VerifierStatusCard
+          obsVerifier={obs?.pqVerifier}
+          corralVerifier={corral?.pqcVerifier}
+          iskonVerifier={iskon?.obsWotsVerifier}
+          loanEnrolled={loan?.isPqcEnrolled === true}
+        />
+        <UniversalPqcSigner />
         <Card>
           <SectionTitle>Contract-level verifier wiring</SectionTitle>
           <Row k="WOTS+ verifier" v={shortAddr(CONTRACTS.wots.address, 8)} />

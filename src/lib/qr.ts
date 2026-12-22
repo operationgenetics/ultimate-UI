@@ -2,6 +2,22 @@ import { formatUnits } from "viem";
 
 export type QrPayload = { address?: string; amount?: string };
 
+/**
+ * Build an EIP-681 ERC-20 payment URI for a receive QR:
+ * `ethereum:<token>@<chainId>/transfer?address=<recipient>&uint256=<wei>`.
+ * Wallets that understand EIP-681 prefill recipient + amount; our own
+ * scanner parses it back via parseQrPayload (round-trip verified).
+ */
+export function buildPaymentUri(opts: {
+  token: string;
+  to: string;
+  amountWei: bigint;
+  chainId?: number;
+}): string {
+  const chainId = opts.chainId ?? 42161;
+  return `ethereum:${opts.token}@${chainId}/transfer?address=${opts.to}&uint256=${opts.amountWei.toString()}`;
+}
+
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 
 /**

@@ -69,13 +69,51 @@ test("Arbitrum chain identity and all deployment addresses have code", async () 
   }
 });
 
+/**
+ * Recovered-ABI entries that are verifiably ABSENT from the current
+ * (redeployed) bytecode. The ABI artifacts were recovered from the earlier
+ * deployment set; the redeploy dropped the Iskon sponsor-approval /
+ * master-transfer surface (open joinDAO instead) and one OBS placeholder.
+ * Everything the UI calls is still present — these names are only kept in
+ * the ABI so historical logs decodable by selector keep working.
+ */
+const KNOWN_ABSENT: Partial<Record<Key, string[]>> = {
+  obs: ["Unresolved_b0a49615"],
+  iskon: [
+    "Unresolved_091b9b18",
+    "Unresolved_31a70e7f",
+    "Unresolved_8297b2fc",
+    "Unresolved_a30d2fdf",
+    "Unresolved_a367c9f6",
+    "Unresolved_afe8439f",
+    "Unresolved_c49460c9",
+    "Unresolved_ddc09042",
+    "Unresolved_e2ab3c0e",
+    "approveMember",
+    "approvedMembers",
+    "cancelMasterTransfer",
+    "masterController",
+    "pendingMaster",
+    "sweepETH",
+  ],
+};
+
 test("every recovered ABI function has a selector in the live runtime bytecode", async () => {
   const failures: string[] = [];
   for (const key of Object.keys(contracts) as Key[]) {
     const bytecode = (await code(key)).toLowerCase();
+    const absent = new Set(KNOWN_ABSENT[key] ?? []);
     for (const item of abi(key).filter((x) => x.type === "function")) {
       const sel = selector(item).slice(2).toLowerCase();
-      if (!bytecode.includes(sel)) failures.push(`${key}.${item.name} (${sel})`);
+      if (!bytecode.includes(sel) && !absent.has(item.name)) failures.push(`${key}.${item.name} (${sel})`);
+    }
+    // The allowlist itself must stay honest: every listed name must really
+    // be absent, so a future redeploy that restores them fails loudly here.
+    for (const name of absent) {
+      const item = abi(key).find((x) => x.type === "function" && x.name === name);
+      assert.ok(item, `${key}.${name} in KNOWN_ABSENT must exist in the recovered ABI`);
+      const sel = selector(item).slice(2).toLowerCase();
+      assert.ok(!bytecode.includes(sel), `${key}.${name} is allowlisted as absent but its selector is present`);
     }
   }
   assert.deepEqual(failures, [], `selectors missing from runtime bytecode: ${failures.join(", ")}`);

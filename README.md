@@ -90,9 +90,42 @@ pnpm test:api    # another; FULL_SYNC=1 also runs POST /api/sync
 ``` The report is written to
 `reverse-engineering/chain-probe-report.json`.
 
-Latest probe: **774 functions**, **635 successful**, **139 reverted under safe
-zero/dummy inputs**, **0 unsupported**, and **0 selectors absent from runtime
-bytecode** (Arbitrum block `535381813`).
+Latest probe (against the current redeployed set in `src/lib/contracts.ts`):
+**774 functions**, **628 successful**, **146 reverted under safe zero/dummy
+inputs**, **0 unsupported**, and **16 selectors absent from runtime bytecode** —
+the 15 Iskon sponsor/master-transfer entries and 1 OBS placeholder that the
+redeploy dropped, allowlisted in `tests/chain.test.ts` (Arbitrum block
+`535556771`). Point the `NEXT_PUBLIC_*_ADDRESS` overrides at the earlier
+deployment set to probe that instead.
+
+## UI: proposal creation & PQC
+
+**Member-gated proposal creation.** Every DAO console's "Create proposal" card
+now checks the connected wallet against the contract's membership rule
+(bee: voting power ≥ `PROPOSAL_THRESHOLD`; corral/grow/iskon/dac:
+membership, plus the DAC vault-unlock check for dac) and, for the DAOs with a
+recovered create entry point (bee, corral, grow, iskon, dac), renders a form
+with best-effort argument defaults recovered from the decompiled bytecode
+(e.g. corral `arg1 >= 6`, `arg4 > 250`, `arg7 in 3-30 days`; grow `arg1` in
+1-30 days; iskon direction 0/1 and duration days; bee `arg0/arg3 = 0`,
+`arg2 > 500000`, `arg1 < 20`). The argument order is **inferred, not
+verified** — the built-in simulation surfaces the real revert reason if an
+encoding is wrong. Forest's hidden create entry (`0xf6d47661`) and Ant's
+admin-only records remain console-only until their ABI entries are recovered.
+
+**Universal PQC consent layer.** `/pqc` has a universal signer: any contract
+× any action produces a real 67-word WOTS+ signature from your derived key
+chain (verified bit-identical to the loan market's on-chain scheme). The
+consent signer is wired into DAO votes, send, POS checkout and token
+buy/exit. On-chain enforcement exists for the loan market (enrolled wallets),
+POS consent proofs, Corral and Iskon actions. Bee, Grow, DAC, Forest, Ant and
+plain OBS transfers have no on-chain PQC hook in their contracts, so the UI
+labels those attestations as local-only (the transaction itself stays
+wallet-signed/ECDSA).
+
+**DAC vault unlock.** The DAC console reads `isVaultUnlocked()` (reserve-gated
+on OBS `daiReserve()`); the moment the vault unlocks, the flag, membership
+and proposal pipeline all activate with no code change.
 
 ## Backend indexer
 
@@ -202,6 +235,29 @@ Wallet connect, live contract reads and every write flow work from the static
 site because they go straight to Arbitrum One through the RPC. Only the
 indexer-backed API pages need a backend. Set
 `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` before building for mobile wallets.
+
+## Fully decentralized Arbitrum One deployment (on-chain site pointer)
+
+Besides the static export (Pinata/gateway), the site can be made discoverable
+through a tiny on-chain contract: `contracts/site-pointer.sol` (contract
+`SitePointer`) with `siteUrl()` (view), `owner()` (view) and `setSite(string)`
+(owner-only). The home page shows a "Decentralized site pointer" card that reads
+`siteUrl()` once the address is configured.
+
+To deploy (needs a funded Arbitrum One wallet; compile the .sol with Remix or
+any solc and export the artifact):
+
+```bash
+# 1. Compile contracts/site-pointer.sol (Remix → copy "Contract ABI" + "Bytecode")
+# 2. Deploy with the deployer key:
+SITE_POINTER_ARTIFACT=/path/to/artifact.json \
+SITE_POINTER_DEPLOYER_KEY=0x... node scripts/deploy-site-pointer.mjs
+# 3. Point the UI at the deployed address:
+#    NEXT_PUBLIC_SITE_POINTER_ADDRESS=0x...
+pnpm build
+```
+
+Then the site URL set via `setSite(...)` is visible on the home page.
 
 ## Safety
 

@@ -10,6 +10,7 @@ import { CONTRACTS, OBS_IMAGE_CID, OBS_IMAGE_URL } from "@/lib/contracts";
 import { useAction, useRead, useReadMany } from "@/lib/hooks";
 import { fmt, bytesToString, shortAddr } from "@/lib/format";
 import { ARB_DAI, erc20Abi } from "@/lib/external";
+import { PqcConsent } from "@/components/pqc-consent";
 
 function parseAmount(value: string, decimals = 18) {
   try {
@@ -120,6 +121,7 @@ function BuyPanel() {
           </button>
         </div>
       </div>
+      <PqcConsent contract="obs" action="buy" arg1={tokens} arg2={maxDai} label="Sign buy consent (PQC)" />
       <ActionBanner {...approve} onReset={approve.reset} successText="DAI allowance updated" />
       <ActionBanner {...buy} onReset={buy.reset} successText="OBS purchased" />
       <div className="mt-4 text-[11px] leading-5 text-ink-500">
@@ -173,6 +175,7 @@ function ExitPanel() {
           {action.isPending ? "Exiting…" : "Exit to DAI"}
         </button>
       </div>
+      <PqcConsent contract="obs" action="exit" arg1={tokens} arg2={0n} label="Sign exit consent (PQC)" />
       <ActionBanner {...action} onReset={action.reset} successText="OBS exited and burned" />
     </Card>
   );
