@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import { encodeFunctionData, parseUnits } from "viem";
+import { encodeFunctionData, formatUnits, parseUnits } from "viem";
 import { useAccount } from "wagmi";
 import { ActionBanner, Card, Field, PageHeader, Row, SectionTitle, Stat, StatGrid } from "@/components/ui";
 import { CONTRACTS, LP_IMAGE_CID, LP_IMAGE_URL, LP_TOKEN } from "@/lib/contracts";
@@ -17,20 +17,33 @@ const toWei = (v: string) => {
   try { return v ? parseUnits(v, 18) : 0n; } catch { return 0n; }
 };
 
+/** True when a non-empty input cannot be parsed as an 18-decimals amount. */
+const invalidAmount = (v: string) => {
+  if (!v.trim()) return false;
+  try { parseUnits(v, 18); return false; } catch { return true; }
+};
+
 function LpActions() {
   const { address } = useAccount();
   const [amount, setAmount] = useState("");
   const amountWei = toWei(amount);
-  const { data: obsBalance } = useRead<bigint>("obs", "balanceOf", [address ?? NO_WALLET]);
-  const { data: allowance } = useRead<bigint>("obs", "allowance", [address ?? NO_WALLET, CONTRACTS.dac.address]);
+  const badAmount = invalidAmount(amount);
+  const { data: obsBalanceData, isError: balanceError } = useRead<bigint>("obs", "balanceOf", [address ?? NO_WALLET], {
+    enabled: !!address,
+  });
+  const obsBalance = typeof obsBalanceData === "bigint" ? obsBalanceData : undefined;
+  const { data: allowance, isError: allowanceError } = useRead<bigint>("obs", "allowance", [address ?? NO_WALLET, CONTRACTS.dac.address], {
+    enabled: !!address,
+  });
   const approve = useAction();
   const deposit = useAction();
   const join = useAction();
   const claim = useAction();
+  const overBalance = obsBalance !== undefined && amountWei > obsBalance;
   const needsApproval = !allowance || allowance < amountWei;
 
   const approveObs = async () => {
-    if (!amountWei) return;
+    if (!amountWei || overBalance) return;
     await approve.write({
       contract: "obs",
       fn: "approve",
@@ -54,14 +67,43 @@ function LpActions() {
         <Field label="OBS to deposit" hint="18 decimals">
           <input className="input" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))} placeholder="1000" inputMode="decimal" />
         </Field>
+        <div className="flex gap-2">
+          <button
+            className="btn btn-ghost btn-sm"
+            disabled={obsBalance === undefined}
+            onClick={() => obsBalance !== undefined && setAmount(formatUnits(obsBalance, 18))}
+          >
+            MAX
+          </button>
+        </div>
+        {badAmount && <p className="text-xs text-red-300">invalid amount</p>}
+        {balanceError && <p className="text-xs text-red-300">Could not read your OBS balance.</p>}
+        {allowanceError && <p className="text-xs text-red-300">Could not read the DAC allowance.</p>}
+        {overBalance && (
+          <p className="text-xs text-amber-300">
+            Amount exceeds your OBS balance ({fmt(obsBalance, 18, 4)} OBS).
+          </p>
+        )}
         <div className="rounded-xl border border-ink-800 bg-ink-950/40 p-3">
           <Row k="OBS balance" v={fmt(obsBalance, 18, 4)} />
           <Row k="DAC allowance" v={fmt(allowance, 18, 4)} />
           <Row k="Amount" v={`${fmt(amountWei, 18, 4)} OBS`} />
         </div>
         <div className="grid gap-2 sm:grid-cols-2">
-          <button className="btn btn-ghost" disabled={!amountWei || approve.isPending} onClick={() => void approveObs()}>{needsApproval ? "1 · Approve OBS" : "✓ Approved"}</button>
-          <button className="btn btn-primary" disabled={!amountWei || needsApproval || deposit.isPending} onClick={() => void deposit.write({ contract: "dac", fn: "depositOBS", args: [amountWei] })}>{deposit.isPending ? "Depositing…" : "2 · Deposit OBS"}</button>
+          <button
+            className="btn btn-ghost"
+            disabled={!amountWei || approve.isPending || badAmount || overBalance || obsBalance === undefined}
+            onClick={() => void approveObs()}
+          >
+            {needsApproval ? "1 · Approve OBS" : "✓ Approved"}
+          </button>
+          <button
+            className="btn btn-primary"
+            disabled={!amountWei || needsApproval || deposit.isPending || badAmount || overBalance || obsBalance === undefined}
+            onClick={() => void deposit.write({ contract: "dac", fn: "depositOBS", args: [amountWei] })}
+          >
+            {deposit.isPending ? "Depositing…" : "2 · Deposit OBS"}
+          </button>
         </div>
         <button
           className="btn btn-ghost w-full"
@@ -96,13 +138,31 @@ function LpVotePanel() {
   const [support, setSupport] = useState(true);
   const [weight, setWeight] = useState("");
   const vote = useAction();
-  const { data: lp } = useRead<bigint>("dac", "lpBalances", [who]);
-  const { data: cast } = useRead<bigint>("dac", "votesCast", [BigInt(proposalId || "0"), who]);
-  const { data: count } = useRead<bigint>("dac", "proposalCount");
-
+  const { data: lpData, isError: lpError } = useRead<bigint>("dac", "lpBalances", [who], { enabled: !!address });
+  const { data: votesData, isError: votesError } = useRead<bigint>("obs", "getVotes", [who], { enabled: !!address });
+  const { data: countData, isError: countError } = useRead<bigint>("dac", "proposalCount");
+  const id = /^\d+$/.test(proposalId) ? BigInt(proposalId) : undefined;
+  const { data: cast } = useRead<bigint>("dac", "votesCast", [id ?? 0n, who], {
+    enabled: !!address && id !== undefined,
+  });
+  const lp = typeof lpData === "bigint" ? lpData : undefined;
+  const obsVotes = typeof votesData === "bigint" ? votesData : undefined;
+  const count = typeof countData === "bigint" ? countData : undefined;
+  // The contract accepts at most the larger of delegated OBS voting power and LP balance.
+  const maxWeight =
+    lp !== undefined || obsVotes !== undefined
+      ? (lp ?? 0n) > (obsVotes ?? 0n)
+        ? (lp ?? 0n)
+        : (obsVotes ?? 0n)
+      : undefined;
   const weightWei = (() => {
-    try { return weight ? parseUnits(weight, 18) : (lp ?? 0n); } catch { return lp ?? 0n; }
+    if (!weight.trim()) return lp;
+    try { return parseUnits(weight, 18); } catch { return undefined; }
   })();
+  const badWeight = weight.trim() !== "" && weightWei === undefined;
+  const overWeight = weightWei !== undefined && maxWeight !== undefined && weightWei > maxWeight;
+  const idOutOfRange = id !== undefined && count !== undefined && id > count;
+  const noProposals = count !== undefined && count === 0n;
 
   return (
     <Card>
@@ -124,24 +184,58 @@ function LpVotePanel() {
         </Field>
       </div>
       <div className="mt-3">
-        <Field label="LP weight" hint="blank = full balance">
+        <Field label="LP weight" hint={maxWeight !== undefined ? `max ${fmt(maxWeight, 18, 4)}` : "blank = full LP balance"}>
           <input className="input" value={weight} onChange={(e) => setWeight(e.target.value.replace(/[^0-9.]/g, ""))} placeholder={fmt(lp, 18, 4)} inputMode="decimal" />
         </Field>
+        <div className="mt-2 flex gap-2">
+          <button
+            className="btn btn-ghost btn-sm"
+            disabled={maxWeight === undefined}
+            onClick={() => maxWeight !== undefined && setWeight(formatUnits(maxWeight, 18))}
+          >
+            MAX
+          </button>
+        </div>
       </div>
       <div className="mt-3 rounded-xl border border-ink-800 bg-ink-950/40 p-3">
         <Row k="Your LP balance" v={fmt(lp, 18, 4)} />
+        <Row k="Your OBS voting power" v={fmt(obsVotes, 18, 4)} />
         <Row k="Vote weight to send" v={`${fmt(weightWei, 18, 4)} LP`} />
         <Row k="Your recorded weight" v={fmt(cast, 18, 4)} />
       </div>
+      {badWeight && <p className="mt-2 text-xs text-red-300">invalid weight</p>}
+      {overWeight && (
+        <p className="mt-2 text-xs text-amber-300">
+          Weight exceeds your max (voting power or LP balance) of {fmt(maxWeight, 18, 4)}.
+        </p>
+      )}
+      {idOutOfRange && (
+        <p className="mt-2 text-xs text-amber-300">
+          Proposal id is above the on-chain proposal count ({count?.toString() ?? "?"}).
+        </p>
+      )}
+      {noProposals && <p className="mt-2 text-xs text-amber-300">No proposals on-chain yet.</p>}
+      {(lpError || votesError || countError) && (
+        <p className="mt-2 text-xs text-red-300">Could not read LP/voting state from Arbitrum.</p>
+      )}
       <button
         className="btn btn-violet mt-4 w-full"
-        disabled={!address || vote.isPending || weightWei <= 0n}
-        onClick={() => void vote.write({ contract: "dac", fn: "Unresolved_d46a5d7e", args: [BigInt(proposalId || "0"), support ? 1n : 0n, weightWei] })}
+        disabled={
+          !address || vote.isPending || weightWei === undefined || weightWei <= 0n ||
+          badWeight || overWeight || id === undefined || idOutOfRange || noProposals
+        }
+        onClick={() =>
+          void vote.write({
+            contract: "dac",
+            fn: "Unresolved_d46a5d7e",
+            args: [id ?? 0n, support ? 1n : 0n, weightWei ?? 0n],
+          })
+        }
       >
         {vote.isPending ? "Voting…" : "Cast monthly vote"}
       </button>
       {!address && <p className="mt-2 text-xs text-ink-500">Connect a wallet to vote.</p>}
-      {address && weightWei <= 0n && <p className="mt-2 text-xs text-amber-300">No LP balance yet — deposit OBS and claim this month&apos;s LP first.</p>}
+      {address && lp === 0n && !weight.trim() && <p className="mt-2 text-xs text-amber-300">No LP balance yet — deposit OBS and claim this month&apos;s LP first.</p>}
       <ActionBanner {...vote} onReset={vote.reset} successText="Monthly vote submitted" />
       <p className="mt-3 text-xs leading-5 text-ink-500">
         Semantics were recovered from bytecode (see <span className="mono">reverse-engineering/dac-decompiled.sol</span>);
@@ -153,7 +247,7 @@ function LpVotePanel() {
 
 export default function LpPage() {
   const { address } = useAccount();
-  const { data, isLoading } = useReadMany("dac", [
+  const { data, isLoading, error } = useReadMany("dac", [
     { fn: "lpBalances", args: [address ?? NO_WALLET] },
     { fn: "lastClaimEpoch", args: [address ?? NO_WALLET] },
     { fn: "currentEpoch" },
@@ -213,6 +307,11 @@ export default function LpPage() {
         </Card>
       </div>
       {isLoading && <div className="mt-4 text-xs text-ink-500">Reading LP state from Arbitrum…</div>}
+      {error && (
+        <div className="mt-4 text-xs text-red-300">
+          Could not read LP state: {error.message.split("\n")[0]}
+        </div>
+      )}
     </div>
   );
 }

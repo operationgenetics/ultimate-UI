@@ -1,6 +1,12 @@
 "use client";
 
-import type { ReactNode } from "react";
+import {
+  Children,
+  isValidElement,
+  useRef,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import Link from "next/link";
 import { shortAddr } from "@/lib/format";
 import { explorerAddress } from "@/lib/contracts";
@@ -71,6 +77,29 @@ export function Stat({
   );
 }
 
+/** True when the subtree contains a real form control (input/select/textarea). */
+function containsFormControl(node: ReactNode): boolean {
+  let found = false;
+  Children.forEach(node, (child) => {
+    if (found || !isValidElement(child)) return;
+    if (
+      typeof child.type === "string" &&
+      (child.type === "input" || child.type === "select" || child.type === "textarea")
+    ) {
+      found = true;
+      return;
+    }
+    const props = child.props as { children?: ReactNode };
+    if (props.children !== undefined) found = containsFormControl(props.children);
+  });
+  return found;
+}
+
+/**
+ * Labelled form field. Wraps a single control in <label>; when children are a
+ * group of buttons (asset pickers, quick recipients) it renders <fieldset>
+ * + <legend> instead, so the caption never becomes a button's label.
+ */
 export function Field({
   label,
   hint,
@@ -80,14 +109,27 @@ export function Field({
   hint?: ReactNode;
   children: ReactNode;
 }) {
+  const heading = (
+    <>
+      <span className="label">{label}</span>
+      {hint && <span className="text-[11px] text-ink-400">{hint}</span>}
+    </>
+  );
+  if (containsFormControl(children)) {
+    return (
+      <label className="block">
+        <span className="mb-1.5 flex items-baseline justify-between gap-2">{heading}</span>
+        {children}
+      </label>
+    );
+  }
   return (
-    <label className="block">
-      <div className="mb-1.5 flex items-baseline justify-between gap-2">
-        <span className="label">{label}</span>
-        {hint && <span className="text-[11px] text-ink-400">{hint}</span>}
-      </div>
+    <fieldset className="m-0 block min-w-0 border-0 p-0">
+      <legend className="mb-1.5 w-full p-0">
+        <span className="flex items-baseline justify-between gap-2">{heading}</span>
+      </legend>
       {children}
-    </label>
+    </fieldset>
   );
 }
 
@@ -120,16 +162,6 @@ export function Empty({ text, action }: { text: string; action?: ReactNode }) {
     <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-ink-700 bg-ink-900/40 px-6 py-10 text-center">
       <div className="text-sm text-ink-400">{text}</div>
       {action}
-    </div>
-  );
-}
-
-export function Loading({ rows = 3 }: { rows?: number }) {
-  return (
-    <div className="space-y-3">
-      {Array.from({ length: rows }).map((_, i) => (
-        <div key={i} className="skeleton h-14 w-full" />
-      ))}
     </div>
   );
 }
@@ -196,30 +228,113 @@ export function ActionBanner({
   );
 }
 
+/**
+ * ARIA tab list with roving tabindex and arrow/Home/End navigation.
+ * `id` namespaces the generated tab/panel ids; pass the same value to
+ * <TabPanel> when the panel markup lives outside <Tabs>.
+ */
 export function Tabs({
   tabs,
   active,
   onChange,
+  label = "Sections",
+  id = "tabs",
+  children,
 }: {
   tabs: { id: string; label: string }[];
   active: string;
   onChange: (id: string) => void;
+  /** Accessible name for the tab list. */
+  label?: string;
+  /** Namespace for tab/panel ids (default "tabs"). */
+  id?: string;
+  /** Optional panel content rendered directly below the tab list. */
+  children?: ReactNode;
 }) {
+  const refs = useRef(new Map<string, HTMLButtonElement>());
+  const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    const index = tabs.findIndex((t) => t.id === active);
+    if (index < 0 || tabs.length === 0) return;
+    let next: number | null = null;
+    if (event.key === "ArrowRight") next = (index + 1) % tabs.length;
+    else if (event.key === "ArrowLeft") next = (index - 1 + tabs.length) % tabs.length;
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = tabs.length - 1;
+    if (next === null) return;
+    event.preventDefault();
+    const nextId = tabs[next].id;
+    onChange(nextId);
+    refs.current.get(nextId)?.focus();
+  };
   return (
-    <div className="flex flex-wrap gap-1 rounded-xl border border-ink-700 bg-ink-900/60 p-1">
-      {tabs.map((t) => (
-        <button
-          key={t.id}
-          onClick={() => onChange(t.id)}
-          className={`rounded-lg px-3.5 py-2 text-sm font-medium transition ${
-            active === t.id
-              ? "bg-ink-700 text-ink-50 shadow-[0_1px_0_rgb(255_255_255/0.05)_inset]"
-              : "text-ink-400 hover:text-ink-200"
-          }`}
-        >
-          {t.label}
-        </button>
-      ))}
+    <>
+      <div
+        role="tablist"
+        aria-label={label}
+        aria-orientation="horizontal"
+        className="flex flex-wrap gap-1 rounded-xl border border-ink-700 bg-ink-900/60 p-1"
+      >
+        {tabs.map((t) => {
+          const selected = active === t.id;
+          return (
+            <button
+              key={t.id}
+              ref={(el) => {
+                if (el) refs.current.set(t.id, el);
+                else refs.current.delete(t.id);
+              }}
+              type="button"
+              role="tab"
+              id={`${id}-tab-${t.id}`}
+              aria-selected={selected}
+              aria-controls={`${id}-panel-${t.id}`}
+              tabIndex={selected ? 0 : -1}
+              onClick={() => onChange(t.id)}
+              onKeyDown={onKeyDown}
+              className={`rounded-lg px-3.5 py-2 text-sm font-medium transition ${
+                selected
+                  ? "bg-ink-700 text-ink-50 shadow-[0_1px_0_rgb(255_255_255/0.05)_inset]"
+                  : "text-ink-400 hover:text-ink-200"
+              }`}
+            >
+              {t.label}
+            </button>
+          );
+        })}
+      </div>
+      {children !== undefined && (
+        <TabPanel id={id} tabId={active} active={active}>
+          {children}
+        </TabPanel>
+      )}
+    </>
+  );
+}
+
+/** Panel counterpart of <Tabs>: role="tabpanel" wired to its tab by id. */
+export function TabPanel({
+  id = "tabs",
+  tabId,
+  active,
+  children,
+  className = "",
+}: {
+  id?: string;
+  tabId: string;
+  active: string;
+  children: ReactNode;
+  className?: string;
+}) {
+  if (active !== tabId) return null;
+  return (
+    <div
+      role="tabpanel"
+      id={`${id}-panel-${tabId}`}
+      aria-labelledby={`${id}-tab-${tabId}`}
+      tabIndex={0}
+      className={className}
+    >
+      {children}
     </div>
   );
 }

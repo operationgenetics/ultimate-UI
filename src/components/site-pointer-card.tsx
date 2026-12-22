@@ -10,7 +10,7 @@ export function SitePointerCard() {
   const address = getSitePointerAddress();
   const client = usePublicClient();
 
-  const { data } = useQuery({
+  const { data, error, isPending } = useQuery({
     queryKey: ["sitePointer", address],
     enabled: !!client && !!address,
     queryFn: async () => {
@@ -27,7 +27,11 @@ export function SitePointerCard() {
       <p className="text-sm text-ink-400">
         The canonical site URL, also readable on-chain at this contract address.
       </p>
-      {data ? (
+      {isPending ? (
+        <p className="mt-2 text-sm text-ink-500">Reading siteUrl from Arbitrum…</p>
+      ) : error ? (
+        <p className="mt-2 break-words text-sm text-red-300">Could not read siteUrl: {error.message}</p>
+      ) : data ? (
         <p className="mt-2 break-all text-sm text-emerald-300">{data || "(empty)"}</p>
       ) : (
         <p className="mt-2 text-sm text-ink-500">siteUrl not set yet.</p>

@@ -3,12 +3,12 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { encodeFunctionData, parseUnits, type Hex } from "viem";
+import { encodeFunctionData, formatUnits, parseAbi, parseUnits } from "viem";
 import { useAccount, useReadContract } from "wagmi";
 import { ActionBanner, Card, Field, PageHeader, Row, SectionTitle, Stat, StatGrid, Tabs } from "@/components/ui";
 import { CONTRACTS, OBS_IMAGE_CID, OBS_IMAGE_URL } from "@/lib/contracts";
 import { useAction, useRead, useReadMany } from "@/lib/hooks";
-import { fmt, bytesToString, shortAddr } from "@/lib/format";
+import { fmt, shortAddr } from "@/lib/format";
 import { ARB_DAI, erc20Abi } from "@/lib/external";
 import { PqcConsent } from "@/components/pqc-consent";
 
@@ -23,9 +23,38 @@ function parseAmount(value: string, decimals = 18) {
   }
 }
 
+/** True when a non-empty input cannot be parsed as an 18-decimals amount. */
+function invalidAmount(value: string) {
+  if (!value.trim()) return false;
+  try {
+    parseUnits(value, 18);
+    return false;
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * quoteExit() actually returns two ABI words: a flag that is true when the
+ * payout is zero, and the DAI payout itself. The recovered ABI only recorded
+ * the first word as `bool`, so read it with the real shape here.
+ */
+const exitQuoteAbi = parseAbi([
+  "function quoteExit(uint256) view returns (bool zeroPayout, uint256 daiOut)",
+]);
+
+/** Percent input -> basis points, clamped to the 0–50% guard range. */
+const toSlippageBps = (v: string) =>
+  BigInt(Math.round(Math.min(50, Math.max(0, Number(v) || 0)) * 100));
+
+const invalidSlippage = (v: string) =>
+  v.trim() !== "" && !(Number(v) >= 0 && Number(v) <= 50);
+
 function TokenBalances() {
   const { address } = useAccount();
-  const { data: obs } = useRead<bigint>("obs", "balanceOf", [address ?? NO_WALLET]);
+  const { data: obs, isError: obsError } = useRead<bigint>("obs", "balanceOf", [address ?? NO_WALLET], {
+    enabled: !!address,
+  });
   const dai = useReadContract({
     address: ARB_DAI,
     abi: erc20Abi,
@@ -33,10 +62,15 @@ function TokenBalances() {
     args: address ? [address] : undefined,
   });
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      <Stat label="Your OBS" value={fmt(obs, 18, 4)} sub={address ? shortAddr(address) : "Connect a wallet"} tone="ok" />
-      <Stat label="Your DAI" value={fmt(dai.data as bigint | undefined, 18, 4)} sub="Arbitrum DAI" tone="violet" />
-    </div>
+    <>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Stat label="Your OBS" value={fmt(obs, 18, 4)} sub={address ? shortAddr(address) : "Connect a wallet"} tone="ok" />
+        <Stat label="Your DAI" value={fmt(dai.data as bigint | undefined, 18, 4)} sub="Arbitrum DAI" tone="violet" />
+      </div>
+      {(obsError || dai.isError) && (
+        <p className="mt-2 text-xs text-red-300">Could not read your token balances.</p>
+      )}
+    </>
   );
 }
 
@@ -45,28 +79,49 @@ function BuyPanel() {
   const [amount, setAmount] = useState("");
   const [slippage, setSlippage] = useState("1");
   const tokens = parseAmount(amount);
-  const { data: cost, isFetching: quoteLoading } = useRead<bigint>(
+  const badAmount = invalidAmount(amount);
+  const badSlippage = invalidSlippage(slippage);
+  const {
+    data: cost,
+    isFetching: quoteLoading,
+    isError: quoteError,
+  } = useRead<bigint>(
     "obs",
     "getCostForTokens",
     [tokens],
     { enabled: tokens > 0n, staleTime: 3_000 },
   );
-  const { data: allowance } = useReadContract({
+  const {
+    data: allowance,
+    isError: allowanceError,
+  } = useReadContract({
     address: ARB_DAI,
     abi: erc20Abi,
     functionName: "allowance",
     args: address ? [address, CONTRACTS.obs.address] : undefined,
   });
+  const {
+    data: daiBalanceData,
+    isError: daiError,
+    isLoading: daiLoading,
+  } = useReadContract({
+    address: ARB_DAI,
+    abi: erc20Abi,
+    functionName: "balanceOf",
+    args: address ? [address] : undefined,
+  });
+  const daiBalance = typeof daiBalanceData === "bigint" ? daiBalanceData : undefined;
   const approve = useAction();
   const buy = useAction();
   const maxDai = useMemo(() => {
     if (!cost) return 0n;
-    return (cost * BigInt(100 + Math.max(0, Math.min(50, Number(slippage) || 0)))) / 100n;
+    return (cost * (10000n + toSlippageBps(slippage))) / 10000n;
   }, [cost, slippage]);
+  const insufficientDai = maxDai > 0n && daiBalance !== undefined && maxDai > daiBalance;
   const needsApproval = !allowance || allowance < maxDai;
 
   const approveDai = async () => {
-    if (!maxDai) return;
+    if (!maxDai || insufficientDai) return;
     await approve.write({
       contract: "obs",
       fn: "approve",
@@ -104,22 +159,48 @@ function BuyPanel() {
             <span className="absolute right-3 top-2.5 text-xs text-ink-400">OBS</span>
           </div>
         </Field>
+        {badAmount && <p className="text-xs text-red-300">invalid amount</p>}
         <Field label="Slippage guard" hint="max buy cost">
           <div className="relative">
             <input className="input pr-10" value={slippage} onChange={(e) => setSlippage(e.target.value.replace(/[^0-9.]/g, ""))} placeholder="1" inputMode="decimal" />
             <span className="absolute right-3 top-2.5 text-xs text-ink-400">%</span>
           </div>
         </Field>
+        {badSlippage && <p className="text-xs text-red-300">slippage must be between 0 and 50%</p>}
         <div className="rounded-xl border border-ink-800 bg-ink-950/40 p-3">
           <Row k="Curve quote" v={quoteLoading ? "quoting…" : `${fmt(cost, 18, 8)} DAI`} />
           <Row k="Max spend" v={`${fmt(maxDai, 18, 8)} DAI`} />
           <Row k="DAI allowance" v={fmt(allowance, 18, 4)} />
+          <Row k="Your DAI" v={daiLoading ? "reading…" : fmt(daiBalance, 18, 4)} />
         </div>
+        {quoteError && <p className="text-xs text-red-300">Could not quote the curve cost.</p>}
+        {allowanceError && <p className="text-xs text-red-300">Could not read your DAI allowance.</p>}
+        {daiError && <p className="text-xs text-red-300">Could not read your DAI balance.</p>}
+        {insufficientDai && (
+          <p className="text-xs text-amber-300">
+            insufficient DAI (need {fmt(maxDai, 18, 4)}, have {fmt(daiBalance, 18, 4)})
+          </p>
+        )}
+        {!address && <p className="text-xs text-ink-500">Connect a wallet to buy OBS.</p>}
         <div className="grid gap-2 sm:grid-cols-2">
-          <button className="btn btn-ghost w-full" disabled={!maxDai || approve.isPending} onClick={approveDai}>
+          <button
+            className="btn btn-ghost w-full"
+            disabled={
+              !maxDai || approve.isPending || badSlippage || !address ||
+              daiBalance === undefined || insufficientDai
+            }
+            onClick={approveDai}
+          >
             {approve.isPending ? "Approving…" : needsApproval ? "1 · Approve DAI" : "✓ DAI approved"}
           </button>
-          <button className="btn btn-primary w-full" disabled={needsApproval || !tokens || buy.isPending} onClick={buyObs}>
+          <button
+            className="btn btn-primary w-full"
+            disabled={
+              needsApproval || !tokens || buy.isPending || badAmount || badSlippage ||
+              !address || daiBalance === undefined || insufficientDai
+            }
+            onClick={buyObs}
+          >
             {buy.isPending ? "Buying…" : "2 · Buy OBS"}
           </button>
         </div>
@@ -138,12 +219,31 @@ function BuyPanel() {
 function ExitPanel() {
   const { address } = useAccount();
   const [amount, setAmount] = useState("");
+  const [slippage, setSlippage] = useState("1");
   const tokens = parseAmount(amount);
-  const { data: balance } = useRead<bigint>("obs", "balanceOf", [address ?? NO_WALLET]);
-  const { data: quote } = useRead<Hex>("obs", "quoteExit", [tokens], {
-    enabled: tokens > 0n,
-    staleTime: 3_000,
+  const badAmount = invalidAmount(amount);
+  const badSlippage = invalidSlippage(slippage);
+  const {
+    data: balanceData,
+    isError: balanceError,
+  } = useRead<bigint>("obs", "balanceOf", [address ?? NO_WALLET], { enabled: !!address });
+  const balance = typeof balanceData === "bigint" ? balanceData : undefined;
+  const overBalance = balance !== undefined && tokens > balance;
+  const {
+    data: quote,
+    isError: quoteError,
+    isFetching: quoteLoading,
+  } = useReadContract({
+    address: CONTRACTS.obs.address,
+    abi: exitQuoteAbi,
+    functionName: "quoteExit",
+    args: tokens > 0n ? [tokens] : undefined,
   });
+  const quoteTuple = Array.isArray(quote) ? (quote as readonly [boolean, bigint]) : undefined;
+  const zeroPayout = quoteTuple?.[0] === true;
+  const daiOut = quoteTuple?.[1];
+  const minOut =
+    daiOut !== undefined ? (daiOut * (10000n - toSlippageBps(slippage))) / 10000n : undefined;
   const action = useAction();
 
   return (
@@ -160,25 +260,74 @@ function ExitPanel() {
             <span className="absolute right-3 top-2.5 text-xs text-ink-400">OBS</span>
           </div>
         </Field>
-        <div className="rounded-xl border border-ink-800 bg-ink-950/40 p-3">
-          <Row k="Quote payload" v={quote ? `${bytesToString(quote) || "available"} · live` : "Enter an amount"} />
-          <Row k="Recovered exit selector" v="0xf6eaa120" />
+        <div className="flex gap-2">
+          <button
+            className="btn btn-ghost btn-sm"
+            disabled={balance === undefined}
+            onClick={() => balance !== undefined && setAmount(formatUnits(balance, 18))}
+          >
+            MAX
+          </button>
         </div>
+        {badAmount && <p className="text-xs text-red-300">invalid amount</p>}
+        <Field label="Slippage guard" hint="minimum DAI out">
+          <div className="relative">
+            <input className="input pr-10" value={slippage} onChange={(e) => setSlippage(e.target.value.replace(/[^0-9.]/g, ""))} placeholder="1" inputMode="decimal" />
+            <span className="absolute right-3 top-2.5 text-xs text-ink-400">%</span>
+          </div>
+        </Field>
+        {badSlippage && <p className="text-xs text-red-300">slippage must be between 0 and 50%</p>}
+        <div className="rounded-xl border border-ink-800 bg-ink-950/40 p-3">
+          <Row
+            k="Estimated DAI out (quoteExit)"
+            v={quoteLoading ? "quoting…" : daiOut !== undefined ? `${fmt(daiOut, 18, 8)} DAI` : "Enter an amount"}
+          />
+          <Row k="Minimum DAI out" v={minOut !== undefined ? `${fmt(minOut, 18, 8)} DAI` : "—"} />
+          <Row
+            k="Quote status"
+            v={
+              zeroPayout ? (
+                <span className="text-amber-300">zero payout for this amount</span>
+              ) : daiOut !== undefined ? (
+                <span className="text-emerald-300">ok</span>
+              ) : (
+                "—"
+              )
+            }
+          />
+        </div>
+        {balanceError && <p className="text-xs text-red-300">Could not read your OBS balance.</p>}
+        {quoteError && <p className="text-xs text-red-300">Could not quote the exit payout.</p>}
+        {overBalance && (
+          <p className="text-xs text-amber-300">
+            insufficient OBS (balance {fmt(balance, 18, 4)})
+          </p>
+        )}
         <button
           className="btn btn-danger w-full"
-          disabled={!tokens || !balance || tokens > balance || action.isPending}
+          disabled={
+            !tokens || badAmount || badSlippage || balance === undefined || overBalance ||
+            zeroPayout || minOut === undefined || action.isPending
+          }
           onClick={() =>
             void action.write({
               contract: "obs",
               fn: "Unresolved_f6eaa120",
-              args: [tokens, 0n],
+              args: [tokens, minOut ?? 0n],
             })
           }
         >
           {action.isPending ? "Exiting…" : "Exit to DAI"}
         </button>
+        <p className="text-[11px] leading-5 text-ink-500">
+          The recovered exit entry point <span className="mono">0xf6eaa120</span> takes
+          (OBS amount, minimum DAI out). The second argument is a slippage guard, not a
+          quote: the payout is fixed by the curve at execution time, and the transaction
+          reverts if it would pay less than the minimum. The estimate above comes from the
+          read-only <span className="mono">quoteExit()</span>.
+        </p>
       </div>
-      <PqcConsent contract="obs" action="exit" arg1={tokens} arg2={0n} label="Sign exit consent (PQC)" />
+      <PqcConsent contract="obs" action="exit" arg1={tokens} arg2={minOut ?? 0n} label="Sign exit consent (PQC)" />
       <ActionBanner {...action} onReset={action.reset} successText="OBS exited and burned" />
     </Card>
   );
@@ -187,7 +336,7 @@ function ExitPanel() {
 function GovernancePanel() {
   const { address } = useAccount();
   const [delegate, setDelegate] = useState("");
-  const { data } = useReadMany("obs", [
+  const { data, error } = useReadMany("obs", [
     { fn: "delegates", args: [address ?? NO_WALLET] },
     { fn: "getVotes", args: [address ?? NO_WALLET] },
     { fn: "nonces", args: [address ?? NO_WALLET] },
@@ -217,13 +366,18 @@ function GovernancePanel() {
           {action.isPending ? "Delegating…" : "Delegate votes"}
         </button>
       </div>
+      {error && (
+        <p className="mt-2 text-xs text-red-300">
+          Could not read governance state: {error.message.split("\n")[0]}
+        </p>
+      )}
       <ActionBanner {...action} onReset={action.reset} successText="Voting power delegated" />
     </Card>
   );
 }
 
 export default function TokenPage() {
-  const { data, isLoading } = useReadMany("obs", [
+  const { data, isLoading, error } = useReadMany("obs", [
     { fn: "name" },
     { fn: "symbol" },
     { fn: "decimals" },
@@ -326,6 +480,11 @@ export default function TokenPage() {
         </div>
       )}
       {isLoading && <div className="mt-4 text-xs text-ink-500">Refreshing live contract reads…</div>}
+      {error && (
+        <div className="mt-4 text-xs text-red-300">
+          Could not read token state: {error.message.split("\n")[0]}
+        </div>
+      )}
       <div className="mt-6 flex flex-wrap gap-2">
         <Link href="/loans" className="chip">Use OBS as lending collateral →</Link>
         <Link href="/lp" className="chip">See DAC LP voting →</Link>

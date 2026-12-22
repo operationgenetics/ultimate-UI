@@ -91,10 +91,10 @@ export function TokenPair({
   if (!linked) return pair;
   return (
     <span className="inline-flex items-center gap-2">
-      <Link href="/token" title="OBS token terminal" className="transition hover:scale-105">
+      <Link href="/token" aria-label="OBS token terminal" title="OBS token terminal" className="transition hover:scale-105">
         <ObsTokenImage size={size} />
       </Link>
-      <Link href="/lp" title="DAC LP dashboard" className="transition hover:scale-105">
+      <Link href="/lp" aria-label="DAC LP dashboard" title="DAC LP dashboard" className="transition hover:scale-105">
         <LpTokenImage size={size} />
       </Link>
     </span>

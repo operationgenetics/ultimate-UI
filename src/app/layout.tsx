@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { Providers } from "./providers";
@@ -15,16 +15,37 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const DESCRIPTION =
+  "OBS token, DAO governance, lending market, point-of-sale and post-quantum WOTS+ verification on Arbitrum One.";
+
 export const metadata: Metadata = {
   title: {
     default: "OBSCURA — OBS / DAO / Lending / PoS",
     template: "%s · OBSCURA",
   },
-  description:
-    "Full interface for the OBS (Obscura) token, seven DAOs, the lending market, the point-of-sale terminal and post-quantum WOTS+ verification on Arbitrum One.",
+  description: DESCRIPTION,
+  applicationName: "OBSCURA",
+  openGraph: {
+    type: "website",
+    siteName: "OBSCURA",
+    title: "OBSCURA — OBS / DAO / Lending / PoS",
+    description: DESCRIPTION,
+    images: [{ url: LP_IMAGE_URL, alt: "OBSCURA — OBS and DAC LP artwork" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "OBSCURA — OBS / DAO / Lending / PoS",
+    description: DESCRIPTION,
+    images: [LP_IMAGE_URL],
+  },
   other: {
     "fc:mini": LP_IMAGE_URL,
   },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#010805",
+  colorScheme: "dark",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

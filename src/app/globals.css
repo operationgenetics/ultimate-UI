@@ -51,7 +51,14 @@ body {
     linear-gradient(90deg, rgb(0 255 136 / 0.045) 1px, transparent 1px),
     #010805;
   background-size: auto, auto, auto, 44px 44px, 44px 44px, auto;
-  background-attachment: fixed;
+}
+
+/* Fixed backgrounds are broken on iOS; pin them only on large screens. */
+@media (min-width: 1024px) {
+  html,
+  body {
+    background-attachment: fixed;
+  }
 }
 
 body {
@@ -100,7 +107,7 @@ h2 {
   font-size: 0.6875rem;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: #4d7a63;
+  color: #7fb397;
   font-weight: 600;
 }
 
@@ -127,7 +134,14 @@ h2 {
   box-shadow: 0 0 0 3px rgb(0 255 136 / 0.18), 0 0 18px rgb(0 255 136 / 0.2);
 }
 .input::placeholder {
-  color: #2f5c46;
+  color: #6f9a83;
+}
+
+/* 16px keeps iOS from zooming the viewport when an input is focused. */
+@media (max-width: 640px) {
+  .input {
+    font-size: 1rem;
+  }
 }
 
 /* ---------- buttons ---------- */
@@ -243,7 +257,7 @@ h2 {
 .table th {
   text-align: left;
   padding: 0.625rem 0.75rem;
-  color: #4d7a63;
+  color: #7fb397;
   font-size: 0.6875rem;
   text-transform: uppercase;
   letter-spacing: 0.1em;

@@ -1,7 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { encodeFunctionData, parseAbi, parseUnits } from "viem";
+import {
+  decodeErrorResult,
+  encodeFunctionData,
+  formatUnits,
+  parseAbi,
+  parseUnits,
+  type Hex,
+} from "viem";
 import { useAccount, usePublicClient } from "wagmi";
 import {
   ActionBanner,
@@ -42,6 +49,52 @@ const parseAmount = (v: string) => {
     return v.trim() ? parseUnits(v, 18) : 0n;
   } catch {
     return 0n;
+  }
+};
+
+/** True when a non-empty input cannot be parsed as an 18-decimals amount. */
+const invalidAmount = (v: string) => {
+  if (!v.trim()) return false;
+  try {
+    parseUnits(v, 18);
+    return false;
+  } catch {
+    return true;
+  }
+};
+
+/** Errors previewLoanGates can revert with (recovered from the deployed bytecode). */
+const loanGateErrorAbi = parseAbi([
+  "error InsufficientLiquidity(uint256 required, uint256 available)",
+  "error LtvExceeded(uint256 maxBps, uint256 actualBps)",
+  "error UtilizationTooHigh(uint256 resultingBps, uint256 maxBps)",
+  "error TopTierLocked(string reason)",
+  "error PqcRequired()",
+  "error NoLoan()",
+]);
+
+/** viem keeps the raw revert data on the RPC error, several causes down. */
+const revertDataOf = (err?: Error | null): Hex | undefined => {
+  let cur: unknown = err;
+  for (let depth = 0; depth < 6 && cur; depth++) {
+    const data = (cur as { data?: unknown }).data;
+    if (typeof data === "string" && data.startsWith("0x")) return data as Hex;
+    cur = (cur as { cause?: unknown }).cause;
+  }
+  return undefined;
+};
+
+const describeGateError = (err?: Error | null): string => {
+  const data = revertDataOf(err);
+  if (!data) return err?.message?.split("\n")[0] ?? "preview unavailable";
+  try {
+    const decoded = decodeErrorResult({ abi: loanGateErrorAbi, data });
+    const args = (decoded.args ?? [])
+      .map((a) => (typeof a === "bigint" ? a.toString() : String(a)))
+      .join(", ");
+    return args ? `${decoded.errorName}(${args})` : decoded.errorName;
+  } catch {
+    return `reverted (${data.slice(0, 10)})`;
   }
 };
 
@@ -118,13 +171,28 @@ function ApproveObs({ amountWei, disabled }: { amountWei: bigint; disabled?: boo
   const { data: allowance } = useRead<bigint>("obs", "allowance", [
     address ?? OBS,
     LOAN,
-  ]);
+  ], { enabled: !!address });
+  const { data: balanceData } = useRead<bigint>("obs", "balanceOf", [address ?? OBS], {
+    enabled: !!address,
+  });
+  const balance = typeof balanceData === "bigint" ? balanceData : undefined;
+  // Never approve more than the wallet holds; the button is disabled instead
+  // of asking the user to sign an approval the token would reject anyway.
+  const overBalance = balance !== undefined && amountWei > balance;
   const approved = !!allowance && allowance >= amountWei && amountWei > 0n;
   return (
     <>
       <button
         className="btn btn-ghost w-full"
-        disabled={disabled || !amountWei || approved || approve.isPending || !address}
+        disabled={
+          disabled ||
+          !amountWei ||
+          approved ||
+          approve.isPending ||
+          !address ||
+          balance === undefined ||
+          overBalance
+        }
         onClick={() =>
           void approve.write({
             contract: "obs",
@@ -133,13 +201,18 @@ function ApproveObs({ amountWei, disabled }: { amountWei: bigint; disabled?: boo
             data: encodeFunctionData({
               abi: erc20Abi,
               functionName: "approve",
-              args: [LOAN, amountWei],
+              args: [LOAN, balance !== undefined && amountWei > balance ? balance : amountWei],
             }),
           })
         }
       >
         {approve.isPending ? "Approving…" : approved ? "✓ OBS approved" : "1 · Approve OBS"}
       </button>
+      {overBalance && (
+        <p className="mt-1 text-xs text-amber-300">
+          Approve amount exceeds your OBS balance ({fmt(balance, 18, 4)} OBS).
+        </p>
+      )}
       <ActionBanner {...approve} onReset={approve.reset} successText="OBS allowance updated" />
     </>
   );
@@ -147,7 +220,7 @@ function ApproveObs({ amountWei, disabled }: { amountWei: bigint; disabled?: boo
 
 function PqcCard() {
   const { address } = useAccount();
-  const { data } = useReadMany("loan", [
+  const { data, error: pqcError } = useReadMany("loan", [
     { fn: "isPqcEnrolled", args: [address ?? LOAN] },
     { fn: "pqcNonce", args: [address ?? LOAN] },
     { fn: "pqcKeyHash", args: [address ?? LOAN] },
@@ -173,6 +246,11 @@ function PqcCard() {
         <Row k="Key index (nonce)" v={nonce !== undefined ? nonce.toString() : "—"} />
         <Row k="Current key hash" v={keyHash ? <span className="mono text-xs">{shortAddr(keyHash, 8)}</span> : "—"} />
       </div>
+      {pqcError && (
+        <p className="mt-2 text-xs text-red-300">
+          Could not read PQC state: {pqcError.message.split("\n")[0]}
+        </p>
+      )}
       {!enrolled && (
         <>
           <div className="mt-3 rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-xs leading-5 text-amber-100/80">
@@ -236,10 +314,12 @@ function AmountInput({
 }
 
 function StakePanel() {
+  const { address } = useAccount();
   const signer = useLoanSigner();
   const enrolled = useEnrolled();
   const [amount, setAmount] = useState("");
   const wei = parseAmount(amount);
+  const badAmount = invalidAmount(amount);
   const action = useAction();
   const [busy, setBusy] = useState(false);
   const [signError, setSignError] = useState<string | undefined>();
@@ -248,6 +328,14 @@ function StakePanel() {
     staleTime: 3_000,
   });
   const { data: minStake } = useRead<bigint>("loan", "MIN_STAKE");
+  const { data: balanceData, isError: balanceError } = useRead<bigint>(
+    "obs",
+    "balanceOf",
+    [address ?? OBS],
+    { enabled: !!address },
+  );
+  const balance = typeof balanceData === "bigint" ? balanceData : undefined;
+  const overBalance = balance !== undefined && wei > balance;
   const belowMin = wei > 0n && minStake !== undefined && minStake !== null && wei < (minStake as bigint);
 
   const stake = async () => {
@@ -272,17 +360,38 @@ function StakePanel() {
         <span className="mono text-ink-200">{fmt(minStake as bigint, 18, 4)} OBS</span>.
       </p>
       <div className="space-y-3">
-        <AmountInput label="Amount to stake" value={amount} onChange={setAmount} />
+        <AmountInput
+          label="Amount to stake"
+          hint={balance !== undefined ? `balance ${fmt(balance, 18, 4)}` : address ? "reading balance…" : "connect wallet"}
+          value={amount}
+          onChange={setAmount}
+        />
+        <div className="flex gap-2">
+          <button
+            className="btn btn-ghost btn-sm"
+            disabled={balance === undefined}
+            onClick={() => balance !== undefined && setAmount(formatUnits(balance, 18))}
+          >
+            MAX
+          </button>
+        </div>
         <div className="rounded-xl border border-ink-800 bg-ink-950/40 p-3">
           <Row k="Shares you would receive" v={fmt(sharesQuote, 18, 4)} />
           <Row k="Minimum stake" v={`${fmt(minStake as bigint, 18, 4)} OBS`} />
         </div>
+        {badAmount && <p className="text-xs text-red-300">invalid amount</p>}
+        {balanceError && <p className="text-xs text-red-300">Could not read your OBS balance.</p>}
+        {overBalance && (
+          <p className="text-xs text-amber-300">
+            Amount exceeds your OBS balance ({fmt(balance, 18, 4)} OBS).
+          </p>
+        )}
         {belowMin && <p className="text-xs text-amber-300">Below the minimum stake for this pool.</p>}
         {!enrolled && <p className="text-xs text-amber-300">Enroll in PQC (card below) before staking.</p>}
         <ApproveObs amountWei={wei} disabled={!enrolled} />
         <button
           className="btn btn-primary w-full"
-          disabled={!enrolled || !wei || belowMin || busy || action.isPending}
+          disabled={!enrolled || !wei || belowMin || busy || action.isPending || overBalance || balance === undefined || badAmount}
           onClick={() => void stake().catch(() => undefined)}
         >
           {busy || action.isPending ? "Staking…" : "2 · Stake OBS"}
@@ -300,10 +409,13 @@ function UnstakePanel() {
   const enrolled = useEnrolled();
   const [shares, setShares] = useState("");
   const wei = parseAmount(shares);
+  const badAmount = invalidAmount(shares);
   const action = useAction();
   const [busy, setBusy] = useState(false);
   const [signError, setSignError] = useState<string | undefined>();
-  const { data: myShares } = useRead<bigint>("loan", "shares", [address ?? LOAN]);
+  const { data: myShares, isError: sharesError } = useRead<bigint>("loan", "shares", [address ?? LOAN], {
+    enabled: !!address,
+  });
   const { data: assetsQuote } = useRead<bigint>("loan", "convertToAssets", [wei], {
     enabled: wei > 0n,
     staleTime: 3_000,
@@ -333,6 +445,8 @@ function UnstakePanel() {
           onChange={setShares}
           suffix="SH"
         />
+        {badAmount && <p className="text-xs text-red-300">invalid amount</p>}
+        {sharesError && <p className="text-xs text-red-300">Could not read your shares.</p>}
         <div className="rounded-xl border border-ink-800 bg-ink-950/40 p-3">
           <Row k="You would receive" v={`${fmt(assetsQuote, 18, 4)} OBS`} />
           <Row k="Your shares" v={fmt(myShares, 18, 4)} />
@@ -341,7 +455,7 @@ function UnstakePanel() {
           <button
             className="btn btn-ghost btn-sm"
             disabled={!myShares}
-            onClick={() => myShares && setShares(fmt(myShares as bigint, 18, 18).replace(/,/g, ""))}
+            onClick={() => typeof myShares === "bigint" && setShares(formatUnits(myShares, 18))}
           >
             Max
           </button>
@@ -370,6 +484,8 @@ function BorrowPanel() {
   const [term, setTerm] = useState(0);
   const amt = parseAmount(amount);
   const coll = parseAmount(collateral);
+  const badAmount = invalidAmount(amount);
+  const badCollateral = invalidAmount(collateral);
   const action = useAction();
   const [busy, setBusy] = useState(false);
   const [signError, setSignError] = useState<string | undefined>();
@@ -387,6 +503,17 @@ function BorrowPanel() {
     [address ?? LOAN, amt, coll],
     { enabled: !!address && amt > 0n && coll > 0n, staleTime: 3_000 },
   );
+  // previewLoanGates has no recorded outputs: it reverts with the failing gate
+  // (e.g. UtilizationTooHigh) and returns empty data when every gate passes.
+  const gatesEnabled = !!address && (amt > 0n || coll > 0n);
+  const {
+    data: gates,
+    error: gatesError,
+  } = useRead<unknown>("loan", "previewLoanGates", [address ?? LOAN, amt, coll], {
+    enabled: gatesEnabled,
+    staleTime: 3_000,
+    retry: false,
+  });
   const eligTuple = Array.isArray(elig) ? (elig as [boolean, string]) : undefined;
   const eligBlocked = eligTuple?.[0] === false;
   const ltv = coll > 0n && amt > 0n ? Number((amt * 10000n) / coll) / 100 : undefined;
@@ -422,6 +549,8 @@ function BorrowPanel() {
           <AmountInput label="Amount to borrow" value={amount} onChange={setAmount} />
           <AmountInput label="Collateral (OBS)" value={collateral} onChange={setCollateral} />
         </div>
+        {badAmount && <p className="text-xs text-red-300">invalid amount</p>}
+        {badCollateral && <p className="text-xs text-red-300">invalid collateral amount</p>}
         <Field label="Term" hint={termSecs ? `locks collateral for ${Number(termSecs as bigint) / 86400} days` : undefined}>
           <select className="input" value={term} onChange={(e) => setTerm(Number(e.target.value))}>
             {TERM_LABELS.map((label, i) => (
@@ -451,6 +580,22 @@ function BorrowPanel() {
               )
             }
           />
+          <Row
+            k="Gate preview"
+            v={
+              !address ? (
+                "Connect a wallet"
+              ) : !gatesEnabled ? (
+                "Enter amount or collateral"
+              ) : gatesError ? (
+                <span className="text-amber-300">{describeGateError(gatesError)}</span>
+              ) : gates === null ? (
+                <span className="text-emerald-300">All gates pass</span>
+              ) : (
+                "checking…"
+              )
+            }
+          />
         </div>
         {!enrolled && <p className="text-xs text-amber-300">Enroll in PQC before borrowing.</p>}
         <ApproveObs amountWei={coll} disabled={!enrolled} />
@@ -458,6 +603,7 @@ function BorrowPanel() {
           className="btn btn-violet w-full"
           disabled={
             !enrolled || !amt || !coll || busy || action.isPending ||
+            badAmount || badCollateral ||
             eligBlocked || (maxAmt !== undefined && amt > maxAmt)
           }
           onClick={() => void borrow()}
@@ -485,14 +631,20 @@ function RepayPanel() {
   const [interest, setInterest] = useState("");
   const pWei = parseAmount(principal);
   const iWei = parseAmount(interest);
+  const badPrincipal = invalidAmount(principal);
+  const badInterest = invalidAmount(interest);
   const repayAction = useAction();
   const interestAction = useAction();
   const [busy, setBusy] = useState(false);
   const [signError, setSignError] = useState<string | undefined>();
 
-  const { data: debt } = useRead<unknown>("loan", "debtOf", [address ?? LOAN]);
+  const { data: debt, isError: debtError } = useRead<unknown>("loan", "debtOf", [address ?? LOAN], {
+    enabled: !!address,
+  });
   const debtTuple = Array.isArray(debt) ? (debt as [bigint, bigint]) : undefined;
   const [owedPrincipal, owedInterest] = debtTuple ?? [undefined, undefined];
+  const principalOver = owedPrincipal !== undefined && pWei > owedPrincipal;
+  const interestOver = owedInterest !== undefined && iWei > owedInterest;
 
   const doRepay = async () => {
     if (!pWei || busy) return;
@@ -530,13 +682,20 @@ function RepayPanel() {
         </div>
         <div className="space-y-2">
           <AmountInput label="Principal to repay" value={principal} onChange={setPrincipal} />
-          {owedPrincipal !== undefined && (
-            <button className="btn btn-ghost btn-sm" onClick={() => setPrincipal(fmt(owedPrincipal, 18, 18).replace(/,/g, ""))}>
-              Repay full principal
+          {badPrincipal && <p className="text-xs text-red-300">invalid amount</p>}
+          {owedPrincipal !== undefined && owedPrincipal > 0n && (
+            <button className="btn btn-ghost btn-sm" onClick={() => setPrincipal(formatUnits(owedPrincipal, 18))}>
+              MAX principal
             </button>
           )}
+          {principalOver && (
+            <p className="text-xs text-amber-300">
+              Exceeds the principal owed ({fmt(owedPrincipal, 18, 4)} OBS).
+            </p>
+          )}
+          {debtError && <p className="text-xs text-red-300">Could not read your debt.</p>}
           <ApproveObs amountWei={pWei} disabled={!enrolled} />
-          <button className="btn btn-primary w-full" disabled={!enrolled || !pWei || busy || repayAction.isPending} onClick={() => void doRepay()}>
+          <button className="btn btn-primary w-full" disabled={!enrolled || !pWei || badPrincipal || principalOver || busy || repayAction.isPending} onClick={() => void doRepay()}>
             {busy || repayAction.isPending ? "Repaying…" : "Repay principal"}
           </button>
           {signError && <p className="mt-2 text-xs text-red-300">Signing failed: {signError}</p>}
@@ -544,8 +703,19 @@ function RepayPanel() {
         </div>
         <div className="space-y-2 border-t border-ink-800 pt-4">
           <AmountInput label="Interest to pay now" value={interest} onChange={setInterest} />
+          {badInterest && <p className="text-xs text-red-300">invalid amount</p>}
+          {owedInterest !== undefined && owedInterest > 0n && (
+            <button className="btn btn-ghost btn-sm" onClick={() => setInterest(formatUnits(owedInterest, 18))}>
+              MAX interest
+            </button>
+          )}
+          {interestOver && (
+            <p className="text-xs text-amber-300">
+              Exceeds the interest owed ({fmt(owedInterest, 18, 4)} OBS).
+            </p>
+          )}
           <ApproveObs amountWei={iWei} disabled={!enrolled} />
-          <button className="btn btn-ghost w-full" disabled={!enrolled || !iWei || busy || interestAction.isPending} onClick={() => void doPayInterest()}>
+          <button className="btn btn-ghost w-full" disabled={!enrolled || !iWei || badInterest || interestOver || busy || interestAction.isPending} onClick={() => void doPayInterest()}>
             {busy || interestAction.isPending ? "Paying…" : "Pay interest"}
           </button>
           <ActionBanner {...interestAction} onReset={interestAction.reset} successText="Interest paid" />
@@ -562,8 +732,9 @@ function RepayPanel() {
 function PositionCard() {
   const { address } = useAccount();
   const who = address ?? LOAN;
-  const { data } = useReadMany("loan", [
+  const { data, error: positionError } = useReadMany("loan", [
     { fn: "creditScore", args: [who] },
+    { fn: "onChainScore", args: [who] },
     { fn: "scoreLtvCeiling", args: [who] },
     { fn: "shares", args: [who] },
     { fn: "balanceOfAssets", args: [who] },
@@ -581,6 +752,7 @@ function PositionCard() {
     <Card>
       <SectionTitle right={<span className="chip">your position</span>}>Your position</SectionTitle>
       <Row k="Credit score" v={data?.creditScore !== undefined ? String(data.creditScore) : "—"} />
+      <Row k="On-chain score" v={data?.onChainScore !== undefined ? String(data.onChainScore) : "—"} />
       <Row k="Earned score / full repayments" v={`${data?.earnedScore ?? "—"} / ${data?.fullRepayments ?? "—"}`} />
       <Row k="LTV ceiling" v={pct(data?.scoreLtvCeiling as bigint)} />
       <Row k="Staking shares" v={`${fmt(data?.shares as bigint, 18, 4)} SH`} />
@@ -600,13 +772,18 @@ function PositionCard() {
         k="Liquidatable"
         v={liq ? (liq[0] ? <span className="text-red-300">Yes — {liq[1]}</span> : <span className="text-emerald-300">No</span>) : "—"}
       />
+      {positionError && (
+        <p className="mt-2 text-xs text-red-300">
+          Could not read your position: {positionError.message.split("\n")[0]}
+        </p>
+      )}
       {!address && <p className="mt-2 text-xs text-ink-500">Connect a wallet to see your position.</p>}
     </Card>
   );
 }
 
 function RiskCard() {
-  const { data } = useReadMany("loan", [
+  const { data, error } = useReadMany("loan", [
     { fn: "insuranceReserve" },
     { fn: "accruedReserve" },
     { fn: "totalCollateralHeld" },
@@ -638,6 +815,11 @@ function RiskCard() {
           <Row k="Solvency · reserve owed" v={`${fmt(solv[2], 18, 4)} OBS`} />
           <Row k="Solvency · lent out" v={`${fmt(solv[3], 18, 4)} OBS`} />
         </>
+      )}
+      {error && (
+        <p className="mt-2 text-xs text-red-300">
+          Could not read pool risk state: {error.message.split("\n")[0]}
+        </p>
       )}
     </Card>
   );
@@ -688,7 +870,7 @@ function MarketOps() {
 }
 
 export default function LoansPage() {
-  const { data, isLoading } = useReadMany("loan", [
+  const { data, isLoading, error } = useReadMany("loan", [
     { fn: "totalPoolAssets" },
     { fn: "availableLiquidity" },
     { fn: "totalShares" },
@@ -762,6 +944,11 @@ export default function LoansPage() {
       </div>
 
       {isLoading && <div className="mt-4 text-xs text-ink-500">Reading pool state from Arbitrum…</div>}
+      {error && (
+        <div className="mt-4 text-xs text-red-300">
+          Could not read pool state: {error.message.split("\n")[0]}
+        </div>
+      )}
       <div className="mt-6 rounded-xl border border-ink-700/70 bg-ink-900/50 p-4 text-xs leading-5 text-ink-400">
         Signing note: the deployed design derives each WOTS key deterministically from the
         wallet address, and the contract checks the signature against your enrolled key

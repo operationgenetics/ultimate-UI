@@ -35,35 +35,43 @@ function NavLinks({ variant }: { variant: "desktop" | "mobile" }) {
   if (variant === "desktop") {
     return (
       <nav className="hidden flex-1 items-center gap-1 lg:flex">
-        {LINKS.map((l) => (
-          <Link
-            key={l.href}
-            href={l.href}
-            className={`rounded-lg px-3 py-2 text-sm font-medium transition ${
-              isActive(pathname, l.href)
-                ? "bg-ink-800 text-emerald-glow shadow-[inset_0_0_0_1px_rgb(52_211_153/0.35)]"
-                : "text-ink-300 hover:bg-ink-850 hover:text-ink-50"
-            }`}
-          >
-            {l.label}
-          </Link>
-        ))}
+        {LINKS.map((l) => {
+          const active = isActive(pathname, l.href);
+          return (
+            <Link
+              key={l.href}
+              href={l.href}
+              aria-current={active ? "page" : undefined}
+              className={`rounded-lg px-3 py-2 text-sm font-medium transition ${
+                active
+                  ? "bg-ink-800 text-emerald-glow shadow-[inset_0_0_0_1px_rgb(52_211_153/0.35)]"
+                  : "text-ink-300 hover:bg-ink-850 hover:text-ink-50"
+              }`}
+            >
+              {l.label}
+            </Link>
+          );
+        })}
       </nav>
     );
   }
   return (
     <div className="flex gap-1 overflow-x-auto px-4 pb-2 lg:hidden">
-      {LINKS.map((l) => (
-        <Link
-          key={l.href}
-          href={l.href}
-          className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium ${
-            isActive(pathname, l.href) ? "bg-ink-800 text-emerald-glow" : "text-ink-400"
-          }`}
-        >
-          {l.label}
-        </Link>
-      ))}
+      {LINKS.map((l) => {
+        const active = isActive(pathname, l.href);
+        return (
+          <Link
+            key={l.href}
+            href={l.href}
+            aria-current={active ? "page" : undefined}
+            className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium ${
+              active ? "bg-ink-800 text-emerald-glow" : "text-ink-400"
+            }`}
+          >
+            {l.label}
+          </Link>
+        );
+      })}
     </div>
   );
 }
