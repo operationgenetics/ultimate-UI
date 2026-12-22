@@ -98,6 +98,13 @@ function FunctionConsoleView({
   const [result, setResult] = useState<unknown>();
   const [readError, setReadError] = useState("");
   const [tab, setTab] = useState("call");
+  // Raw-calldata mode: call any selector, including the dispatch entries that
+  // are present in bytecode but missing from the recovered ABI (their input
+  // types are unknown, so the ABI form cannot encode them).
+  const [raw, setRaw] = useState(false);
+  const [rawSelector, setRawSelector] = useState("0x");
+  const [rawPayload, setRawPayload] = useState("");
+  const [rawValue, setRawValue] = useState("");
   const client = usePublicClient();
   const action = useAction();
   const abi = getContractAbi(contract).abi;
@@ -132,6 +139,10 @@ function FunctionConsoleView({
   }
   const isRead = fn?.stateMutability === "view" || fn?.stateMutability === "pure";
 
+  const rawHex = (rawSelector.trim() + rawPayload.trim().replace(/^0x/, "")).toLowerCase();
+  const rawValid = /^0x[0-9a-f]{8}([0-9a-f]{2})*$/.test(rawHex);
+  const rawData = rawHex as Hex;
+
   const send = () => {
     if (!fn || parseError) return;
     if (
@@ -155,6 +166,23 @@ function FunctionConsoleView({
     } catch (e) {
       setReadError((e as Error).message);
     }
+  };
+
+  const rawCall = async () => {
+    if (!client || !rawValid) return;
+    setReadError("");
+    setResult(undefined);
+    try {
+      const response = await client.call({ to: CONTRACT_LIST.find((c) => c.key === contract)!.address, data: rawData });
+      setResult(response.data ? String(response.data) : "0x");
+    } catch (e) {
+      setReadError((e as Error).message);
+    }
+  };
+
+  const rawSend = () => {
+    if (!rawValid) return;
+    void action.write({ contract, fn: "raw", data: rawData, value: BigInt(rawValue || "0") });
   };
 
   return (
@@ -190,6 +218,45 @@ function FunctionConsoleView({
         </Card>
 
         <Card>
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <span className="text-sm font-semibold">Call mode</span>
+            <button type="button" className="chip" onClick={() => setRaw((r) => !r)}>
+              {raw ? "← ABI form" : "Raw calldata →"}
+            </button>
+          </div>
+          {raw ? (
+            <div className="space-y-3">
+              <p className="text-xs leading-5 text-ink-400">
+                Send any 4-byte selector with a hand-built payload. This reaches dispatch
+                entries that exist in the bytecode but are missing from the recovered ABI
+                (their input types are unknown). Reads are safe; writes simulate first.
+              </p>
+              <Field label="Selector" hint="0x + 8 hex chars">
+                <input className="input mono" value={rawSelector} onChange={(e) => setRawSelector(e.target.value.trim())} placeholder="0x" spellCheck={false} />
+              </Field>
+              <Field label="Payload" hint="hex-encoded arguments (optional)">
+                <textarea className="input mono min-h-24" value={rawPayload} onChange={(e) => setRawPayload(e.target.value.replace(/\s/g, ""))} placeholder="0x…" spellCheck={false} />
+              </Field>
+              <Field label="Native value (msg.value)" hint="optional · wei">
+                <input className="input" value={rawValue} onChange={(e) => setRawValue(e.target.value.replace(/\D/g, ""))} placeholder="0" />
+              </Field>
+              <div className="flex flex-wrap gap-2">
+                <button className="btn btn-primary" onClick={() => void rawCall()} disabled={!client || !rawValid}>Run eth_call</button>
+                <button className="btn btn-ghost" onClick={rawSend} disabled={!rawValid || action.isPending}>Simulate + send</button>
+              </div>
+              {!rawValid && rawHex.length > 2 && (
+                <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
+                  Calldata must be 0x + 8 hex selector chars, then whole bytes.
+                </div>
+              )}
+              {readError && <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-200">{readError}</div>}
+              {result !== undefined && (
+                <pre className="max-h-80 overflow-auto rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4 font-mono text-xs leading-5 text-emerald-100">{String(result)}</pre>
+              )}
+              <ActionBanner {...action} onReset={action.reset} />
+            </div>
+          ) : (
+          <>
           <div className="grid gap-4 md:grid-cols-[1fr_auto]">
             <Field label="Function">
               <select
@@ -258,6 +325,8 @@ function FunctionConsoleView({
             <pre className="mt-4 max-h-80 overflow-auto rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4 font-mono text-xs leading-5 text-emerald-100">{formatValue(result)}</pre>
           )}
           <ActionBanner {...action} onReset={action.reset} />
+          </>
+          )}
         </Card>
       </div>
       <div className="mt-5">

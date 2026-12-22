@@ -291,6 +291,21 @@ function VoteBox({
   const weighted = !!spec?.weightFn;
   const { data: power } = useRead<bigint>(dao, spec?.weightFn ?? "proposalCount", weighted ? [who] : [], { enabled: weighted });
   const { data: cast } = useRead<bigint>("dac", "votesCast", [BigInt(proposalId || "0"), who], { enabled: dao === "dac" });
+  // "Have I voted?" rail: bee hasVoted, corral voteDirection, grow/iskon
+  // hasVotedOnProposal (all keyed by proposal id + wallet).
+  const votedFn = hasFn(dao, "hasVotedOnProposal")
+    ? "hasVotedOnProposal"
+    : hasFn(dao, "hasVoted")
+      ? "hasVoted"
+      : hasFn(dao, "voteDirection")
+        ? "voteDirection"
+        : undefined;
+  const { data: voted } = useRead<boolean>(
+    dao,
+    votedFn ?? "proposalCount",
+    votedFn ? [BigInt(proposalId || "0"), who] : [],
+    { enabled: !!votedFn && !!address },
+  );
   if (!spec || !hasFn(dao, spec.fn)) return null;
 
   const weightWei = (() => {
@@ -307,6 +322,11 @@ function VoteBox({
           ? " The bytecode expects proposal id + direction + weight and enforces membership/window rules."
           : " The bytecode expects proposal id + direction and enforces membership/window rules."}
       </div>
+      {voted ? (
+        <div className="mt-2 text-xs text-emerald-300">
+          You already voted on proposal #{proposalId}.
+        </div>
+      ) : null}
       <div className="mt-3 grid grid-cols-2 gap-2">
         <input className="input" value={proposalId} onChange={(e) => setProposalId(e.target.value.replace(/\D/g, ""))} placeholder="proposal id" />
         <select className="input" value={support ? "for" : "against"} onChange={(e) => setSupport(e.target.value === "for")}>

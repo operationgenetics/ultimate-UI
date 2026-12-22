@@ -143,11 +143,13 @@ function SendPanel() {
   const send = async () => {
     if (!validTo || parsed <= 0n) return;
     if (asset === "obs") {
-      await action.write({ contract: "obs", fn: "transfer", args: [to as Address, parsed] });
+      // 0xa9059cbb transfer(address,uint256): the recovered ABI has no resolved
+      // name for it, so call the recorded selector placeholder.
+      await action.write({ contract: "obs", fn: "Unresolved_a9059cbb", args: [to as Address, parsed] });
     } else {
       await action.write({
         contract: "obs",
-        fn: "transfer",
+        fn: "Unresolved_a9059cbb",
         to: ARB_DAI,
         data: encodeFunctionData({
           abi: erc20Abi,
