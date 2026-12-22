@@ -261,19 +261,27 @@ Then the site URL set via `setSite(...)` is visible on the home page.
 
 ## IPFS folder hosting (live view)
 
-A Pinata folder pin always nests the site one directory deep
-(`/ipfs/<cid>/<folder>/`). Next's export uses absolute asset paths, so build
-with a matching prefix and pin the folder with the same name:
-
 ```bash
-NEXT_BASE_PATH=/site pnpm build:static
-# pin out/ as a folder named "site" (e.g. pinata.upload.folder with
-# metadata { name: "site" }), then open:
-#   https://dweb.link/ipfs/<cid>/site/index.html
-# (dweb.link redirects to the subdomain gateway, where /site/* resolves)
+pnpm build:static
+# upload out/ as a folder (e.g. pinata.upload.folder) and note the returned CID:
+# it IS the site root (index.html, _next/, ... sit directly under it).
 ```
 
-Without `NEXT_BASE_PATH` the export is unchanged (root hosting).
+Open the site through a **subdomain** gateway so the absolute `/_next/...`
+asset paths resolve against the CID root:
+
+```
+https://<cid>.ipfs.dweb.link/          # or https://dweb.link/ipfs/<cid>/ (redirects)
+https://<cid>.ipfs.inbrowser.link/     # alternative public gateway
+```
+
+Notes:
+
+- `*.mypinata.cloud` gateways refuse to serve HTML without a custom domain
+  ("HTML content cannot be served through the pinata public gateway"), so
+  the Pinata gateway itself is not usable for the site.
+- `NEXT_BASE_PATH=/prefix` is supported if you ever host the export under a
+  real path prefix; the default export works as-is at the CID root.
 
 ## Safety
 
