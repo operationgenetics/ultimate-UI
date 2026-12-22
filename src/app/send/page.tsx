@@ -123,8 +123,8 @@ function SendPanel() {
   const [scanning, setScanning] = useState(false);
   const action = useAction();
 
-  const { data: obsBalance } = useRead<bigint>("obs", "balanceOf", [address ?? NO_WALLET]);
-  const { data: daiBalance } = useReadContract({
+  const { data: obsBalance, error: obsBalanceError } = useRead<bigint>("obs", "balanceOf", [address ?? NO_WALLET]);
+  const { data: daiBalance, error: daiBalanceError } = useReadContract({
     address: ARB_DAI,
     abi: erc20Abi,
     functionName: "balanceOf",
@@ -288,6 +288,11 @@ function SendPanel() {
           label="Sign transfer consent (PQC)"
         />
 
+        {(obsBalanceError || daiBalanceError) && (
+          <p className="text-xs text-red-300">
+            Balance read failed ({(obsBalanceError || daiBalanceError)?.message.split("\n")[0]}) — reload before sending.
+          </p>
+        )}
         <button
           className="btn btn-primary w-full"
           disabled={!validTo || parsed <= 0n || parsed > (balance ?? 0n) || action.isPending}

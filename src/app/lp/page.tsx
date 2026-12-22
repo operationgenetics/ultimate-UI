@@ -63,12 +63,21 @@ function LpActions() {
           <button className="btn btn-ghost" disabled={!amountWei || approve.isPending} onClick={() => void approveObs()}>{needsApproval ? "1 · Approve OBS" : "✓ Approved"}</button>
           <button className="btn btn-primary" disabled={!amountWei || needsApproval || deposit.isPending} onClick={() => void deposit.write({ contract: "dac", fn: "depositOBS", args: [amountWei] })}>{deposit.isPending ? "Depositing…" : "2 · Deposit OBS"}</button>
         </div>
-        <button className="btn btn-ghost w-full" disabled={claim.isPending} onClick={() => void claim.write({ contract: "dac", fn: "Unresolved_cd19ffc4" })}>{claim.isPending ? "Claiming…" : "Claim this month's LP"}</button>
+        <button
+          className="btn btn-ghost w-full"
+          disabled={claim.isPending}
+          onClick={() => {
+            if (!window.confirm("Call selector 0xcd19ffc4 (inferred: claim this month's DAC LP). Its semantics were recovered from bytecode, not source. Continue?")) return;
+            void claim.write({ contract: "dac", fn: "Unresolved_cd19ffc4" });
+          }}
+        >
+          {claim.isPending ? "Claiming…" : "Claim this month's LP"}
+        </button>
       </div>
       <ActionBanner {...join} onReset={join.reset} successText="DAC membership recorded" />
       <ActionBanner {...approve} onReset={approve.reset} successText="OBS allowance updated" />
       <ActionBanner {...deposit} onReset={deposit.reset} successText="OBS deposited into DAC" />
-      <ActionBanner {...claim} onReset={claim.reset} successText="Monthly LP claimed" />
+      <ActionBanner {...claim} onReset={claim.reset} successText="Claim transaction confirmed" />
     </Card>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAccount } from "wagmi";
 import { CONTRACTS, type ContractKey } from "@/lib/contracts";
 import { signPqcConsent, type PqcConsentProof } from "@/lib/pqc";
@@ -38,30 +38,34 @@ export function PqcConsent({
   const [proof, setProof] = useState<PqcConsentProof | null>(null);
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [signError, setSignError] = useState("");
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  // Never run a pending signing burst after the panel unmounts.
+  useEffect(() => () => clearTimeout(timer.current), []);
 
   const signNow = () => {
     if (!address || busy) return;
     setBusy(true);
-    try {
-      // Yield once so the pending state paints before the ~1-2k keccak burst.
-      setTimeout(() => {
-        try {
-          setProof(
-            signPqcConsent({
-              user: address,
-              contract: CONTRACTS[contract].address,
-              action,
-              arg1,
-              arg2,
-            }),
-          );
-        } finally {
-          setBusy(false);
-        }
-      }, 30);
-    } catch {
-      setBusy(false);
-    }
+    setSignError("");
+    // Yield once so the pending state paints before the ~1-2k keccak burst.
+    timer.current = setTimeout(() => {
+      try {
+        setProof(
+          signPqcConsent({
+            user: address,
+            contract: CONTRACTS[contract].address,
+            action,
+            arg1,
+            arg2,
+          }),
+        );
+      } catch (e) {
+        setSignError((e as Error).message || "Signing failed.");
+      } finally {
+        setBusy(false);
+      }
+    }, 30);
   };
 
   const copyProof = async () => {
@@ -97,6 +101,7 @@ export function PqcConsent({
         </button>
       </div>
       {!address && <p className="mt-1 text-xs text-ink-500">Connect a wallet to sign consent.</p>}
+      {signError && <p className="mt-1 text-xs text-red-300">{signError}</p>}
       {proof && (
         <div className="mt-2 space-y-1 text-xs leading-5 text-ink-300">
           <div className="mono break-all">

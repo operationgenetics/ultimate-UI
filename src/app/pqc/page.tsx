@@ -117,13 +117,17 @@ function CorralPqcControls({ master, pqcVerifier, robotReady, sealed }: { master
         <button
           className="btn btn-danger w-full"
           disabled={!isMaster || !robotReady || !!sealed || action.isPending}
-          onClick={() => void action.write({ contract: "corral", fn: "revokeUpdatesAndSealForever", args: [] })}
+          onClick={() => {
+            if (!window.confirm("Seal Corral forever?\n\nThis permanently revokes every future update to the Corral robot/verifier configuration. It cannot be undone.")) return;
+            void action.write({ contract: "corral", fn: "revokeUpdatesAndSealForever", args: [] });
+          }}
         >
           Seal Corral forever (master)
         </button>
         {!isMaster && <div className="text-xs leading-5 text-ink-500">Only the master controller wallet can call these.</div>}
         {isMaster && !robotReady && <div className="text-xs leading-5 text-amber-300">Robot must be configured before sealing.</div>}
       </div>
+      <ActionBanner {...action} onReset={action.reset} />
     </Card>
   );
 }
@@ -163,7 +167,7 @@ function ObsPqcControls({ pqVerifier, pending, activation }: { pqVerifier?: unkn
         </label>
         <button
           className="btn btn-violet w-full"
-          disabled={!isVerifier || !/^0x[0-9a-fA-F]{40}$/.test(newVerifier) || action.isPending}
+          disabled={!isVerifier || !/^0x[0-9a-fA-F]{40}$/.test(newVerifier) || newVerifier.toLowerCase() === zeroAddr || action.isPending}
           onClick={() => void action.write({ contract: "obs", fn: "Unresolved_c3893d54", args: [newVerifier] })}
         >
           1 · Schedule verifier (caller must be pqVerifier)
