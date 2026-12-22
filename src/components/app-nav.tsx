@@ -1,5 +1,6 @@
 "use client";
 
+import { Suspense } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
@@ -19,9 +20,78 @@ const LINKS = [
   { href: "/console", label: "Console" },
 ];
 
-export function AppNav() {
-  const pathname = usePathname();
+function isActive(pathname: string, href: string) {
+  return href === "/" ? pathname === "/" : pathname.startsWith(href);
+}
 
+/**
+ * Pathname-dependent links. usePathname() is URL data: under cacheComponents
+ * it must sit inside <Suspense> or every prerendered route bails out at
+ * request time (NEXT_STATIC_GEN_BAILOUT), so AppNav wraps this.
+ */
+function NavLinks({ variant }: { variant: "desktop" | "mobile" }) {
+  const pathname = usePathname();
+  if (variant === "desktop") {
+    return (
+      <nav className="hidden flex-1 items-center gap-1 lg:flex">
+        {LINKS.map((l) => (
+          <Link
+            key={l.href}
+            href={l.href}
+            className={`rounded-lg px-3 py-2 text-sm font-medium transition ${
+              isActive(pathname, l.href)
+                ? "bg-ink-800 text-emerald-glow shadow-[inset_0_0_0_1px_rgb(52_211_153/0.35)]"
+                : "text-ink-300 hover:bg-ink-850 hover:text-ink-50"
+            }`}
+          >
+            {l.label}
+          </Link>
+        ))}
+      </nav>
+    );
+  }
+  return (
+    <div className="flex gap-1 overflow-x-auto px-4 pb-2 lg:hidden">
+      {LINKS.map((l) => (
+        <Link
+          key={l.href}
+          href={l.href}
+          className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium ${
+            isActive(pathname, l.href) ? "bg-ink-800 text-emerald-glow" : "text-ink-400"
+          }`}
+        >
+          {l.label}
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+/** Static fallback (no active state) while the pathname resolves. */
+function NavLinksFallback({ variant }: { variant: "desktop" | "mobile" }) {
+  if (variant === "desktop") {
+    return (
+      <nav className="hidden flex-1 items-center gap-1 lg:flex">
+        {LINKS.map((l) => (
+          <Link key={l.href} href={l.href} className="rounded-lg px-3 py-2 text-sm font-medium text-ink-300">
+            {l.label}
+          </Link>
+        ))}
+      </nav>
+    );
+  }
+  return (
+    <div className="flex gap-1 overflow-x-auto px-4 pb-2 lg:hidden">
+      {LINKS.map((l) => (
+        <Link key={l.href} href={l.href} className="whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium text-ink-400">
+          {l.label}
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+export function AppNav() {
   return (
     <header className="sticky top-0 z-40 border-b border-ink-700/70 bg-ink-950/80 backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-[1600px] items-center gap-6 px-4 sm:px-6">
@@ -40,25 +110,9 @@ export function AppNav() {
           </span>
         </Link>
 
-        <nav className="hidden flex-1 items-center gap-1 lg:flex">
-          {LINKS.map((l) => {
-            const active =
-              l.href === "/" ? pathname === "/" : pathname.startsWith(l.href);
-            return (
-              <Link
-                key={l.href}
-                href={l.href}
-                className={`rounded-lg px-3 py-2 text-sm font-medium transition ${
-                  active
-                    ? "bg-ink-800 text-emerald-glow shadow-[inset_0_0_0_1px_rgb(52_211_153/0.35)]"
-                    : "text-ink-300 hover:bg-ink-850 hover:text-ink-50"
-                }`}
-              >
-                {l.label}
-              </Link>
-            );
-          })}
-        </nav>
+        <Suspense fallback={<NavLinksFallback variant="desktop" />}>
+          <NavLinks variant="desktop" />
+        </Suspense>
 
         <div className="ml-auto flex items-center gap-3">
           <span className="chip chip-ok hidden md:inline-flex">● Arbitrum One</span>
@@ -67,23 +121,9 @@ export function AppNav() {
       </div>
 
       {/* mobile scrollable nav */}
-      <div className="flex gap-1 overflow-x-auto px-4 pb-2 lg:hidden">
-        {LINKS.map((l) => {
-          const active =
-            l.href === "/" ? pathname === "/" : pathname.startsWith(l.href);
-          return (
-            <Link
-              key={l.href}
-              href={l.href}
-              className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium ${
-                active ? "bg-ink-800 text-emerald-glow" : "text-ink-400"
-              }`}
-            >
-              {l.label}
-            </Link>
-          );
-        })}
-      </div>
+      <Suspense fallback={<NavLinksFallback variant="mobile" />}>
+        <NavLinks variant="mobile" />
+      </Suspense>
     </header>
   );
 }
