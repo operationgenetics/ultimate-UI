@@ -14,7 +14,7 @@ function formatValue(value: unknown): string {
   return JSON.stringify(value, (_, v) => (typeof v === "bigint" ? `${v.toString()}n` : v), 2) ?? String(value);
 }
 
-function parseValue(type: string, value: string): unknown {
+function parseValue(type: string, value: string, allowAddressDefault = false): unknown {
   // Arrays: accept a JSON array or a comma-separated list of base values.
   if (type.endsWith("[]")) {
     const base = type.slice(0, -2);
@@ -26,7 +26,7 @@ function parseValue(type: string, value: string): unknown {
     } catch {
       parts = value.split(",");
     }
-    return parts.map((p) => parseValue(base, String(p).trim()));
+    return parts.map((p) => parseValue(base, String(p).trim(), allowAddressDefault));
   }
   if (type.startsWith("tuple")) {
     throw new Error("Tuple arguments are not supported in the console yet — encode calldata manually.");
@@ -40,7 +40,14 @@ function parseValue(type: string, value: string): unknown {
   }
   if (type === "bool") return value === "true";
   if (type === "address") {
-    const v = value.trim() || zeroAddress;
+    const v = value.trim();
+    if (!v) {
+      // A blank address on a write must never silently become 0x…01 (a
+      // burn-like address): require the operator to type the real target.
+      // eth_call keeps the placeholder so read-only probing still works.
+      if (!allowAddressDefault) throw new Error("Enter an address");
+      return zeroAddress as Address;
+    }
     if (!/^0x[0-9a-fA-F]{40}$/.test(v)) throw new Error(`Invalid address: "${value}".`);
     return v as Address;
   }
@@ -126,18 +133,18 @@ function FunctionConsoleView({
 
   // Parse/encode errors are surfaced and block execution — never send empty
   // calldata silently, and never crash the render on a half-typed integer.
+  const isRead = fn?.stateMutability === "view" || fn?.stateMutability === "pure";
   let args: unknown[] = [];
   let data: Hex = "0x";
   let parseError = "";
   try {
-    args = fn?.inputs.map((input, i) => parseValue(input.type, values[i] ?? "")) ?? [];
+    args = fn?.inputs.map((input, i) => parseValue(input.type, values[i] ?? "", isRead)) ?? [];
     data = fn ? encodeCall(contract, fn.name, args) : "0x";
   } catch (e) {
     parseError = (e as Error).message;
     args = [];
     data = "0x";
   }
-  const isRead = fn?.stateMutability === "view" || fn?.stateMutability === "pure";
 
   const rawHex = (rawSelector.trim() + rawPayload.trim().replace(/^0x/, "")).toLowerCase();
   const rawValid = /^0x[0-9a-f]{8}([0-9a-f]{2})*$/.test(rawHex);
@@ -182,7 +189,18 @@ function FunctionConsoleView({
 
   const rawSend = () => {
     if (!rawValid) return;
-    void action.write({ contract, fn: "raw", data: rawData, value: BigInt(rawValue || "0") });
+    const value = BigInt(rawValue || "0");
+    const target = CONTRACT_LIST.find((c) => c.key === contract)!.address;
+    // Raw mode can reach selectors whose meaning is unknown; name the exact
+    // selector, target and value so nothing is sent on muscle memory alone.
+    if (
+      !window.confirm(
+        `Send raw calldata?\n\nTarget: ${target}\nSelector: ${rawHex.slice(0, 10)}\nNative value: ${value.toString()} wei\n\nThis selector is not in the recovered ABI. Its semantics were recovered from bytecode, not verified source. Continue?`,
+      )
+    ) {
+      return;
+    }
+    void action.write({ contract, fn: "raw", data: rawData, value });
   };
 
   return (
@@ -198,7 +216,7 @@ function FunctionConsoleView({
         verify their parameter semantics in the reverse-engineering files before sending.
       </div>
       <div className="grid gap-5 lg:grid-cols-[280px_1fr]">
-        <Card className="h-fit">
+        <Card className="h-fit min-w-0">
           <SectionTitle>Contracts</SectionTitle>
           <div className="space-y-1">
             {CONTRACT_LIST.map((item) => (
@@ -208,11 +226,11 @@ function FunctionConsoleView({
                 className={`w-full rounded-lg px-3 py-2 text-left text-sm transition ${contract === item.key ? "bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/30" : "text-ink-300 hover:bg-ink-800"}`}
               >
                 <div className="font-semibold">{item.short}</div>
-                <div className="mt-0.5 truncate text-[11px] text-ink-500">{item.role}</div>
+                <div className="mt-0.5 truncate text-xs text-ink-500">{item.role}</div>
               </button>
             ))}
           </div>
-          <div className="mt-4 border-t border-ink-800 pt-3 text-[11px] leading-5 text-ink-500">
+          <div className="mt-4 border-t border-ink-800 pt-3 text-xs leading-5 text-ink-500">
             {functions.length} functions · {abi.filter((i) => i.type === "event").length} events
           </div>
         </Card>
@@ -232,13 +250,13 @@ function FunctionConsoleView({
                 (their input types are unknown). Reads are safe; writes simulate first.
               </p>
               <Field label="Selector" hint="0x + 8 hex chars">
-                <input className="input mono" value={rawSelector} onChange={(e) => setRawSelector(e.target.value.trim())} placeholder="0x" spellCheck={false} />
+                <input className="input mono" value={rawSelector} onChange={(e) => setRawSelector(e.target.value.trim())} placeholder="0x" spellCheck={false} autoCapitalize="none" autoCorrect="off" />
               </Field>
               <Field label="Payload" hint="hex-encoded arguments (optional)">
-                <textarea className="input mono min-h-24" value={rawPayload} onChange={(e) => setRawPayload(e.target.value.replace(/\s/g, ""))} placeholder="0x…" spellCheck={false} />
+                <textarea className="input mono min-h-24" value={rawPayload} onChange={(e) => setRawPayload(e.target.value.replace(/\s/g, ""))} placeholder="0x…" spellCheck={false} autoCapitalize="none" autoCorrect="off" />
               </Field>
               <Field label="Native value (msg.value)" hint="optional · wei">
-                <input className="input" value={rawValue} onChange={(e) => setRawValue(e.target.value.replace(/\D/g, ""))} placeholder="0" />
+                <input className="input" value={rawValue} onChange={(e) => setRawValue(e.target.value.replace(/\D/g, ""))} placeholder="0" inputMode="numeric" autoCapitalize="none" autoCorrect="off" />
               </Field>
               <div className="flex flex-wrap gap-2">
                 <button className="btn btn-primary" onClick={() => void rawCall()} disabled={!client || !rawValid}>Run eth_call</button>
@@ -260,7 +278,7 @@ function FunctionConsoleView({
           <div className="grid gap-4 md:grid-cols-[1fr_auto]">
             <Field label="Function">
               <select
-                className="input font-mono text-xs"
+                className="input font-mono"
                 value={fn ? functionLabel(fn) : ""}
                 onChange={(e) => chooseFunction(e.target.value)}
               >
@@ -280,7 +298,7 @@ function FunctionConsoleView({
               <Row k="Selector" v={<span className="mono text-emerald-300">{selector}</span>} />
               <Row k="Function" v={<span className="mono text-xs">{fn.name}</span>} />
               <Row k="Mutability" v={fn.stateMutability} />
-              <Row k="Target" v={<span className="mono text-[11px]">{CONTRACT_LIST.find((c) => c.key === contract)!.address}</span>} />
+              <Row k="Target" v={<span className="mono text-xs">{CONTRACT_LIST.find((c) => c.key === contract)!.address}</span>} />
             </div>
           )}
 
@@ -294,7 +312,7 @@ function FunctionConsoleView({
                       <option value="true">true</option>
                     </select>
                   ) : (
-                    <input className="input" value={values[i] ?? ""} onChange={(e) => setValues((v) => v.map((x, j) => j === i ? e.target.value : x))} placeholder={input.type.startsWith("bytes") ? "0x…" : input.type === "address" ? zeroAddress : "0"} />
+                    <input className="input" value={values[i] ?? ""} onChange={(e) => setValues((v) => v.map((x, j) => j === i ? e.target.value : x))} placeholder={input.type.startsWith("bytes") ? "0x…" : input.type === "address" ? "0x… address" : "0"} spellCheck={false} autoCapitalize="none" autoCorrect="off" inputMode={input.type.startsWith("uint") || input.type.startsWith("int") ? "decimal" : undefined} />
                   )}
                 </Field>
               ))}
@@ -304,7 +322,7 @@ function FunctionConsoleView({
           {!isRead && fn && (
             <div className="mt-4 max-w-sm">
               <Field label="Native value (msg.value)" hint="optional · wei · ETH is Arbitrum One's gas token; all OBS/DAC/loan amounts use the OBS contracts">
-                <input className="input" value={ethValue} onChange={(e) => setEthValue(e.target.value.replace(/\D/g, ""))} placeholder="0" />
+                <input className="input" value={ethValue} onChange={(e) => setEthValue(e.target.value.replace(/\D/g, ""))} placeholder="0" inputMode="numeric" autoCapitalize="none" autoCorrect="off" />
               </Field>
             </div>
           )}

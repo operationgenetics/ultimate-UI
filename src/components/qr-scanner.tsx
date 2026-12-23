@@ -12,6 +12,7 @@ export function QrScanner({ onResult, onClose }: { onResult: (text: string) => v
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const onResultRef = useRef(onResult);
   const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     onResultRef.current = onResult;
@@ -23,6 +24,14 @@ export function QrScanner({ onResult, onClose }: { onResult: (text: string) => v
     let stopped = false;
     const canvas = document.createElement("canvas");
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    if (!ctx) {
+      // Without a 2D context every frame would decode nothing forever: fail
+      // loudly with a retry instead of looping the camera silently.
+      queueMicrotask(() =>
+        setError("Canvas 2D is not available in this browser, so the QR frames cannot be decoded."),
+      );
+      return;
+    }
 
     const tick = () => {
       if (stopped) return;
@@ -75,18 +84,34 @@ export function QrScanner({ onResult, onClose }: { onResult: (text: string) => v
       cancelAnimationFrame(raf);
       stream?.getTracks().forEach((t) => t.stop());
     };
-  }, []);
+  }, [attempt]);
 
   return (
     <div className="mt-3 rounded-xl border border-ink-700 bg-ink-950/60 p-3">
       <div className="flex items-center justify-between gap-2">
         <span className="label">Scan QR with camera</span>
-        <button type="button" className="text-xs text-ink-400 underline" onClick={onClose}>
+        <button
+          type="button"
+          className="inline-flex min-h-11 min-w-11 items-center justify-center text-xs text-ink-400 underline"
+          onClick={onClose}
+        >
           close
         </button>
       </div>
       {error ? (
-        <div className="mt-2 text-xs leading-5 text-red-300">{error}</div>
+        <div className="mt-2 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-xs leading-5 text-red-200">
+          <div>{error}</div>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm mt-2"
+            onClick={() => {
+              setError("");
+              setAttempt((a) => a + 1);
+            }}
+          >
+            Retry camera
+          </button>
+        </div>
       ) : (
         <video
           ref={videoRef}
@@ -95,7 +120,7 @@ export function QrScanner({ onResult, onClose }: { onResult: (text: string) => v
           playsInline
         />
       )}
-      <div className="mt-2 text-[11px] leading-5 text-ink-500">
+      <div className="mt-2 text-xs leading-5 text-ink-500">
         Point the camera at a wallet address or payment QR code.
       </div>
     </div>

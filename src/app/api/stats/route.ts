@@ -5,13 +5,14 @@ import { ensureFresh } from "@/lib/indexer";
 import { getDb } from "@/lib/db";
 import { decodeResult, encodeCall } from "@/lib/abi-utils";
 import { CONTRACTS } from "@/lib/contracts";
-import { apiError } from "@/lib/api-utils";
+import { apiError, rateLimit, withPublicHeaders } from "@/lib/api-utils";
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
     // Wait for a real request: SQLite + RPC must never run during prerender,
     // otherwise this response would be baked static with empty values.
     await connection();
+    rateLimit(request, "stats", 30);
     await ensureFresh(15_000);
     const db = getDb();
 
@@ -103,7 +104,7 @@ export async function GET() {
       name: CONTRACTS[p.contract as keyof typeof CONTRACTS]?.short ?? p.contract,
     }));
 
-    return NextResponse.json({
+    return withPublicHeaders(NextResponse.json({
       ok: true,
       liveReadsOk,
       blockNumber: blockNumber === null ? null : Number(blockNumber),
@@ -131,7 +132,7 @@ export async function GET() {
         daoSummaries,
       },
       votes: voteCount,
-    });
+    }));
   } catch (e) {
     return apiError(e);
   }

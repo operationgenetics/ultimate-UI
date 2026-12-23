@@ -2,7 +2,9 @@
 
 import {
   Children,
+  cloneElement,
   isValidElement,
+  useId,
   useRef,
   type KeyboardEvent,
   type ReactNode,
@@ -109,17 +111,31 @@ export function Field({
   hint?: ReactNode;
   children: ReactNode;
 }) {
+  // Wire the hint to a single control via aria-describedby so screen readers
+  // announce it with the field (group children keep the fieldset/legend path).
+  const hintId = useId();
+  const hintNode = hint ? (
+    <span id={hintId} className="text-xs text-ink-400">
+      {hint}
+    </span>
+  ) : null;
   const heading = (
     <>
       <span className="label">{label}</span>
-      {hint && <span className="text-[11px] text-ink-400">{hint}</span>}
+      {hintNode}
     </>
   );
   if (containsFormControl(children)) {
+    const control =
+      hint && isValidElement(children)
+        ? cloneElement(children as React.ReactElement<Record<string, unknown>>, {
+            "aria-describedby": hintId,
+          })
+        : children;
     return (
       <label className="block">
         <span className="mb-1.5 flex items-baseline justify-between gap-2">{heading}</span>
-        {children}
+        {control}
       </label>
     );
   }
@@ -136,8 +152,8 @@ export function Field({
 export function Row({ k, v }: { k: string; v: ReactNode }) {
   return (
     <div className="flex items-baseline justify-between gap-4 border-b border-ink-800/80 py-2 last:border-0">
-      <span className="text-sm text-ink-400">{k}</span>
-      <span className="mono text-right text-sm text-ink-50">{v}</span>
+      <span className="min-w-0 shrink-0 text-sm text-ink-400">{k}</span>
+      <span className="mono min-w-0 break-all text-right text-sm text-ink-50">{v}</span>
     </div>
   );
 }
@@ -218,7 +234,10 @@ export function ActionBanner({
           </a>
         )}
         {onReset && (
-          <button onClick={onReset} className="ml-auto text-xs underline opacity-70 hover:opacity-100">
+          <button
+            onClick={onReset}
+            className="ml-auto inline-flex min-h-11 min-w-11 items-center justify-center text-xs underline opacity-70 hover:opacity-100"
+          >
             dismiss
           </button>
         )}
@@ -291,7 +310,7 @@ export function Tabs({
               tabIndex={selected ? 0 : -1}
               onClick={() => onChange(t.id)}
               onKeyDown={onKeyDown}
-              className={`rounded-lg px-3.5 py-2 text-sm font-medium transition ${
+              className={`flex min-h-10 items-center rounded-lg px-3.5 py-2 text-sm font-medium transition ${
                 selected
                   ? "bg-ink-700 text-ink-50 shadow-[0_1px_0_rgb(255_255_255/0.05)_inset]"
                   : "text-ink-400 hover:text-ink-200"

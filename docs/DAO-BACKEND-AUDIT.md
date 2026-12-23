@@ -38,6 +38,10 @@ live Arbitrum One deployments and bytecode-level audits.
 
 **Fix**
 - Backend: update proposal status from `executeProposal`/project events.
+  **Done:** terminal lifecycle events (`ProposalExecuted`/`Finalized`/
+  `Canceled`/`Queued`/`TimedOut`/`Expired`) now update `proposals.status`
+  (guarded by `status_block` against out-of-order logs), with a one-time
+  reconcile of already-indexed events.
 - UI: describe bee as an open funding DAO instead of a joinable one (done).
 - Optional: document `Unresolved_9332b48f` argument order from decompilation.
 
@@ -226,23 +230,31 @@ live Arbitrum One deployments and bytecode-level audits.
 
 ## Applies to every DAO
 
-1. **Proposal status never changes** — rows are inserted as `open` and never
-   updated on finalize/execute/cancel. Fix in `src/lib/indexer.ts`.
+1. ~~**Proposal status never changes**~~ — **Fixed:** terminal lifecycle
+   events update `proposals.status`, guarded by `status_block` so an older log
+   cannot overwrite a newer state; existing rows are reconciled once from the
+   events table.
 2. **Governance layouts are inferred** (`src/lib/governance.ts`): id/actor from
    topics, support/weight from data words. No governance log has ever been
    emitted, so this cannot be validated yet; decode defensively until then.
-3. **`/api/sync` is unthrottled** without `INDEXER_SYNC_SECRET`; any caller can
-   trigger repeated 1M-block scans.
-4. **Double insert path**: logs that decode via ABI and match a governance
-   topic are inserted twice (deduped by UNIQUE indexes).
-5. **No `ingest()` test**; only the governance decoder is unit-tested.
+3. ~~**`/api/sync` is unthrottled**~~ — **Fixed:** fails closed (503) in
+   production without `INDEXER_SYNC_SECRET`, header-only secret with a
+   constant-time compare, and a hard-capped fixed-window rate limiter.
+4. ~~**Double insert path**~~ — **Fixed:** one branch per log, and the natural
+   key `(contract, proposal_id)` dedupes proposals that appear in several txs.
+5. ~~**No `ingest()` test**~~ — **Fixed:** `tests/ingest.test.mts` covers
+   transfers (both topic layouts), governance creation/vote, the status
+   lifecycle, idempotency, poison-log isolation and a failing block fetch.
 6. **Holder leaderboard** does a full-table scan per request (fine at current
-   scale).
+   scale). The aggregation itself is now exact SQLite integer limb math.
 7. **`ensureFresh` is capped at 100k blocks/request**, so a lagging backend
-   serves stale data until a backfill runs.
+   serves stale data until a backfill runs. A failed RPC is no longer retried
+   by every request (60s backoff), and requests never queue behind an
+   in-flight backfill.
 8. Deployment: SQLite needs a persistent disk; a fresh host needs
    `pnpm indexer` before serving; static exports have no API and need
-   `NEXT_PUBLIC_API_BASE_URL`.
+   `NEXT_PUBLIC_API_BASE_URL`. In production the server also runs a bounded
+   background sync every 5 min (`INDEXER_AUTO_SYNC=0` to disable).
 
 ---
 

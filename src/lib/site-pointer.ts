@@ -38,8 +38,13 @@ export const SITE_POINTER_ABI = [
   },
 ] as const;
 
-/** Address of the deployed SitePointer; unset means the card is hidden. */
+/** Address of the deployed SitePointer; unset/invalid means the card is hidden. */
 export function getSitePointerAddress(): Address | undefined {
   const a = process.env.NEXT_PUBLIC_SITE_POINTER_ADDRESS?.trim();
-  return a ? (a as Address) : undefined;
+  if (!a) return undefined;
+  if (!/^0x[0-9a-fA-F]{40}$/.test(a)) {
+    console.warn(`[site-pointer] ignoring invalid NEXT_PUBLIC_SITE_POINTER_ADDRESS="${a}"`);
+    return undefined;
+  }
+  return a as Address;
 }

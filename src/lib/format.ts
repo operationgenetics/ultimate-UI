@@ -3,6 +3,20 @@ import { formatUnits } from "viem";
 export const shortAddr = (a?: string, size = 4) =>
   a ? `${a.slice(0, 2 + size)}…${a.slice(-size)}` : "—";
 
+/**
+ * Normalize a typed decimal amount. A comma is the decimal mark in many
+ * locales, so it is never simply deleted (that turns "1,5" into 15, a 10x
+ * amount): a single comma with no dot becomes a dot. Anything ambiguous
+ * (several commas, or both marks) is left as-is so the caller's parseUnits
+ * rejects it with a visible "invalid amount" hint instead of guessing.
+ */
+export const normalizeAmountInput = (raw: string): string => {
+  const kept = raw.replace(/[^0-9.,]/g, "");
+  if (!kept.includes(",")) return kept;
+  const singleComma = kept.indexOf(",") === kept.lastIndexOf(",");
+  return singleComma && !kept.includes(".") ? kept.replace(",", ".") : kept;
+};
+
 export const isAddress = (a?: string) => /^0x[0-9a-fA-F]{40}$/.test(a ?? "");
 
 /** Format a bigint token amount with the given decimals. */

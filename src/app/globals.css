@@ -61,10 +61,21 @@ body {
   }
 }
 
+/* Decorative next/image fill images must never capture taps. Their wrapper
+   provides the layout, but before the stylesheet applies (slow load) a fill
+   image is an absolutely-positioned viewport-sized overlay that swallowed
+   header clicks. Links/buttons around them still receive the click. */
+img[data-nimg="fill"] {
+  pointer-events: none;
+}
+
 body {
   color: var(--foreground);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+  /* Safety net: a stray wide mono string must scroll its own panel, never the
+     page. `clip` (unlike hidden) does not break position: sticky. */
+  overflow-x: clip;
 }
 
 h1,
@@ -77,8 +88,16 @@ h2 {
   color: #001208;
 }
 
-/* ---------- primitives ---------- */
+/* ---------- primitives ----------
+   These live in @layer components so Tailwind utilities (e.g. `hidden`,
+   `min-h-10`, font sizes) can override them: unlayered CSS always beats
+   @layer utilities, which previously made `.chip.hidden` unhideable and
+   broke responsive header sizing on small screens. */
+@layer components {
 .panel {
+  /* Grid items size to min-content by default (min-width:auto), which let
+     wide mono strings stretch panels past the viewport on phones. */
+  min-width: 0;
   background: linear-gradient(180deg, rgb(6 32 20 / 0.92), rgb(2 12 7 / 0.94));
   border: 1px solid rgb(0 255 136 / 0.14);
   border-radius: 1rem;
@@ -104,7 +123,7 @@ h2 {
 }
 
 .label {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: #7fb397;
@@ -137,10 +156,16 @@ h2 {
   color: #6f9a83;
 }
 
-/* 16px keeps iOS from zooming the viewport when an input is focused. */
+/* 16px keeps iOS from zooming the viewport when an input is focused.
+   44px is the minimum comfortable touch target (inputs were ~41px tall). */
 @media (max-width: 640px) {
   .input {
     font-size: 1rem;
+    min-height: 44px;
+  }
+  .btn,
+  .btn-sm {
+    min-height: 44px;
   }
 }
 
@@ -201,9 +226,10 @@ h2 {
   filter: brightness(1.08);
 }
 .btn-sm {
-  padding: 0.375rem 0.75rem;
+  padding: 0.5rem 0.75rem;
   font-size: 0.8125rem;
   border-radius: 0.625rem;
+  min-height: 40px;
 }
 
 /* ---------- chips / badges ---------- */
@@ -213,7 +239,7 @@ h2 {
   gap: 0.375rem;
   border-radius: 999px;
   padding: 0.1875rem 0.625rem;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -248,6 +274,23 @@ h2 {
   background: rgb(139 92 246 / 0.12);
 }
 
+/* Chips used as links/buttons are tap targets: full height on phones. */
+@media (max-width: 640px) {
+  a.chip,
+  button.chip {
+    min-height: 44px;
+    align-items: center;
+  }
+}
+
+/* Horizontally scrolling chip/nav strips: drag/swipe with no chunky bar. */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 /* ---------- tables ---------- */
 .table {
   width: 100%;
@@ -258,7 +301,7 @@ h2 {
   text-align: left;
   padding: 0.625rem 0.75rem;
   color: #7fb397;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.1em;
   font-weight: 600;
@@ -289,6 +332,8 @@ h2 {
   animation: shimmer 1.4s infinite;
   border-radius: 0.5rem;
 }
+}
+
 @keyframes shimmer {
   0% { background-position: 200% 0; }
   100% { background-position: -200% 0; }
@@ -319,6 +364,7 @@ h2 {
 
 a:focus-visible,
 button:focus-visible,
+summary:focus-visible,
 [role="tab"]:focus-visible {
   outline: 2px solid var(--color-emerald-400);
   outline-offset: 2px;

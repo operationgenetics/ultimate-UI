@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Lint + typecheck
+        run: pnpm lint
+      - name: Offline tests
+        run: |
+          pnpm test:db
+          pnpm test:gov
+          pnpm test:qr
+          pnpm test:wots
+          pnpm test:ingest
+      - name: Production build (server)
+        run: pnpm build
+      - name: Static export build (IPFS, relativized)
+        run: pnpm build:ipfs
+      - name: Verify path-gateway export
+        run: pnpm verify:gateway
+      - name: Pin dry run (offline)
+        run: pnpm pin:ipfs --dry-run

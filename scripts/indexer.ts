@@ -20,16 +20,49 @@ async function pass() {
     `[indexer] cursor ${r.cursor} / head ${r.latest} · scanned ${r.scanned} blocks · ${r.logs} new events · ${r.durationMs}ms`,
   );
   const skipped = getMeta("skippedRanges");
-  if (skipped) console.warn(`[indexer] skipped ranges recorded: ${skipped}`);
+  if (skipped && skipped !== "[]") console.warn(`[indexer] skipped ranges recorded: ${skipped}`);
   return r;
+}
+
+/** Retry transient RPC/database errors with linear backoff. */
+async function passWithRetry(attempts = 3) {
+  let lastError;
+  for (let i = 1; i <= attempts; i++) {
+    try {
+      return await pass();
+    } catch (e) {
+      lastError = e;
+      if (i === attempts) break;
+      const delay = 2000 * i;
+      console.warn(
+        `[indexer] pass failed (attempt ${i}/${attempts}), retrying in ${delay}ms:`,
+        String((e as Error).message ?? e).slice(0, 200),
+      );
+      await new Promise((res) => setTimeout(res, delay));
+    }
+  }
+  throw lastError;
 }
 
 async function main() {
   console.log(`[indexer] backfill start${watch ? " (watch mode)" : ""}`);
   if (!watch) {
     for (;;) {
-      const r = await pass();
+      const r = await passWithRetry();
       if (r.cursor >= r.latest) break;
+    }
+    // One more pass at the head: the while loop scans nothing, but a pass also
+    // replays any range the RPC refused during the backfill.
+    await passWithRetry();
+    const skipped = JSON.parse(getMeta("skippedRanges") ?? "[]") as unknown[];
+    if (skipped.length) {
+      // Exit non-zero: the API would serve an index with holes, and a cron
+      // treating exit 0 as "done" would never retry them.
+      console.error(
+        `[indexer] backfill finished with ${skipped.length} unreachable range(s) - rerun to retry them`,
+      );
+      process.exitCode = 2;
+      return;
     }
     console.log("[indexer] backfill complete");
     return;

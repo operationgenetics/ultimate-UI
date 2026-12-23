@@ -9,7 +9,8 @@ import {
   parseUnits,
   type Hex,
 } from "viem";
-import { useAccount, usePublicClient } from "wagmi";
+import { usePublicClient } from "wagmi";
+import { useHydratedAccount as useAccount } from "@/lib/use-hydrated-account";
 import {
   ActionBanner,
   Card,
@@ -24,7 +25,7 @@ import {
 import { ObsTokenImage } from "@/components/token-images";
 import { CONTRACTS } from "@/lib/contracts";
 import { useAction, useRead, useReadMany } from "@/lib/hooks";
-import { fmt, pct, shortAddr } from "@/lib/format";
+import { fmt, normalizeAmountInput, pct, shortAddr } from "@/lib/format";
 import { erc20Abi } from "@/lib/external";
 import {
   loanKeyMaster,
@@ -104,6 +105,32 @@ const dateOf = (secs?: bigint) =>
 const TERM_LABELS = ["30 days", "90 days", "1 year", "10 years"] as const;
 
 /**
+ * Per-account signing queue. WOTS+ keys are one-time: two concurrent actions
+ * that read the same on-chain nonce would sign with the same key. Each call
+ * chains onto the previous one for the same account (regardless of which panel
+ * or hook instance started it), so only one action signs at a time.
+ */
+const signQueue = new Map<string, Promise<unknown>>();
+
+function withSignLock<T>(account: string, task: () => Promise<T>): Promise<T> {
+  const key = account.toLowerCase();
+  const prev = signQueue.get(key) ?? Promise.resolve();
+  const run = prev.then(task, task);
+  // Store a never-rejecting tail: a stored rejected promise would surface as
+  // an unhandled rejection and poison the next caller's chain.
+  const tail = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  signQueue.set(key, tail);
+  void tail.then(() => {
+    // Drop settled queues so the map does not grow with every account seen.
+    if (signQueue.get(key) === tail) signQueue.delete(key);
+  });
+  return run;
+}
+
+/**
  * Browser-side WOTS+ signer for loan actions.
  *
  * The loan contract's value-moving entry points (stake, unstake,
@@ -115,6 +142,10 @@ const TERM_LABELS = ["30 days", "90 days", "1 year", "10 years"] as const;
  * call before anything is broadcast. The digest and seed are read from
  * the contract itself (pqcDigest/pqcSeed views) so we sign exactly what
  * the contract will verify.
+ *
+ * Signing is serialized per account and the nonce is re-read inside the
+ * critical section: a queued action signs with the nonce that is current
+ * when it runs, never one observed before it waited.
  */
 function useLoanSigner() {
   const { address } = useAccount();
@@ -122,45 +153,50 @@ function useLoanSigner() {
   return async (action: string, arg1: bigint, arg2: bigint) => {
     if (!address) throw new Error("Connect a wallet first.");
     if (!client) throw new Error("RPC client unavailable.");
-    const nonce = await client.readContract({
-      address: LOAN,
-      abi: loanReadAbi,
-      functionName: "pqcNonce",
-      args: [address],
+    const account = address;
+    const rpc = client;
+    return withSignLock(account, async () => {
+      // Re-read the nonce immediately before deriving the one-time key.
+      const nonce = await rpc.readContract({
+        address: LOAN,
+        abi: loanReadAbi,
+        functionName: "pqcNonce",
+        args: [account],
+      });
+      const root = loanKeyMaster(account, Number(nonce));
+      const nextPkHash = loanPkHashFor(account, LOAN, Number(nonce) + 1);
+      let digest: Bytes32;
+      try {
+        digest = await rpc.readContract({
+          address: LOAN,
+          abi: loanReadAbi,
+          functionName: "pqcDigest",
+          args: [account, action, arg1, arg2, nextPkHash],
+        });
+      } catch {
+        digest = loanPqcDigest({
+          user: account,
+          loanAddress: LOAN,
+          action,
+          arg1,
+          arg2,
+          nonce,
+          nextPkHash,
+        });
+      }
+      let seed: Bytes32;
+      try {
+        seed = await rpc.readContract({
+          address: LOAN,
+          abi: loanReadAbi,
+          functionName: "pqcSeed",
+          args: [account],
+        });
+      } catch {
+        seed = loanPqcSeed(account, LOAN);
+      }
+      return { nextPkHash, sig: sign(digest, root, seed) };
     });
-    const root = loanKeyMaster(address, Number(nonce));
-    const nextPkHash = loanPkHashFor(address, LOAN, Number(nonce) + 1);
-    let digest: Bytes32;
-    try {
-      digest = await client.readContract({
-        address: LOAN,
-        abi: loanReadAbi,
-        functionName: "pqcDigest",
-        args: [address, action, arg1, arg2, nextPkHash],
-      });
-    } catch {
-      digest = loanPqcDigest({
-        user: address,
-        loanAddress: LOAN,
-        action,
-        arg1,
-        arg2,
-        nonce,
-        nextPkHash,
-      });
-    }
-    let seed: Bytes32;
-    try {
-      seed = await client.readContract({
-        address: LOAN,
-        abi: loanReadAbi,
-        functionName: "pqcSeed",
-        args: [address],
-      });
-    } catch {
-      seed = loanPqcSeed(address, LOAN);
-    }
-    return { nextPkHash, sig: sign(digest, root, seed) };
   };
 }
 
@@ -235,11 +271,13 @@ function PqcCard() {
         PQC enrollment
       </SectionTitle>
       <p className="text-sm leading-6 text-ink-400">
-        Enrolled wallets attach a one-time WOTS+ signature to every loan action. The key
-        chain is derived deterministically from your wallet address (consistency, not
-        secrecy: anyone can recompute it), so this page signs locally with no seed phrase
-        or stored secret. Each action rotates to the next key. The contract enforces the
-        signature; it is an extra check on top of your wallet signature, not a replacement.
+        Enrolled wallets attach a one-time WOTS+ signature to every loan action. The WOTS+
+        chain is derived deterministically from your public wallet address (consistency,
+        not secrecy: anyone can recompute it), so this page signs locally with no seed
+        phrase or stored secret. Each action rotates to the next key. The contract enforces
+        the signature, but it is an attestation/consistency check on top of your wallet
+        signature — not independent quantum-resistant protection, and not a replacement
+        for your wallet signature.
       </p>
       <div className="mt-3">
         <Row k="Enrolled" v={enrolled ? <span className="text-emerald-300">Yes</span> : <span className="text-amber-300">No — enroll to transact</span>} />
@@ -303,7 +341,7 @@ function AmountInput({
         <input
           className="input pr-14"
           value={value}
-          onChange={(e) => onChange(e.target.value.replace(/[^0-9.]/g, ""))}
+          onChange={(e) => onChange(normalizeAmountInput(e.target.value))}
           placeholder="0.0"
           inputMode="decimal"
         />
@@ -490,8 +528,12 @@ function BorrowPanel() {
   const [busy, setBusy] = useState(false);
   const [signError, setSignError] = useState<string | undefined>();
 
-  const { data: score } = useRead<bigint>("loan", "creditScore", [address ?? LOAN]);
-  const { data: ceiling } = useRead<bigint>("loan", "scoreLtvCeiling", [address ?? LOAN]);
+  const { data: score } = useRead<bigint>("loan", "creditScore", [address ?? LOAN], {
+    enabled: !!address,
+  });
+  const { data: ceiling } = useRead<bigint>("loan", "scoreLtvCeiling", [address ?? LOAN], {
+    enabled: !!address,
+  });
   const { data: rate } = useRead<bigint>("loan", "annualRateFor", [score ?? 0n, term], {
     enabled: score !== undefined && score !== null,
     staleTime: 3_000,
@@ -507,8 +549,8 @@ function BorrowPanel() {
   // (e.g. UtilizationTooHigh) and returns empty data when every gate passes.
   const gatesEnabled = !!address && (amt > 0n || coll > 0n);
   const {
-    data: gates,
     error: gatesError,
+    isFetching: gatesFetching,
   } = useRead<unknown>("loan", "previewLoanGates", [address ?? LOAN, amt, coll], {
     enabled: gatesEnabled,
     staleTime: 3_000,
@@ -561,8 +603,11 @@ function BorrowPanel() {
           </select>
         </Field>
         <div className="rounded-xl border border-ink-800 bg-ink-950/40 p-3">
-          <Row k="Your credit score" v={score !== undefined && score !== null ? String(score) : "—"} />
-          <Row k="Your LTV ceiling" v={pct(ceiling as bigint)} />
+          <Row
+            k="Your credit score"
+            v={!address ? "Connect a wallet" : score !== undefined && score !== null ? String(score) : "—"}
+          />
+          <Row k="Your LTV ceiling" v={!address ? "Connect a wallet" : pct(ceiling as bigint)} />
           <Row k="Rate for this term" v={`${pct(rate as bigint)} / year`} />
           <Row k="Loan-to-value" v={ltv !== undefined ? `${ltv.toFixed(2)}%` : "—"} />
           <Row k="Max borrow at ceiling" v={maxAmt ? `${fmt(maxAmt, 18, 4)} OBS` : "—"} />
@@ -589,10 +634,12 @@ function BorrowPanel() {
                 "Enter amount or collateral"
               ) : gatesError ? (
                 <span className="text-amber-300">{describeGateError(gatesError)}</span>
-              ) : gates === null ? (
-                <span className="text-emerald-300">All gates pass</span>
-              ) : (
+              ) : gatesFetching ? (
                 "checking…"
+              ) : (
+                // previewLoanGates has no recorded outputs, so a successful
+                // (empty) return resolves undefined, never null.
+                <span className="text-emerald-300">All gates pass</span>
               )
             }
           />
@@ -677,8 +724,8 @@ function RepayPanel() {
       <SectionTitle right={<span className="chip chip-ok">repay</span>}>Repay principal &amp; interest</SectionTitle>
       <div className="space-y-4">
         <div className="rounded-xl border border-ink-800 bg-ink-950/40 p-3">
-          <Row k="Principal owed" v={`${fmt(owedPrincipal, 18, 4)} OBS`} />
-          <Row k="Interest owed" v={`${fmt(owedInterest, 18, 4)} OBS`} />
+          <Row k="Principal owed" v={address ? `${fmt(owedPrincipal, 18, 4)} OBS` : "Connect a wallet"} />
+          <Row k="Interest owed" v={address ? `${fmt(owedInterest, 18, 4)} OBS` : "Connect a wallet"} />
         </div>
         <div className="space-y-2">
           <AmountInput label="Principal to repay" value={principal} onChange={setPrincipal} />
@@ -732,18 +779,24 @@ function RepayPanel() {
 function PositionCard() {
   const { address } = useAccount();
   const who = address ?? LOAN;
-  const { data, error: positionError } = useReadMany("loan", [
-    { fn: "creditScore", args: [who] },
-    { fn: "onChainScore", args: [who] },
-    { fn: "scoreLtvCeiling", args: [who] },
-    { fn: "shares", args: [who] },
-    { fn: "balanceOfAssets", args: [who] },
-    { fn: "debtOf", args: [who] },
-    { fn: "loans", args: [who] },
-    { fn: "isLiquidatable", args: [who] },
-    { fn: "earnedScore", args: [who] },
-    { fn: "fullRepayments", args: [who] },
-  ]);
+  const { data, error: positionError } = useReadMany(
+    "loan",
+    [
+      { fn: "creditScore", args: [who] },
+      { fn: "onChainScore", args: [who] },
+      { fn: "scoreLtvCeiling", args: [who] },
+      { fn: "shares", args: [who] },
+      { fn: "balanceOfAssets", args: [who] },
+      { fn: "debtOf", args: [who] },
+      { fn: "loans", args: [who] },
+      { fn: "isLiquidatable", args: [who] },
+      { fn: "earnedScore", args: [who] },
+      { fn: "fullRepayments", args: [who] },
+    ],
+    // Every read here is "your" position: without a wallet the placeholder
+    // address would be shown as the visitor's.
+    { enabled: !!address },
+  );
   const debt = Array.isArray(data?.debtOf) ? (data.debtOf as [bigint, bigint]) : undefined;
   const loan = Array.isArray(data?.loans) ? (data.loans as unknown[]) : undefined;
   const liq = Array.isArray(data?.isLiquidatable) ? (data.isLiquidatable as [boolean, string]) : undefined;
@@ -751,33 +804,38 @@ function PositionCard() {
   return (
     <Card>
       <SectionTitle right={<span className="chip">your position</span>}>Your position</SectionTitle>
-      <Row k="Credit score" v={data?.creditScore !== undefined ? String(data.creditScore) : "—"} />
-      <Row k="On-chain score" v={data?.onChainScore !== undefined ? String(data.onChainScore) : "—"} />
-      <Row k="Earned score / full repayments" v={`${data?.earnedScore ?? "—"} / ${data?.fullRepayments ?? "—"}`} />
-      <Row k="LTV ceiling" v={pct(data?.scoreLtvCeiling as bigint)} />
-      <Row k="Staking shares" v={`${fmt(data?.shares as bigint, 18, 4)} SH`} />
-      <Row k="Staked assets" v={`${fmt(data?.balanceOfAssets as bigint, 18, 4)} OBS`} />
-      <Row k="Debt (principal + interest)" v={debt ? `${fmt(debt[0], 18, 4)} + ${fmt(debt[1], 18, 4)} OBS` : "—"} />
-      {hasLoan && loan && (
+      {!address ? (
+        <p className="text-sm leading-6 text-ink-400">Connect a wallet to see your position.</p>
+      ) : (
         <>
-          <Row k="Collateral locked" v={`${fmt(loan[1] as bigint, 18, 4)} OBS`} />
-          <Row k="Loan rate" v={`${pct(loan[6] as bigint)} / year`} />
-          <Row k="Origination LTV" v={pct(loan[7] as bigint)} />
-          <Row k="Maturity" v={dateOf(loan[5] as bigint)} />
-          <Row k="Term" v={TERM_LABELS[Number(loan[10])] ?? String(loan[10])} />
-          <Row k="Top-tier loan" v={loan[11] ? "Yes" : "No"} />
+          <Row k="Credit score" v={data?.creditScore !== undefined ? String(data.creditScore) : "—"} />
+          <Row k="On-chain score" v={data?.onChainScore !== undefined ? String(data.onChainScore) : "—"} />
+          <Row k="Earned score / full repayments" v={`${data?.earnedScore ?? "—"} / ${data?.fullRepayments ?? "—"}`} />
+          <Row k="LTV ceiling" v={pct(data?.scoreLtvCeiling as bigint)} />
+          <Row k="Staking shares" v={`${fmt(data?.shares as bigint, 18, 4)} SH`} />
+          <Row k="Staked assets" v={`${fmt(data?.balanceOfAssets as bigint, 18, 4)} OBS`} />
+          <Row k="Debt (principal + interest)" v={debt ? `${fmt(debt[0], 18, 4)} + ${fmt(debt[1], 18, 4)} OBS` : "—"} />
+          {hasLoan && loan && (
+            <>
+              <Row k="Collateral locked" v={`${fmt(loan[1] as bigint, 18, 4)} OBS`} />
+              <Row k="Loan rate" v={`${pct(loan[6] as bigint)} / year`} />
+              <Row k="Origination LTV" v={pct(loan[7] as bigint)} />
+              <Row k="Maturity" v={dateOf(loan[5] as bigint)} />
+              <Row k="Term" v={TERM_LABELS[Number(loan[10])] ?? String(loan[10])} />
+              <Row k="Top-tier loan" v={loan[11] ? "Yes" : "No"} />
+            </>
+          )}
+          <Row
+            k="Liquidatable"
+            v={liq ? (liq[0] ? <span className="text-red-300">Yes — {liq[1]}</span> : <span className="text-emerald-300">No</span>) : "—"}
+          />
+          {positionError && (
+            <p className="mt-2 text-xs text-red-300">
+              Could not read your position: {positionError.message.split("\n")[0]}
+            </p>
+          )}
         </>
       )}
-      <Row
-        k="Liquidatable"
-        v={liq ? (liq[0] ? <span className="text-red-300">Yes — {liq[1]}</span> : <span className="text-emerald-300">No</span>) : "—"}
-      />
-      {positionError && (
-        <p className="mt-2 text-xs text-red-300">
-          Could not read your position: {positionError.message.split("\n")[0]}
-        </p>
-      )}
-      {!address && <p className="mt-2 text-xs text-ink-500">Connect a wallet to see your position.</p>}
     </Card>
   );
 }
@@ -842,7 +900,7 @@ function MarketOps() {
       </p>
       <div className="mt-4 space-y-3">
         <Field label="Account" hint="defaults to your wallet">
-          <input className="input" value={target} onChange={(e) => setTarget(e.target.value.trim())} placeholder={address ?? "0x…"} spellCheck={false} />
+          <input className="input" value={target} onChange={(e) => setTarget(e.target.value.trim())} placeholder={address ?? "0x…"} spellCheck={false} autoCapitalize="none" autoCorrect="off" />
         </Field>
         {target && !valid && (
           <p className="text-xs text-red-300">That is not a valid address (0x + 40 hex chars) — actions are disabled.</p>
@@ -929,16 +987,18 @@ export default function LoansPage() {
         <Stat label="Principal out" value={fmt(data?.totalPrincipalOut as bigint, 18, 2)} sub="Borrowed across pool" />
       </StatGrid>
 
+      {/* Enrollment first: every panel below is gated on it, so a first-time
+          visitor must meet the enroll button before the disabled panels. */}
+      <div className="mt-5 grid gap-5 lg:grid-cols-2">
+        <PqcCard />
+        <PositionCard />
+      </div>
+
       <div className="mt-5 grid gap-5 lg:grid-cols-2">
         <StakePanel />
         <UnstakePanel />
         <BorrowPanel />
         <RepayPanel />
-      </div>
-
-      <div className="mt-5 grid gap-5 lg:grid-cols-2">
-        <PqcCard />
-        <PositionCard />
         <RiskCard />
         <MarketOps />
       </div>
@@ -950,11 +1010,13 @@ export default function LoansPage() {
         </div>
       )}
       <div className="mt-6 rounded-xl border border-ink-700/70 bg-ink-900/50 p-4 text-xs leading-5 text-ink-400">
-        Signing note: the deployed design derives each WOTS key deterministically from the
-        wallet address, and the contract checks the signature against your enrolled key
-        commitment. The signature must match the current key in that chain, but because the
-        chain is derived from the public address it does not prove secret-key possession on
-        its own; treat enrollment as the permanent opt-in it is. Every write is simulated first — if a
+        Signing note: the deployed design derives each WOTS+ key deterministically from the
+        public wallet address, and the contract checks the signature against your enrolled
+        key commitment. The signature must match the current key in that chain, but because
+        the chain is derived from the public address it does not prove secret-key possession
+        on its own and is not independent quantum-resistant protection: it is an
+        attestation/consistency check layered on top of your wallet signature. Treat
+        enrollment as the permanent opt-in it is. Every write is simulated first — if a
         signature or gate fails, the transaction is blocked before your wallet is asked to send.
       </div>
     </div>

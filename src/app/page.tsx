@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useMemo } from "react";
-import { useAccount, useBlockNumber, useChainId } from "wagmi";
+import { useBlockNumber } from "wagmi";
+import { useHydratedAccount as useAccount } from "@/lib/use-hydrated-account";
 import { DAOS } from "@/lib/contracts";
 import { useRead, useReadMany } from "@/lib/hooks";
 import { fmt, shortAddr } from "@/lib/format";
@@ -22,9 +23,11 @@ import { ObsTokenImage, TokenPair } from "@/components/token-images";
 const NO_WALLET = "0x0000000000000000000000000000000000000001" as const;
 
 function NetworkBanner() {
-  const chainId = useChainId();
+  // Actual wallet chain (useChainId mirrors the wagmi config chain). When the
+  // wallet is connected on the wrong network the global WrongChainBanner in
+  // the header already offers the switch — don't duplicate it here.
   const { isConnected } = useAccount();
-  if (chainId === 42161 && isConnected) return null;
+  if (isConnected) return null;
   return (
     <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
       <span>
@@ -44,7 +47,9 @@ function TokenSnapshot() {
   const { data: supply } = useRead<bigint>("obs", "totalSupply");
   const { data: price } = useRead<bigint>("obs", "currentPrice");
   const { data: reserve } = useRead<bigint>("obs", "daiReserve");
-  const { data: votes } = useRead<bigint>("obs", "getVotes", [address ?? NO_WALLET]);
+  const { data: votes } = useRead<bigint>("obs", "getVotes", [address ?? NO_WALLET], {
+    enabled: !!address,
+  });
   const { data: remaining } = useRead<bigint>("obs", "remainingMintable");
 
   return (
@@ -58,24 +63,24 @@ function TokenSnapshot() {
             <h2 className="mt-1 text-xl font-bold">{name ?? "Obscura"} <span className="text-emerald-300">{symbol ?? "OBS"}</span></h2>
           </div>
         </div>
-        <span className="chip chip-ok">Live</span>
+        <span className="chip">On-chain reads</span>
       </div>
       <div className="relative mt-7 grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4">
-        <div>
+        <div className="min-w-0">
           <div className="label">Spot price</div>
-          <div className="mono mt-1 text-lg text-ink-50">{fmt(price, 18, 8)} <span className="text-xs text-ink-400">DAI</span></div>
+          <div className="mono mt-1 break-all text-base text-ink-50 sm:text-lg">{fmt(price, 18, 8)} <span className="text-xs text-ink-400">DAI</span></div>
         </div>
-        <div>
+        <div className="min-w-0">
           <div className="label">Supply</div>
-          <div className="mono mt-1 text-lg text-ink-50">{fmt(supply, 18, 2)}</div>
+          <div className="mono mt-1 break-all text-base text-ink-50 sm:text-lg">{fmt(supply, 18, 2)}</div>
         </div>
-        <div>
+        <div className="min-w-0">
           <div className="label">DAI reserve</div>
-          <div className="mono mt-1 text-lg text-ink-50">{fmt(reserve, 18, 2)}</div>
+          <div className="mono mt-1 break-all text-base text-ink-50 sm:text-lg">{fmt(reserve, 18, 2)}</div>
         </div>
-        <div>
+        <div className="min-w-0">
           <div className="label">Your voting power</div>
-          <div className="mono mt-1 text-lg text-violet-300">{fmt(votes, 18, 2)}</div>
+          <div className="mono mt-1 break-all text-base text-violet-300 sm:text-lg">{address ? fmt(votes, 18, 2) : "Connect a wallet"}</div>
         </div>
       </div>
       <div className="relative mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-ink-700/70 pt-4">
@@ -132,7 +137,7 @@ function DaoPulseCard({
   return (
     <Link
       href={`/daos/${dao.key}`}
-      className="group flex items-center justify-between rounded-xl border border-ink-800 bg-ink-900/60 p-3 transition hover:border-emerald-500/40 hover:bg-ink-800/80"
+      className="group flex min-w-0 items-center justify-between rounded-xl border border-ink-800 bg-ink-900/60 p-3 transition hover:border-emerald-500/40 hover:bg-ink-800/80"
     >
       <div className="flex min-w-0 items-center gap-3">
         <TokenPair size={34} />
@@ -147,7 +152,7 @@ function DaoPulseCard({
         ) : (
           <div className="mono text-sm text-ink-50">{typeof first === "bigint" ? first.toString() : "—"}</div>
         )}
-        <div className="text-[10px] text-ink-400">{calls[0].fn.replace(/^get/, "").replace(/Count$/, "")}</div>
+        <div className="text-xs text-ink-400">{calls[0].fn.replace(/^get/, "").replace(/Count$/, "")}</div>
       </div>
       <span className="ml-3 text-ink-600 transition group-hover:translate-x-0.5 group-hover:text-emerald-400">›</span>
     </Link>
@@ -235,7 +240,7 @@ export default function Home() {
         title={
           <span className="flex flex-wrap items-center gap-3">
             <span>Command center</span>
-            <span className="chip chip-ok">Live protocol</span>
+            <span className="chip">Arbitrum One</span>
           </span>
         }
         subtitle="A transparent operating layer for OBS, community treasuries, post-quantum payments and monthly DAO decisions."
@@ -286,7 +291,7 @@ export default function Home() {
       <StatGrid>
         <Stat label="OBS supply" value={fmt(stats?.totalSupply as bigint, 18, 0)} sub={`${capProgress.toFixed(2)}% of cap`} tone="ok" />
         <Stat label="OBS price" value={`${fmt(stats?.currentPrice as bigint, 18, 7)} DAI`} sub="Bonding curve quote" tone="violet" />
-        <Stat label="DAOs online" value={`${DAOS.length} / ${DAOS.length}`} sub="Treasuries + governance" tone="ok" />
+        <Stat label="DAO deployments" value={String(DAOS.length)} sub="Treasuries + governance" />
         <Stat label="Chain" value="42161" sub="Arbitrum One" tone="warn" />
       </StatGrid>
 

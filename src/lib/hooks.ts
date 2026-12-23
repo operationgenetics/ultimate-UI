@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState } from "react";
 import { useQuery, useQueryClient, type UseQueryOptions } from "@tanstack/react-query";
 import {
   useAccount,
-  useChainId,
   usePublicClient,
   useSendTransaction,
   useWaitForTransactionReceipt,
@@ -59,20 +58,28 @@ export function useReadMany<T extends Record<string, unknown>>(
     enabled: !!client,
     queryFn: async () => {
       const out: Record<string, unknown> = {};
+      const failures: string[] = [];
       await Promise.all(
         calls.map(async (c) => {
           try {
             const res = await client!.call({ to, data: encodeCall(contract, c.fn, c.args ?? []) });
+            // Empty return words stay undefined: "no value" is not an error.
             out[c.fn] = res.data
               ? decodeResult(contract, c.fn, res.data as Hex)
               : undefined;
-          } catch {
-            // A failed call must never masquerade as data: consumers do bigint
-            // arithmetic and would crash on an object.
-            out[c.fn] = undefined;
+          } catch (callError) {
+            // Swallowing this left useQuery.error unset, so every error banner
+            // was dead and a failed read looked like empty data. Collect and
+            // throw instead: callers can finally tell failure from "no value".
+            failures.push(
+              `${c.fn}: ${extractRevert((callError as Error)?.message ?? String(callError))}`,
+            );
           }
         }),
       );
+      if (failures.length > 0) {
+        throw new Error(`Contract read failed — ${failures.join("; ")}`);
+      }
       return out as T;
     },
     ...options,
@@ -108,15 +115,21 @@ export interface ActionState {
  */
 export function useAction(): ActionState {
   const client = usePublicClient();
-  const chainId = useChainId();
-  const { address, isConnected } = useAccount();
+  // The wallet's ACTUAL chain. useChainId() mirrors config.state.chainId, which
+  // stays at the configured chain (42161) when the wallet is on a chain that is
+  // not in config.chains (only Arbitrum is), so a guard on it could never fire.
+  const { address, chainId, isConnected } = useAccount();
   const { sendTransactionAsync } = useSendTransaction();
   const queryClient = useQueryClient();
   const [hash, setHash] = useState<Hex | undefined>();
   const [error, setError] = useState<string | undefined>();
   const [isPending, setPending] = useState(false);
 
-  const { data: receipt, isLoading: isConfirming } = useWaitForTransactionReceipt({
+  const {
+    data: receipt,
+    isLoading: isConfirming,
+    error: receiptQueryError,
+  } = useWaitForTransactionReceipt({
     hash,
     query: { enabled: !!hash },
   });
@@ -151,8 +164,9 @@ export function useAction(): ActionState {
           data,
           value: value > 0n ? value : undefined,
         });
-        // 2. send — chainId makes wagmi request a network switch if needed,
-        //    so the tx can never land on the wrong chain's address space.
+        // 2. send. chainId only selects the Arbitrum client: wagmi 2 calls
+        //    getConnectorClient with assertChainId:false and does NOT switch the
+        //    wallet, so the guard above is what keeps the tx off the wrong chain.
         const tx = await sendTransactionAsync({
           account: address,
           to,
@@ -178,9 +192,17 @@ export function useAction(): ActionState {
     setError(undefined);
   }, []);
 
-  // A mined receipt can still be a REVERT — never report that as success.
+  // A mined receipt can still be a REVERT, and the receipt wait itself can
+  // fail (viem stops polling after 180s) — neither may leave the button
+  // re-enabled with no explanation.
   const receiptError =
-    receipt?.status === "reverted" ? "Transaction reverted on-chain." : undefined;
+    receipt?.status === "reverted"
+      ? "Transaction reverted on-chain."
+      : receiptQueryError
+        ? `Transaction confirmation failed: ${extractRevert(
+            (receiptQueryError as Error)?.message ?? String(receiptQueryError),
+          )}`
+        : undefined;
 
   return {
     write,

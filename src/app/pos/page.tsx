@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useAccount } from "wagmi";
+import { useHydratedAccount as useAccount } from "@/lib/use-hydrated-account";
 import { parseUnits } from "viem";
 import {
   ActionBanner,
@@ -17,7 +17,7 @@ import {
 import { TokenPair } from "@/components/token-images";
 import { PqcConsent } from "@/components/pqc-consent";
 import { useAction, useRead, useReadMany } from "@/lib/hooks";
-import { bytesToString, shortAddr, unwrapBytes } from "@/lib/format";
+import { bytesToString, normalizeAmountInput, shortAddr, unwrapBytes } from "@/lib/format";
 import { CONTRACTS } from "@/lib/contracts";
 
 /** Placeholder for "no wallet": never a contract or a real holder. */
@@ -131,7 +131,7 @@ function MerchantStation() {
       </p>
       <div className="mt-3">
         <Field label="Merchant commitment" hint="bytes32 · not zero">
-          <input className="input" value={commitment} onChange={(e) => setCommitment(e.target.value.trim())} placeholder={ZERO_COMMITMENT} spellCheck={false} />
+          <input className="input" value={commitment} onChange={(e) => setCommitment(e.target.value.trim())} placeholder={ZERO_COMMITMENT} spellCheck={false} autoCapitalize="none" autoCorrect="off" />
         </Field>
         {shaped && isZero && (
           <p className="mt-2 text-xs leading-5 text-amber-300">
@@ -195,7 +195,7 @@ function MerchantOpsPanel() {
             Simulation rejects non-owner wallets before anything is signed.
           </div>
           <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_auto_auto_auto]">
-            <input className="input" value={merchant} onChange={(e) => setMerchant(e.target.value.trim())} placeholder="merchant 0x…" aria-label="Merchant address" spellCheck={false} />
+            <input className="input" value={merchant} onChange={(e) => setMerchant(e.target.value.trim())} placeholder="merchant 0x…" aria-label="Merchant address" spellCheck={false} autoCapitalize="none" autoCorrect="off" />
             <input className="input w-24" value={adminFlag} onChange={(e) => setAdminFlag(e.target.value.replace(/\D/g, ""))} placeholder="flag" inputMode="numeric" aria-label="Merchant flag" />
             <input className="input w-28" value={adminValue} onChange={(e) => setAdminValue(e.target.value.replace(/\D/g, ""))} placeholder="wei" inputMode="numeric" aria-label="Native value in wei" />
             <button className="btn btn-ghost btn-sm" disabled={!adminOk || admin.isPending} onClick={() => {
@@ -274,17 +274,19 @@ function ConsentPanel() {
           <input
             className="input"
             value={amount}
-            onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))}
+            onChange={(e) => setAmount(normalizeAmountInput(e.target.value))}
             placeholder="0.0"
             inputMode="decimal"
           />
         </Field>
         <Field label="Merchant" hint="address (for the digest read)">
-          <input className="input mono" value={merchant} onChange={(e) => setMerchant(e.target.value.trim())} placeholder={address ?? "0x…"} spellCheck={false} />
+          <input className="input mono" value={merchant} onChange={(e) => setMerchant(e.target.value.trim())} placeholder={address ?? "0x…"} spellCheck={false} autoCapitalize="none" autoCorrect="off" />
         </Field>
       </div>
       {amount && parseAmount(amount) === undefined && <p className="mt-2 text-xs text-red-300">Invalid amount.</p>}
-      <PqcConsent contract="pos" action="consent-checkout" arg1={amountWei} arg2={0n} label="Sign checkout consent (PQC)" mode="local" />
+      {/* Bind the merchant into the attestation (arg2 as uint256): signing
+          {amount, 0} would attest to no merchant at all. */}
+      <PqcConsent contract="pos" action="consent-checkout" arg1={amountWei} arg2={merchantOk ? BigInt(merchant) : 0n} label="Sign checkout consent (PQC)" />
       <div className="mt-3 rounded-xl border border-ink-800 bg-ink-950/40 p-3">
         <div className="text-xs font-semibold text-ink-200">Live 0x22c796a5 read (eth_call)</div>
         <div className="mono mt-1 break-all text-xs text-ink-300">
@@ -311,7 +313,7 @@ function ConsentPanel() {
           while the decompiled body contains value guards. No fields are invented: submit real proof
           material through the raw console instead.
         </p>
-        <pre className="mono mt-2 overflow-x-auto rounded-lg border border-ink-800 bg-ink-950/60 p-3 text-[11px] leading-5 text-ink-300">
+        <pre className="mono mt-2 overflow-x-auto rounded-lg border border-ink-800 bg-ink-950/60 p-3 text-xs leading-5 text-ink-300">
 {`0x22c796a5
   + abi.encode(address arg0, uint256 arg1)  // 64-byte ABI head
   + <WOTS+ proof payload>                   // ~8.6 KB, layout not recovered`}
@@ -349,16 +351,16 @@ function ReplayInspector() {
       </p>
       <div className="mt-4 space-y-3">
         <Field label="Leaf hash" hint="bytes32">
-          <input className="input mono" value={leaf} onChange={(e) => setLeaf(e.target.value.trim())} placeholder={ZERO32} spellCheck={false} />
+          <input className="input mono" value={leaf} onChange={(e) => setLeaf(e.target.value.trim())} placeholder={ZERO32} spellCheck={false} autoCapitalize="none" autoCorrect="off" />
         </Field>
         <Row k="usedLeaves(leaf)" v={flag(data?.usedLeaves, /^0x[0-9a-fA-F]{64}$/.test(leaf))} />
         <Field label="Proof hash" hint="bytes32">
-          <input className="input mono" value={proof} onChange={(e) => setProof(e.target.value.trim())} placeholder={ZERO32} spellCheck={false} />
+          <input className="input mono" value={proof} onChange={(e) => setProof(e.target.value.trim())} placeholder={ZERO32} spellCheck={false} autoCapitalize="none" autoCorrect="off" />
         </Field>
         <Row k="usedProofs(proof)" v={flag(data?.usedProofs, /^0x[0-9a-fA-F]{64}$/.test(proof))} />
         <div className="grid gap-2 sm:grid-cols-2">
           <Field label="Nonce owner" hint="merchant address">
-            <input className="input mono" value={nonceOwner} onChange={(e) => setNonceOwner(e.target.value.trim())} placeholder="0x…" spellCheck={false} />
+            <input className="input mono" value={nonceOwner} onChange={(e) => setNonceOwner(e.target.value.trim())} placeholder="0x…" spellCheck={false} autoCapitalize="none" autoCorrect="off" />
           </Field>
           <Field label="Nonce" hint="uint256">
             <input className="input mono" value={nonce} onChange={(e) => setNonce(e.target.value.replace(/\D/g, ""))} placeholder="0" inputMode="numeric" />

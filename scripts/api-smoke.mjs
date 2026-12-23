@@ -5,13 +5,13 @@
  *
  *   BASE_URL=http://localhost:3000 node scripts/api-smoke.mjs
  *   FULL_SYNC=1 ...                 include POST /api/sync (heavy, hits the RPC)
- *   SYNC_SECRET=... BASE_URL=...    also test an instance started with
- *                                  INDEXER_SYNC_SECRET set
+ *   INDEXER_SYNC_SECRET=... BASE_URL=...  also test an instance started with
+ *                                  INDEXER_SYNC_SECRET set (SYNC_SECRET also works)
  *
  * Exits non-zero if any check fails.
  */
 const BASE = (process.env.BASE_URL ?? "http://localhost:3000").replace(/\/+$/, "");
-const SECRET = process.env.SYNC_SECRET;
+const SECRET = process.env.INDEXER_SYNC_SECRET ?? process.env.SYNC_SECRET;
 const FULL_SYNC = process.env.FULL_SYNC === "1";
 
 let pass = 0;
@@ -34,7 +34,8 @@ function assert(cond, msg) {
 }
 
 async function req(path, init) {
-  const res = await fetch(BASE + path, init);
+  // A hung server must fail the run, not hang it forever.
+  const res = await fetch(BASE + path, { ...init, signal: AbortSignal.timeout(15_000) });
   const text = await res.text();
   let json;
   try {
@@ -42,8 +43,16 @@ async function req(path, init) {
   } catch {
     json = undefined;
   }
-  return { status: res.status, json, text };
+  return { status: res.status, json, text, headers: res.headers };
 }
+
+// The sync route's fixed-window limiter is shared by the whole run (and any
+// other caller within the minute): 429 is a valid answer, not a regression.
+const rateLimited = (r) => {
+  if (r.status !== 429) return false;
+  console.log("  (429 rate limited - sync checks skipped for this window)");
+  return true;
+};
 
 const okJson = (r) =>
   assert(
@@ -59,8 +68,10 @@ const badRequest = (r, msg) => {
 
 // When testing an instance with INDEXER_SYNC_SECRET set, the generic sync
 // checks must authenticate too (the gate itself is tested separately below).
-const withSecret = (path) =>
-  SECRET ? `${path}${path.includes("?") ? "&" : "?"}secret=${encodeURIComponent(SECRET)}` : path;
+// Header-only: query-string secrets are not accepted by the server.
+const authHeaders = () => (SECRET ? { "x-sync-secret": SECRET } : undefined);
+const withSecret = (path, init) =>
+  req(path, { ...init, headers: { ...(init?.headers ?? {}), ...(authHeaders() ?? {}) } });
 
 // ---- /api/status -----------------------------------------------------------
 await check("GET /api/status → indexer status", async () => {
@@ -68,6 +79,8 @@ await check("GET /api/status → indexer status", async () => {
   okJson(r);
   assert(r.json.contracts === 11, `contracts should be 11, got ${r.json.contracts}`);
   assert(typeof r.json.counts?.events === "number", "counts.events must be a number");
+  assert(typeof r.json.stale === "boolean", "stale must be a boolean (healthcheck contract)");
+  assert(Array.isArray(r.json.skippedRanges), "skippedRanges must be an array");
 });
 await check("GET /api/status?fresh=0 → still ok", async () => {
   okJson(await req("/api/status?fresh=0"));
@@ -83,6 +96,15 @@ await check("GET /api/events → page of events", async () => {
   okJson(r);
   assert(Array.isArray(r.json.items), "items must be an array");
   assert(typeof r.json.total === "number", "total must be a number");
+  // The designed deployment splits the static UI (IPFS) from this API origin.
+  assert(
+    r.headers.get("access-control-allow-origin"),
+    "public API must send Access-Control-Allow-Origin",
+  );
+  assert(
+    (r.headers.get("cache-control") ?? "").includes("s-maxage"),
+    "public API must send a shared cache window",
+  );
 });
 await check("GET /api/events?limit=1 → at most one item", async () => {
   const r = await req("/api/events?limit=1");
@@ -161,20 +183,24 @@ await check("GET /api/stats → live OBS + index aggregates", async () => {
 
 // ---- /api/sync ------------------------------------------------------------
 await check("GET /api/sync?blocks=5 → bounded live sync", async () => {
-  const r = await req(withSecret("/api/sync?blocks=5"));
+  const r = await withSecret("/api/sync?blocks=5");
+  if (rateLimited(r)) return;
   okJson(r);
   assert(r.json.scanned <= 5, `scanned ${r.json.scanned} > 5`);
   assert(typeof r.json.cursor === "string" && typeof r.json.latest === "string", "serialized bigints");
 });
 for (const bad of ["blocks=0", "blocks=abc", "blocks=1000001"]) {
   await check(`GET /api/sync?${bad} → 400`, async () => {
-    badRequest(await req(withSecret(`/api/sync?${bad}`)));
+    const r = await withSecret(`/api/sync?${bad}`);
+    if (rateLimited(r)) return;
+    badRequest(r);
   });
 }
 if (FULL_SYNC) {
   await check("POST /api/sync → capped pass", async () => {
     const started = Date.now();
-    const r = await req(withSecret("/api/sync"), { method: "POST" });
+    const r = await withSecret("/api/sync", { method: "POST" });
+    if (rateLimited(r)) return;
     okJson(r);
     console.log(`  (POST /api/sync took ${((Date.now() - started) / 1000).toFixed(1)}s, scanned ${r.json.scanned} blocks)`);
   });
@@ -192,15 +218,18 @@ if (SECRET) {
     const r = await req("/api/sync?blocks=1");
     assert(r.status === 401, `expected 401, got ${r.status}`);
   });
-  await check("GET /api/sync with wrong secret → 401", async () => {
-    const r = await req("/api/sync?blocks=1&secret=wrong");
+  await check("GET /api/sync with wrong x-sync-secret → 401", async () => {
+    const r = await req("/api/sync?blocks=1", { headers: { "x-sync-secret": "wrong" } });
     assert(r.status === 401, `expected 401, got ${r.status}`);
   });
-  await check("GET /api/sync?secret=… → 200", async () => {
-    okJson(await req(`/api/sync?blocks=1&secret=${encodeURIComponent(SECRET)}`));
+  await check("GET /api/sync?secret=… → 401 (query secrets not accepted)", async () => {
+    const r = await req(`/api/sync?blocks=1&secret=${encodeURIComponent(SECRET)}`);
+    assert(r.status === 401, `expected 401, got ${r.status}`);
   });
   await check("GET /api/sync with x-sync-secret header → 200", async () => {
-    okJson(await req("/api/sync?blocks=1", { headers: { "x-sync-secret": SECRET } }));
+    const r = await req("/api/sync?blocks=1", { headers: { "x-sync-secret": SECRET } });
+    if (rateLimited(r)) return;
+    okJson(r);
   });
 }
 

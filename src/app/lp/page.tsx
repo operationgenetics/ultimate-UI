@@ -3,11 +3,11 @@
 import { useState } from "react";
 import Image from "next/image";
 import { encodeFunctionData, formatUnits, parseUnits } from "viem";
-import { useAccount } from "wagmi";
+import { useHydratedAccount as useAccount } from "@/lib/use-hydrated-account";
 import { ActionBanner, Card, Field, PageHeader, Row, SectionTitle, Stat, StatGrid } from "@/components/ui";
 import { CONTRACTS, LP_IMAGE_CID, LP_IMAGE_URL, LP_TOKEN } from "@/lib/contracts";
 import { useAction, useRead, useReadMany } from "@/lib/hooks";
-import { fmt } from "@/lib/format";
+import { fmt, normalizeAmountInput } from "@/lib/format";
 import { erc20Abi } from "@/lib/external";
 
 /** Placeholder for "no wallet": never a contract or a real holder. */
@@ -65,7 +65,7 @@ function LpActions() {
           <button className="btn btn-violet btn-sm" disabled={join.isPending} onClick={() => void join.write({ contract: "dac", fn: "joinDAO" })}>{join.isPending ? "Joining…" : "Join"}</button>
         </div>
         <Field label="OBS to deposit" hint="18 decimals">
-          <input className="input" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))} placeholder="1000" inputMode="decimal" />
+          <input className="input" value={amount} onChange={(e) => setAmount(normalizeAmountInput(e.target.value))} placeholder="1000" inputMode="decimal" />
         </Field>
         <div className="flex gap-2">
           <button
@@ -185,7 +185,7 @@ function LpVotePanel() {
       </div>
       <div className="mt-3">
         <Field label="LP weight" hint={maxWeight !== undefined ? `max ${fmt(maxWeight, 18, 4)}` : "blank = full LP balance"}>
-          <input className="input" value={weight} onChange={(e) => setWeight(e.target.value.replace(/[^0-9.]/g, ""))} placeholder={fmt(lp, 18, 4)} inputMode="decimal" />
+          <input className="input" value={weight} onChange={(e) => setWeight(normalizeAmountInput(e.target.value))} placeholder={fmt(lp, 18, 4)} inputMode="decimal" />
         </Field>
         <div className="mt-2 flex gap-2">
           <button
@@ -224,13 +224,23 @@ function LpVotePanel() {
           !address || vote.isPending || weightWei === undefined || weightWei <= 0n ||
           badWeight || overWeight || id === undefined || idOutOfRange || noProposals
         }
-        onClick={() =>
+        onClick={() => {
+          const args = [id ?? 0n, support ? 1n : 0n, weightWei ?? 0n] as const;
+          // Unresolved selector: confirm with the exact selector, args and
+          // target before the wallet is asked to sign anything.
+          if (
+            !window.confirm(
+              `Call selector 0xd46a5d7e (inferred: cast monthly DAC vote) on ${CONTRACTS.dac.address}\n\nargs: proposalId=${args[0]}, direction=${args[1]}, weight=${args[2]}\n\nIts semantics were recovered from bytecode, not verified source. Continue?`,
+            )
+          ) {
+            return;
+          }
           void vote.write({
             contract: "dac",
             fn: "Unresolved_d46a5d7e",
-            args: [id ?? 0n, support ? 1n : 0n, weightWei ?? 0n],
-          })
-        }
+            args: [args[0], args[1], args[2]],
+          });
+        }}
       >
         {vote.isPending ? "Voting…" : "Cast monthly vote"}
       </button>
@@ -248,8 +258,14 @@ function LpVotePanel() {
 export default function LpPage() {
   const { address } = useAccount();
   const { data, isLoading, error } = useReadMany("dac", [
-    { fn: "lpBalances", args: [address ?? NO_WALLET] },
-    { fn: "lastClaimEpoch", args: [address ?? NO_WALLET] },
+    // Wallet-scoped reads only exist once a wallet is connected: the
+    // placeholder address must never be presented as "your" balance.
+    ...(address
+      ? [
+          { fn: "lpBalances", args: [address] },
+          { fn: "lastClaimEpoch", args: [address] },
+        ]
+      : []),
     { fn: "currentEpoch" },
     { fn: "memberCount" },
     { fn: "proposalCount" },
@@ -277,8 +293,8 @@ export default function LpPage() {
       </div>
 
       <StatGrid>
-        <Stat label="Your LP balance" value={fmt(data?.lpBalances as bigint, 18, 4)} sub="DAC DAO lpBalances" tone="violet" />
-        <Stat label="Current epoch" value={String(data?.currentEpoch ?? "—")} sub={`last claim ${String(data?.lastClaimEpoch ?? "—")}`} tone="ok" />
+        <Stat label="Your LP balance" value={address ? fmt(data?.lpBalances as bigint, 18, 4) : "Connect a wallet"} sub="DAC DAO lpBalances" tone="violet" />
+        <Stat label="Current epoch" value={String(data?.currentEpoch ?? "—")} sub={address ? `last claim ${String(data?.lastClaimEpoch ?? "—")}` : "Connect a wallet"} tone="ok" />
         <Stat label="DAO members" value={String(data?.memberCount ?? "—")} sub="DAC membership" />
         <Stat label="Proposals" value={String(data?.proposalCount ?? "—")} sub="Milestone governance" />
       </StatGrid>
@@ -302,7 +318,7 @@ export default function LpPage() {
             ))}
           </div>
           <div className="mt-4 rounded-lg border border-ink-800 p-3 text-xs text-ink-500">
-            Contract: <span className="mono">{LP_TOKEN.contract.address}</span>
+            Contract: <span className="mono break-all">{LP_TOKEN.contract.address}</span>
           </div>
         </Card>
       </div>

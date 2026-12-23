@@ -4,7 +4,8 @@ import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { encodeFunctionData, formatUnits, isAddress, parseUnits, type Address } from "viem";
-import { useAccount, useReadContract } from "wagmi";
+import { useReadContract } from "wagmi";
+import { useHydratedAccount as useAccount } from "@/lib/use-hydrated-account";
 import {
   ActionBanner,
   Card,
@@ -27,7 +28,7 @@ import {
 } from "@/lib/contracts";
 import { useAction, useRead } from "@/lib/hooks";
 import { ARB_DAI, erc20Abi } from "@/lib/external";
-import { fmt, shortAddr } from "@/lib/format";
+import { fmt, normalizeAmountInput, shortAddr } from "@/lib/format";
 import { buildPaymentUri, parseQrPayload } from "@/lib/qr";
 import { loanPkHashFor } from "@/lib/wots";
 import { QrCode } from "@/components/qr-code";
@@ -43,6 +44,16 @@ const ASSETS: { id: AssetId; label: string; symbol: string }[] = [
   { id: "obs", label: "OBS (Obscura)", symbol: "OBS" },
   { id: "dai", label: "DAI (Arbitrum)", symbol: "DAI" },
 ];
+
+/**
+ * QR amounts are base units: only format them when the token's decimals are
+ * actually known. Both assets this screen sends are 18-decimals; for any
+ * other token the amount is dropped rather than guessed at 18.
+ */
+function decimalsForToken(token: string): number | undefined {
+  const t = token.toLowerCase();
+  return t === CONTRACTS.obs.address.toLowerCase() || t === ARB_DAI.toLowerCase() ? 18 : undefined;
+}
 
 function parseAmount(value: string) {
   try {
@@ -97,13 +108,13 @@ function PqcToggle() {
             args: [loanPkHashFor(address, CONTRACTS.loan.address, 0)],
           })
         }
-        className={`relative h-7 w-12 shrink-0 rounded-full transition ${
+        className={`relative h-10 w-12 shrink-0 rounded-full transition ${
           on ? "bg-violet-500" : "bg-ink-700"
         } ${!address || on ? "cursor-default opacity-80" : "cursor-pointer hover:bg-violet-400/70"}`}
         title={on ? "PQC enrolled — permanent" : "Enroll this wallet in PQC"}
       >
         <span
-          className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${
+          className={`absolute top-1/2 h-5 w-5 -translate-y-1/2 rounded-full bg-white shadow transition-all ${
             on ? "left-6" : "left-1"
           }`}
         />
@@ -129,6 +140,9 @@ function SendPanel() {
     abi: erc20Abi,
     functionName: "balanceOf",
     args: address ? [address] : undefined,
+    // Disconnected: args are undefined and viem would throw an ABI encoding
+    // error, painting the fresh page red. Wait for a wallet instead.
+    query: { enabled: !!address },
   });
   const balance = address
     ? asset === "obs"
@@ -166,7 +180,7 @@ function SendPanel() {
   };
 
   const onScan = (text: string) => {
-    const payload = parseQrPayload(text);
+    const payload = parseQrPayload(text, decimalsForToken);
     if (payload.address && isAddress(payload.address)) setTo(payload.address);
     if (payload.amount) setAmount(payload.amount);
     // A payment URI names the requested token: switch the asset so scanning a
@@ -191,7 +205,7 @@ function SendPanel() {
                 key={a.id}
                 type="button"
                 onClick={() => setAsset(a.id)}
-                className={`rounded-xl border px-3 py-2 text-left text-sm transition ${
+                className={`min-h-10 rounded-xl border px-3 py-2 text-left text-sm transition ${
                   asset === a.id
                     ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-200"
                     : "border-ink-700 bg-ink-900/60 text-ink-300 hover:border-ink-500"
@@ -210,7 +224,7 @@ function SendPanel() {
               value={to}
               onChange={(e) => setTo(e.target.value.trim())}
               placeholder="0x0000…"
-              spellCheck={false}
+              spellCheck={false} autoCapitalize="none" autoCorrect="off"
             />
             <button
               type="button"
@@ -256,14 +270,14 @@ function SendPanel() {
             <input
               className="input pr-24"
               value={amount}
-              onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))}
+              onChange={(e) => setAmount(normalizeAmountInput(e.target.value))}
               placeholder="0.0"
               inputMode="decimal"
             />
-            <div className="absolute right-2 top-1.5 flex items-center gap-1">
+            <div className="absolute right-2 top-0.5 flex items-center gap-1">
               <button
                 type="button"
-                className="rounded-lg px-2 py-1 text-xs text-emerald-300 hover:bg-ink-800"
+                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg px-2 text-xs text-emerald-300 hover:bg-ink-800"
                 onClick={() => balance !== undefined && setAmount(formatUnits(balance, 18))}
               >
                 MAX
@@ -348,7 +362,7 @@ function ReceivePanel() {
                   key={a.id}
                   type="button"
                   onClick={() => setAsset(a.id)}
-                  className={`rounded-xl border px-3 py-2 text-left text-sm transition ${
+                  className={`min-h-10 rounded-xl border px-3 py-2 text-left text-sm transition ${
                     asset === a.id
                       ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-200"
                       : "border-ink-700 bg-ink-900/60 text-ink-300 hover:border-ink-500"
@@ -361,7 +375,7 @@ function ReceivePanel() {
             <input
               className="input w-full"
               value={amount}
-              onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))}
+              onChange={(e) => setAmount(normalizeAmountInput(e.target.value))}
               placeholder="Amount (optional) — e.g. 25"
               inputMode="decimal"
               aria-label="Requested amount (optional)"
@@ -396,7 +410,7 @@ function ReceivePanel() {
               <div className="mono truncate text-xs text-ink-400">{CONTRACTS.obs.address}</div>
             </div>
           </div>
-          <div className="text-[11px] leading-5 text-ink-500">
+          <div className="text-xs leading-5 text-ink-500">
             OBS artwork pinned on IPFS (<span className="mono break-all">{OBS_IMAGE_CID}</span>). The
             token is a plain ERC-20 with no on-chain image field; name/symbol are read live from
             the contract at {shortAddr(CONTRACTS.obs.address, 4)}.
@@ -407,7 +421,7 @@ function ReceivePanel() {
             </div>
             <div className="min-w-0">
               <div className="text-sm font-semibold text-ink-100">DAC LP share</div>
-              <div className="mono truncate text-xs text-ink-400">{LP_IMAGE_CID}</div>
+              <div className="mono break-all text-xs text-ink-400">{LP_IMAGE_CID}</div>
             </div>
           </div>
           <div className="mono border-t border-ink-800 pt-4 text-xs text-ink-400">DAI · {ARB_DAI}</div>

@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { useAccount, useBlock } from "wagmi";
+import { useBlock } from "wagmi";
+import { useHydratedAccount as useAccount } from "@/lib/use-hydrated-account";
 import { Card, LinkPill, PageHeader, Row, SectionTitle, Stat, StatGrid } from "@/components/ui";
 import { TokenPair } from "@/components/token-images";
 import { CONTRACTS, CONTRACT_LIST, type ContractKey } from "@/lib/contracts";
@@ -30,18 +31,24 @@ function hex32(v: unknown): string {
 }
 
 /** Loan PQC enrollment: the only permissionless "toggle on PQC" flow. */
-function LoanPqcToggle({ who }: { who: string }) {
-  const { data, error } = useReadMany("loan", [
-    { fn: "isPqcEnrolled", args: [who] },
-    { fn: "pqcKeyHash", args: [who] },
-    { fn: "pqcNonce", args: [who] },
-  ]);
+function LoanPqcToggle({ who }: { who?: string }) {
+  const { data, error } = useReadMany(
+    "loan",
+    [
+      { fn: "isPqcEnrolled", args: [who ?? NO_WALLET] },
+      { fn: "pqcKeyHash", args: [who ?? NO_WALLET] },
+      { fn: "pqcNonce", args: [who ?? NO_WALLET] },
+    ],
+    // Enrollment is per wallet: without one the placeholder must not be read
+    // or shown as if it were the visitor's account.
+    { enabled: !!who },
+  );
   const action = useAction();
   const [busy, setBusy] = useState(false);
   const readError = error ? (
     <p className="mt-2 text-xs leading-5 text-red-300">Could not read loan PQC state: {error.message}</p>
   ) : null;
-  const enrolled = data?.isPqcEnrolled === true;
+  const enrolled = !!who && data?.isPqcEnrolled === true;
   const nonce = typeof data?.pqcNonce === "bigint" ? data.pqcNonce : 0n;
   // Unenrolled accounts read back bytes32(0) - a truthy string. Treat it as
   // "no commitment" or the enable button is permanently disabled.
@@ -84,6 +91,7 @@ function LoanPqcToggle({ who }: { who: string }) {
         className="btn btn-violet w-full"
         disabled={busy || !who}
         onClick={() => {
+          if (!who) return;
           setBusy(true);
           const computed = loanPkHashFor(who as Address, CONTRACTS.loan.address, 0);
           void action.write({ contract: "loan", fn: "registerPqcKey", args: [computed] }).finally(() => setBusy(false));
@@ -92,7 +100,12 @@ function LoanPqcToggle({ who }: { who: string }) {
         Enable PQC for this wallet
       </button>
       <div className="mt-3 rounded-xl border border-ink-800 bg-ink-950/40 p-3 text-xs leading-5 text-ink-500">
-        Commitment to register: <span className="mono text-ink-300">{hex32(loanPkHashFor(who as Address, CONTRACTS.loan.address, 0))}</span>
+        Commitment to register:{" "}
+        {who ? (
+          <span className="mono break-all text-ink-300">{hex32(loanPkHashFor(who as Address, CONTRACTS.loan.address, 0))}</span>
+        ) : (
+          <span>connect a wallet to derive it.</span>
+        )}
       </div>
       <ActionBanner {...action} onReset={action.reset} successText="PQC key registered" />
       {readError}
@@ -258,7 +271,7 @@ function VerifierStatusCard({
   obsVerifier: unknown;
   corralVerifier: unknown;
   iskonVerifier: unknown;
-  loanEnrolled: boolean;
+  loanEnrolled?: boolean;
 }) {
   const { data: pos, error: posError } = useReadMany("pos", [{ fn: "pqcVerifier" }]);
   const posAddr =
@@ -286,7 +299,15 @@ function VerifierStatusCard({
       {row("Iskon obsWotsVerifier", addrOr(iskonVerifier), isWots(addrOr(iskonVerifier)) ? "WOTS+ on-chain" : "check")}
       <Row
         k="Loan market (your wallet)"
-        v={loanEnrolled ? <span className="text-emerald-300">Enrolled — WOTS on every action</span> : <span className="text-amber-300">Not enrolled — enroll in the card above</span>}
+        v={
+          loanEnrolled === undefined ? (
+            <span className="text-ink-500">Connect a wallet</span>
+          ) : loanEnrolled ? (
+            <span className="text-emerald-300">Enrolled — WOTS on every action</span>
+          ) : (
+            <span className="text-amber-300">Not enrolled — enroll in the card above</span>
+          )
+        }
       />
       <Row k="Bee · Grow · DAC · Forest · Ant" v={<span className="text-xs text-ink-400">no verifier hook — local consent attestation (signer below)</span>} />
       {posError && <p className="mt-2 text-xs leading-5 text-red-300">Could not read POS verifier: {posError.message}</p>}
@@ -343,7 +364,6 @@ function UniversalPqcSigner() {
         action={action.trim() || "action"}
         arg1={parseBig(arg1s)}
         arg2={parseBig(arg2s)}
-        mode="local"
         label="Sign with my PQC key"
       />
     </Card>
@@ -354,10 +374,14 @@ export default function PqcPage() {
   const { address } = useAccount();
   const who = address ?? NO_WALLET;
 
-  const { data: loan } = useReadMany("loan", [
-    { fn: "isPqcEnrolled", args: [who] },
-    { fn: "pqcKeyHash", args: [who] },
-  ]);
+  const { data: loan } = useReadMany(
+    "loan",
+    [
+      { fn: "isPqcEnrolled", args: [who] },
+      { fn: "pqcKeyHash", args: [who] },
+    ],
+    { enabled: !!address },
+  );
   const { data: obs, error: obsError } = useReadMany("obs", [
     { fn: "pqVerifier" },
     { fn: "Unresolved_4d4dc1c4" },
@@ -402,9 +426,9 @@ export default function PqcPage() {
         />
         <Stat
           label="Loan PQC enrolled"
-          value={!loanKnown ? "Unknown" : loanEnrolled ? "Yes" : "No"}
-          sub="For connected wallet"
-          tone={!loanKnown ? undefined : loanEnrolled ? "ok" : "warn"}
+          value={!address ? "Connect a wallet" : !loanKnown ? "Unknown" : loanEnrolled ? "Yes" : "No"}
+          sub={address ? "For connected wallet" : "No wallet connected"}
+          tone={!address || !loanKnown ? undefined : loanEnrolled ? "ok" : "warn"}
         />
         <Stat
           label="Corral sealed"
@@ -414,7 +438,7 @@ export default function PqcPage() {
         />
       </StatGrid>
       <div className="mt-5 grid gap-5 lg:grid-cols-2">
-        <LoanPqcToggle who={who} />
+        <LoanPqcToggle who={address} />
         <CorralPqcControls
           master={addrOr(corral?.MASTER_CONTROLLER_WALLET)}
           pqcVerifier={corral?.pqcVerifier}
@@ -434,7 +458,7 @@ export default function PqcPage() {
           obsVerifier={obs?.pqVerifier}
           corralVerifier={corral?.pqcVerifier}
           iskonVerifier={iskon?.obsWotsVerifier}
-          loanEnrolled={loan?.isPqcEnrolled === true}
+          loanEnrolled={address ? loan?.isPqcEnrolled === true : undefined}
         />
         <UniversalPqcSigner />
         <Card>

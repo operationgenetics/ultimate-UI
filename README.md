@@ -145,7 +145,7 @@ All routes wait for a real request (`connection()`), validate query params
 Events are decoded against the ABI of the emitting contract address, so
 identical event signatures on different DAOs are never misattributed.
 
-The indexer starts at block `535218100` (the deployment window) and stores
+The indexer starts at block `534500000` (the deployment window) and stores
 data in `data/indexer.db`. `node:sqlite` is built into Node 24; use a
 persistent disk in production. For a stateless/serverless deployment, the
 wallet UI and live reads still work, but the historical API needs an external
@@ -154,17 +154,28 @@ database or a persistent Node host.
 Operational notes:
 
 - **Backfill before serving:** `pnpm indexer` scans from the deployment window
-  to chain head and exits; `pnpm indexer --watch` follows the head every 15s
-  (a cron alternative). API requests only ever run a *bounded* top-up pass, so
-  a fresh deploy never blocks a request on a full backfill.
+  to chain head and exits (non-zero if some ranges stayed unreachable);
+  `pnpm indexer --watch` follows the head every 15s (a cron alternative). API
+  requests only ever run a *bounded* top-up pass, so a fresh deploy never
+  blocks a request on a full backfill. In production the server itself also runs
+  a bounded background sync every 5 minutes (`INDEXER_AUTO_SYNC=0` disables it
+  when a cron/worker handles syncing).
 - **Reorg guard:** block hashes are stored; if the indexed tip hash no longer
   matches the canonical chain, the indexer rewinds 128 blocks and re-scans.
-- **Gaps are recorded:** ranges the RPC refuses to return are logged in the
-  `skippedRanges` meta key instead of silently advancing the cursor.
+- **Gaps are recorded and replayed:** ranges the RPC refuses to return are kept
+  in the `skippedRanges` meta key (exposed by `/api/status`) and retried at the
+  start of every later pass, so a gap is never permanent silent loss.
 - `INDEXER_RPC_URL` optionally points the backend at a dedicated/private RPC
   (never exposed to the browser bundle).
-- `INDEXER_SYNC_SECRET` optionally protects `/api/sync` (send as `?secret=` or
-  the `x-sync-secret` header). Both sync methods are block-capped regardless.
+- `INDEXER_SYNC_SECRET` protects `/api/sync` (send the `x-sync-secret` header;
+  query-string secrets are rejected because they leak into logs). It is
+  **required in production**: unset, `/api/sync` fails closed with 503. Both
+  sync methods are block-capped regardless.
+- `INDEXER_TRUSTED_PROXY_HOPS` (default 1) tells the API rate limiter how many
+  reverse proxies append to `X-Forwarded-For`; 0 ignores the header. Set it to
+  the real hop count in front of your deployment.
+- `INDEXER_CORS_ORIGIN` pins the public API's CORS origin (default `*`; the
+  data is public and no credentials are used).
 
 ## Deployment
 
@@ -212,9 +223,23 @@ docker run -p 3000:3000 -v ultimate-data:/data ultimate-ui
 
 The image runs `node server.js` from Next's standalone output as the `node`
 user, stores SQLite in the `/data` volume, and has a healthcheck on
-`/api/status`. `NEXT_PUBLIC_*` values are inlined at build time — pass them as
-build args, not runtime env. `.dockerignore` keeps `.env*`, the local DB,
-`node_modules` and `.next` out of the image.
+`/api/status` (it fails when the last successful sync is >15 minutes old —
+see the `stale` field; the server runs a bounded background sync every 5
+minutes in production, so a healthy idle container stays fresh). A named
+volume inherits the image's `/data` ownership; a **bind-mounted host directory
+must be writable by uid 1000** (`node`), or SQLite fails to open the DB.
+`NEXT_PUBLIC_*` values are inlined at build time —
+pass them as build args, not runtime env; every `NEXT_PUBLIC_*` the code
+reads is forwarded by the `Dockerfile`/`docker-compose.yml`. `.dockerignore`
+keeps `.env*`, the local DB, `node_modules` and `.next` out of the image.
+
+**HTTPS is required in production.** Wallet connections and QR camera
+scanning only work in secure contexts, and plaintext HTTP would expose the
+dApp to MITM script injection. Compose binds `127.0.0.1:3000` only — put a
+TLS-terminating reverse proxy (Caddy, nginx, or your platform router) in
+front of it. Set `INDEXER_SYNC_SECRET` in production or `/api/sync` fails
+closed (503); the public indexer API is CORS-enabled (`INDEXER_CORS_ORIGIN`
+to pin one UI origin) for the split static-UI + indexer deployment.
 
 ### Static export for IPFS / ENS (decentralized hosting)
 
@@ -222,14 +247,18 @@ The UI can be exported as a fully static site and hosted on content-addressed
 storage, with ENS pointing at it:
 
 ```bash
-# The JSON API is server-only and is excluded from the export (the build
-# script parks it and restores it afterwards). Point the UI at an external
-# indexer if you want the Activity page to show history.
-NEXT_PUBLIC_API_BASE_URL=https://your-indexer.example.com pnpm build:static
+# Full IPFS flow: static export + relative-path rewriting for path gateways.
+# The JSON API is server-only and excluded from the export (the build script
+# parks it and restores it afterwards). Point the UI at an external indexer if
+# you want the Activity page to show history.
+NEXT_PUBLIC_API_BASE_URL=https://your-indexer.example.com pnpm build:ipfs
 
 # out/ is plain HTML/CSS/JS: pin it to IPFS (Pinata, Fleek, 4EVERLAND, ...)
 # then set your ENS contenthash to ipfs://<CID> (served at <name>.eth.limo).
 ```
+
+(`pnpm build:static` alone skips the relativization and is only for a plain
+static file host at the origin root.)
 
 Wallet connect, live contract reads and every write flow work from the static
 site because they go straight to Arbitrum One through the RPC. Only the
@@ -262,13 +291,60 @@ Then the site URL set via `setSite(...)` is visible on the home page.
 ## IPFS folder hosting (live view)
 
 ```bash
-pnpm build:static
-# upload out/ as a folder (e.g. pinata.upload.folder) and note the returned CID:
-# it IS the site root (index.html, _next/, ... sit directly under it).
+pnpm build:ipfs          # static export + path-gateway relativization
+pnpm verify:gateway     # crawls every reference under a /ipfs/<cid>/ emulator: 0 failures
+PINATA_JWT=... pnpm pin:ipfs   # pins out/ to Pinata, prints the gateway URLs
 ```
 
-Open the site through a **subdomain** gateway so the absolute `/_next/...`
-asset paths resolve against the CID root:
+`verify:gateway` (scripts/verify-path-gateway.mjs) serves `out/` under an
+emulated `/ipfs/<cid>/` path prefix and crawls every reference it can find statically:
+HTML attributes (`href/src/poster/action/srcset`, URL-valued meta), inline
+flight payloads in plain and escaped form, every `.txt` RSC payload, and CSS
+`url()`/`@import`. It also asserts the gateway shim is present, loads before
+Next's scripts, and still implements its fetch/XHR/history/setAttribute/srcset
+hooks. It does NOT execute JavaScript: client-side navigation and
+back/forward under a path gateway still need a manual browser check.
+
+`pin:ipfs` (scripts/pin-ipfs.mjs) uploads `out/` as a folder and prints the
+CID plus subdomain- and path-gateway links; `--dry-run` lists the files first
+(no JWT required). The folder CID IS the site root (index.html, _next/,
+artwork/ … sit directly under it). The JWT comes from the Pinata dashboard and
+belongs in `.env` (never commit it). Any IPFS pinning service that returns a
+folder CID works — swap the upload call in the script for
+Filebase/4everland/another provider. Note: Fil One (Storacha's S3 successor)
+is object storage on Filecoin, not IPFS pinning: it cannot serve a directory
+CID, its objects are private, and it offers no public gateway.
+
+**Testing on an iPhone:** open `https://<cid>.ipfs.dweb.link/` (subdomain
+gateway). Verified in WebKit (Safari engine) on an iPhone viewport: the app
+hydrates, client-side navigation works and the wallet modal opens. The first
+load may show the gateway's service-worker shell for a moment, then reload
+into the app.
+
+**Path gateways are partially usable.** Served under `/ipfs/<cid>/`
+(e.g. `https://ipfs.filebase.io/ipfs/<cid>/`) the HTML renders, and the
+injected shim (gateway-prefix.js, added by the relativize step) keeps
+origin-root requests (fetch/XHR, history, asset URLs) inside the prefix. Two
+limits remain:
+- the shim is best-effort: anything React requests without going through the
+  patched hooks can still escape the prefix (the verifier checks the static
+  references, not runtime behaviour);
+- gateways can additionally send a strict CSP header (Filebase:
+  `default-src 'self'; …` with no `script-src`/`connect-src`) which blocks
+  Next's inline bootstrap scripts AND every RPC/WalletConnect request — the
+  dApp cannot function there regardless of code changes.
+
+Use a subdomain gateway (or an origin-root deployment) for wallet flows.
+
+There is no injected wallet on iOS Safari, so WalletConnect is the only
+connect path: approve the deep link inside the wallet app (MetaMask/Trust/
+Rainbow), return to Safari, and **allowlist the serving origin(s) in the
+WalletConnect Cloud project** (gateway domains included) or pairing is
+rejected. The WalletConnect QR modal is also the desktop path when no
+extension is installed.
+
+The app works at the CID root of both gateway types (all references are
+relative after `build:ipfs`); subdomain gateways are the simplest:
 
 ```
 https://<cid>.ipfs.dweb.link/          # or https://dweb.link/ipfs/<cid>/ (redirects)
@@ -280,8 +356,12 @@ Notes:
 - `*.mypinata.cloud` gateways refuse to serve HTML without a custom domain
   ("HTML content cannot be served through the pinata public gateway"), so
   the Pinata gateway itself is not usable for the site.
-- `NEXT_BASE_PATH=/prefix` is supported if you ever host the export under a
-  real path prefix; the default export works as-is at the CID root.
+- Desktop WalletConnect QR pairing also needs the serving origin allowlisted
+  in the WalletConnect Cloud project (same rule as the iPhone note above).
+- `NEXT_BASE_PATH=/prefix` is for a deployment under a real path prefix
+  WITHOUT the IPFS relativization (the two are refused together, since the
+  injected `<base>` already points at the site root and the prefix would be
+  applied twice).
 
 ## Safety
 

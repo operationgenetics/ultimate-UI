@@ -9,7 +9,7 @@ import { dirname, join } from "node:path";
  */
 
 const DB_PATH =
-  process.env.INDEXER_DB ??
+  process.env.INDEXER_DB?.trim() ||
   join(process.cwd(), "data", "indexer.db");
 
 let db: DatabaseSync | undefined;
@@ -104,6 +104,36 @@ function migrate(d: DatabaseSync) {
 
     CREATE INDEX IF NOT EXISTS idx_votes_proposal ON votes (contract, proposal_id);
   `);
+
+  // Added after the initial schema shipped: track when a proposal's status was
+  // last set so out-of-order logs cannot overwrite a newer state with an older
+  // one. CREATE TABLE IF NOT EXISTS never alters an existing table.
+  const proposalColumns = d.prepare("PRAGMA table_info(proposals)").all() as Array<{ name: string }>;
+  if (!proposalColumns.some((c) => c.name === "status_block")) {
+    d.exec("ALTER TABLE proposals ADD COLUMN status_block INTEGER NOT NULL DEFAULT 0");
+  }
+
+  // Natural key: one row per (contract, proposal id). The original UNIQUE
+  // included created_tx, so a proposal seen in two transactions (Created then
+  // Queued, or an ABI decode plus a topic decode) was stored twice and showed
+  // up twice in the API. Dedupe first (richest/newest status wins), then add
+  // the unique index that the ingest upsert targets.
+  const hasNaturalKey = d
+    .prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_proposals_natural'")
+    .get();
+  if (!hasNaturalKey) {
+    d.exec(`
+      DELETE FROM proposals WHERE id NOT IN (
+        SELECT id FROM (
+          SELECT id, ROW_NUMBER() OVER (
+            PARTITION BY contract, proposal_id
+            ORDER BY status_block DESC, (description IS NOT NULL) DESC, id ASC
+          ) AS rn FROM proposals
+        ) WHERE rn = 1
+      );
+      CREATE UNIQUE INDEX idx_proposals_natural ON proposals (contract, proposal_id);
+    `);
+  }
 }
 
 export const getMeta = (key: string): string | undefined => {

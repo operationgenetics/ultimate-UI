@@ -4,11 +4,12 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { encodeFunctionData, formatUnits, parseAbi, parseUnits } from "viem";
-import { useAccount, useReadContract } from "wagmi";
+import { useReadContract } from "wagmi";
+import { useHydratedAccount as useAccount } from "@/lib/use-hydrated-account";
 import { ActionBanner, Card, Field, PageHeader, Row, SectionTitle, Stat, StatGrid, Tabs } from "@/components/ui";
 import { CONTRACTS, OBS_IMAGE_CID, OBS_IMAGE_URL } from "@/lib/contracts";
 import { useAction, useRead, useReadMany } from "@/lib/hooks";
-import { fmt, shortAddr } from "@/lib/format";
+import { fmt, normalizeAmountInput, shortAddr } from "@/lib/format";
 import { ARB_DAI, erc20Abi } from "@/lib/external";
 import { PqcConsent } from "@/components/pqc-consent";
 
@@ -60,6 +61,8 @@ function TokenBalances() {
     abi: erc20Abi,
     functionName: "balanceOf",
     args: address ? [address] : undefined,
+    // Disconnected: undefined args make viem throw an ABI encoding error.
+    query: { enabled: !!address },
   });
   return (
     <>
@@ -99,6 +102,8 @@ function BuyPanel() {
     abi: erc20Abi,
     functionName: "allowance",
     args: address ? [address, CONTRACTS.obs.address] : undefined,
+    // Disconnected: undefined args make viem throw an ABI encoding error.
+    query: { enabled: !!address },
   });
   const {
     data: daiBalanceData,
@@ -109,6 +114,7 @@ function BuyPanel() {
     abi: erc20Abi,
     functionName: "balanceOf",
     args: address ? [address] : undefined,
+    query: { enabled: !!address },
   });
   const daiBalance = typeof daiBalanceData === "bigint" ? daiBalanceData : undefined;
   const approve = useAction();
@@ -138,6 +144,14 @@ function BuyPanel() {
   const buyObs = async () => {
     if (!tokens || !maxDai) return;
     // 0x78c01a9a is the recovered selector for buyWithDAI(uint256,uint256).
+    // Unresolved selectors always ask first, naming selector, args and target.
+    if (
+      !window.confirm(
+        `Call selector 0x78c01a9a (inferred: buy OBS with DAI) on ${CONTRACTS.obs.address}\n\nargs: OBS amount=${tokens}, max DAI cost=${maxDai}\n\nIts semantics were recovered from bytecode, not verified source. Continue?`,
+      )
+    ) {
+      return;
+    }
     await buy.write({
       contract: "obs",
       fn: "Unresolved_78c01a9a",
@@ -155,14 +169,14 @@ function BuyPanel() {
       <div className="space-y-4">
         <Field label="OBS amount" hint="18 decimals">
           <div className="relative">
-            <input className="input pr-16" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))} placeholder="1000" inputMode="decimal" />
+            <input className="input pr-16" value={amount} onChange={(e) => setAmount(normalizeAmountInput(e.target.value))} placeholder="1000" inputMode="decimal" />
             <span className="absolute right-3 top-2.5 text-xs text-ink-400">OBS</span>
           </div>
         </Field>
         {badAmount && <p className="text-xs text-red-300">invalid amount</p>}
         <Field label="Slippage guard" hint="max buy cost">
           <div className="relative">
-            <input className="input pr-10" value={slippage} onChange={(e) => setSlippage(e.target.value.replace(/[^0-9.]/g, ""))} placeholder="1" inputMode="decimal" />
+            <input className="input pr-10" value={slippage} onChange={(e) => setSlippage(normalizeAmountInput(e.target.value))} placeholder="1" inputMode="decimal" />
             <span className="absolute right-3 top-2.5 text-xs text-ink-400">%</span>
           </div>
         </Field>
@@ -208,9 +222,9 @@ function BuyPanel() {
       <PqcConsent contract="obs" action="buy" arg1={tokens} arg2={maxDai} label="Sign buy consent (PQC)" />
       <ActionBanner {...approve} onReset={approve.reset} successText="DAI allowance updated" />
       <ActionBanner {...buy} onReset={buy.reset} successText="OBS purchased" />
-      <div className="mt-4 text-[11px] leading-5 text-ink-500">
-        Contract: <span className="mono">{CONTRACTS.obs.address}</span>
-        <br />DAI: <span className="mono">{ARB_DAI}</span>
+      <div className="mt-4 text-xs leading-5 text-ink-500">
+        Contract: <span className="mono break-all">{CONTRACTS.obs.address}</span>
+        <br />DAI: <span className="mono break-all">{ARB_DAI}</span>
       </div>
     </Card>
   );
@@ -238,6 +252,8 @@ function ExitPanel() {
     abi: exitQuoteAbi,
     functionName: "quoteExit",
     args: tokens > 0n ? [tokens] : undefined,
+    // No amount yet: undefined args would throw an ABI encoding error.
+    query: { enabled: tokens > 0n },
   });
   const quoteTuple = Array.isArray(quote) ? (quote as readonly [boolean, bigint]) : undefined;
   const zeroPayout = quoteTuple?.[0] === true;
@@ -256,7 +272,7 @@ function ExitPanel() {
       <div className="space-y-4">
         <Field label="OBS amount" hint={`balance ${fmt(balance, 18, 4)}`}>
           <div className="relative">
-            <input className="input pr-16" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))} placeholder="100" inputMode="decimal" />
+            <input className="input pr-16" value={amount} onChange={(e) => setAmount(normalizeAmountInput(e.target.value))} placeholder="100" inputMode="decimal" />
             <span className="absolute right-3 top-2.5 text-xs text-ink-400">OBS</span>
           </div>
         </Field>
@@ -272,7 +288,7 @@ function ExitPanel() {
         {badAmount && <p className="text-xs text-red-300">invalid amount</p>}
         <Field label="Slippage guard" hint="minimum DAI out">
           <div className="relative">
-            <input className="input pr-10" value={slippage} onChange={(e) => setSlippage(e.target.value.replace(/[^0-9.]/g, ""))} placeholder="1" inputMode="decimal" />
+            <input className="input pr-10" value={slippage} onChange={(e) => setSlippage(normalizeAmountInput(e.target.value))} placeholder="1" inputMode="decimal" />
             <span className="absolute right-3 top-2.5 text-xs text-ink-400">%</span>
           </div>
         </Field>
@@ -309,17 +325,27 @@ function ExitPanel() {
             !tokens || badAmount || badSlippage || balance === undefined || overBalance ||
             zeroPayout || minOut === undefined || action.isPending
           }
-          onClick={() =>
+          onClick={() => {
+            const minDaiOut = minOut ?? 0n;
+            // Unresolved selector: confirm with the exact selector, args and
+            // target before the wallet is asked to sign anything.
+            if (
+              !window.confirm(
+                `Call selector 0xf6eaa120 (inferred: exit OBS for DAI) on ${CONTRACTS.obs.address}\n\nargs: OBS amount=${tokens}, min DAI out=${minDaiOut}\n\nIts semantics were recovered from bytecode, not verified source. Continue?`,
+              )
+            ) {
+              return;
+            }
             void action.write({
               contract: "obs",
               fn: "Unresolved_f6eaa120",
-              args: [tokens, minOut ?? 0n],
-            })
-          }
+              args: [tokens, minDaiOut],
+            });
+          }}
         >
           {action.isPending ? "Exiting…" : "Exit to DAI"}
         </button>
-        <p className="text-[11px] leading-5 text-ink-500">
+        <p className="text-xs leading-5 text-ink-500">
           The recovered exit entry point <span className="mono">0xf6eaa120</span> takes
           (OBS amount, minimum DAI out). The second argument is a slippage guard, not a
           quote: the payout is fixed by the curve at execution time, and the transaction
@@ -336,11 +362,16 @@ function ExitPanel() {
 function GovernancePanel() {
   const { address } = useAccount();
   const [delegate, setDelegate] = useState("");
-  const { data, error } = useReadMany("obs", [
-    { fn: "delegates", args: [address ?? NO_WALLET] },
-    { fn: "getVotes", args: [address ?? NO_WALLET] },
-    { fn: "nonces", args: [address ?? NO_WALLET] },
-  ]);
+  const { data, error } = useReadMany(
+    "obs",
+    [
+      { fn: "delegates", args: [address ?? NO_WALLET] },
+      { fn: "getVotes", args: [address ?? NO_WALLET] },
+      { fn: "nonces", args: [address ?? NO_WALLET] },
+    ],
+    // These are all wallet-scoped: never read (or show) the placeholder's data.
+    { enabled: !!address },
+  );
   const action = useAction();
   return (
     <Card>
@@ -350,13 +381,13 @@ function GovernancePanel() {
         enables the DAO interfaces to read your historical vote weight.
       </p>
       <div className="rounded-xl border border-ink-800 bg-ink-950/40 p-3">
-        <Row k="Current delegate" v={<span title={String(data?.delegates ?? "")}>{shortAddr(String(data?.delegates ?? ""), 6)}</span>} />
-        <Row k="Current votes" v={`${fmt(data?.getVotes as bigint, 18, 4)} OBS`} />
-        <Row k="Permit nonce" v={String(data?.nonces ?? "—")} />
+        <Row k="Current delegate" v={address ? <span title={String(data?.delegates ?? "")}>{shortAddr(String(data?.delegates ?? ""), 6)}</span> : "Connect a wallet"} />
+        <Row k="Current votes" v={address ? `${fmt(data?.getVotes as bigint, 18, 4)} OBS` : "Connect a wallet"} />
+        <Row k="Permit nonce" v={address ? String(data?.nonces ?? "—") : "Connect a wallet"} />
       </div>
       <div className="mt-4">
         <Field label="Delegate address" hint="0x…">
-          <input className="input" value={delegate} onChange={(e) => setDelegate(e.target.value)} placeholder={address ?? "0x0000…"} />
+          <input className="input" value={delegate} onChange={(e) => setDelegate(e.target.value)} placeholder={address ?? "0x0000…"} spellCheck={false} autoCapitalize="none" autoCorrect="off" />
         </Field>
         <button
           className="btn btn-violet mt-3 w-full"

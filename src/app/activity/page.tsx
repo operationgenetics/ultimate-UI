@@ -39,9 +39,16 @@ function useApi<T>(url: string) {
     queryKey: ["api", url],
     queryFn: async () => {
       const r = await fetch(apiUrl(url));
+      const ct = r.headers.get("content-type") ?? "";
       if (!r.ok) {
-        const text = await r.text();
-        throw new Error(text.slice(0, 240) || `HTTP ${r.status}`);
+        // Static IPFS/ENS exports have no /api routes; gateways often return HTML 404 pages.
+        const text = ct.includes("text/html") ? "" : await r.text().catch(() => "");
+        const clean = text.replace(/\s+/g, " ").trim().slice(0, 160);
+        throw new Error(clean || `Indexer API unavailable (HTTP ${r.status}).`);
+      }
+      if (!ct.includes("application/json")) {
+        // Some gateways return 200 index.html for unknown paths.
+        throw new Error("Indexer API unavailable (static hosting has no /api routes). Set NEXT_PUBLIC_API_BASE_URL to an external indexer.");
       }
       return r.json() as Promise<T>;
     },
@@ -248,6 +255,7 @@ export default function ActivityPage() {
   const [tab, setTab] = useState("all");
   const [syncing, setSyncing] = useState(false);
   const [syncMsg, setSyncMsg] = useState("");
+  const [syncDisabled, setSyncDisabled] = useState(false);
   const queryClient = useQueryClient();
   // Shares the ["api", "/api/status?fresh=0"] cache entry with IndexerCard.
   // An empty API_BASE is valid only when a same-origin /api exists; if the
@@ -267,7 +275,26 @@ export default function ActivityPage() {
     try {
       const r = await fetch(apiUrl("/api/sync"), { method: "POST" });
       const j = (await r.json()) as { ok: boolean; error?: string; scanned?: number; logs?: number };
-      setSyncMsg(j.ok ? `Synced ${j.scanned ?? 0} blocks · ${j.logs ?? 0} new events` : (j.error ?? "Sync failed"));
+      if (!j.ok && r.status === 401) {
+        // Production deploys gate manual sync behind INDEXER_SYNC_SECRET
+        // (header-only, server-to-server) — the browser button must degrade
+        // to an explanation instead of an always-failing click.
+        setSyncDisabled(true);
+        setSyncMsg(
+          "Manual sync is disabled on this deployment — the indexer syncs automatically and backfill runs server-side.",
+        );
+        return;
+      }
+      setSyncMsg(
+        j.ok
+          ? `Synced ${j.scanned ?? 0} blocks · ${j.logs ?? 0} new events`
+          : r.status === 503
+            // A 503 is usually a transient RPC/gateway hiccup: keep the
+            // button enabled so the user can retry instead of losing it
+            // for the rest of the session.
+            ? `Sync temporarily unavailable (HTTP 503)${j.error ? `: ${j.error}` : ""} — try again.`
+            : (j.error ?? "Sync failed"),
+      );
       await queryClient.invalidateQueries({ queryKey: ["api"] });
     } catch (e) {
       setSyncMsg((e as Error).message);
@@ -281,7 +308,9 @@ export default function ActivityPage() {
       <PageHeader
         title={<span className="flex flex-wrap items-center gap-3"><TokenPair size={38} linked />Protocol activity</span>}
         subtitle="Indexed events, transfers, proposals and votes from every live deployment. The API also supports filters for your own analytics stack."
-        right={apiUnavailable ? (
+        right={apiUnavailable || (!API_BASE && !statusProbe.isSuccess) ? (
+          // No API base and the probe hasn't succeeded (yet): in a static
+          // export it never will, so the link must not point at a 404 path.
           <span className="btn btn-ghost btn-sm cursor-not-allowed opacity-50" aria-disabled="true" title="No indexer API is reachable">
             Open API ↗
           </span>
@@ -314,7 +343,7 @@ export default function ActivityPage() {
         />
         <div className="flex items-center gap-2">
           {syncMsg && <span className="text-xs text-ink-400">{syncMsg}</span>}
-          <button className="btn btn-ghost btn-sm" disabled={syncing || apiUnavailable} onClick={() => void syncNow()}>
+          <button className="btn btn-ghost btn-sm" disabled={syncing || apiUnavailable || syncDisabled} onClick={() => void syncNow()}>
             {syncing ? "Syncing…" : "Sync now"}
           </button>
         </div>

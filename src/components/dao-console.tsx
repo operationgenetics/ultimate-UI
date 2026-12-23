@@ -3,12 +3,12 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { useAccount } from "wagmi";
+import { useHydratedAccount as useAccount } from "@/lib/use-hydrated-account";
 import { parseUnits } from "viem";
 import { getContractAbi } from "@/lib/abi-utils";
 import { CONTRACTS, apiUrl, type ContractKey } from "@/lib/contracts";
 import { useAction, useRead, useReadMany } from "@/lib/hooks";
-import { fmt, shortAddr, unwrapBytes } from "@/lib/format";
+import { fmt, normalizeAmountInput, shortAddr, unwrapBytes } from "@/lib/format";
 import {
   ActionBanner,
   AddressLink,
@@ -27,6 +27,20 @@ const DUMMY = "0x0000000000000000000000000000000000000001" as const;
 
 function hasFn(key: ContractKey, fn: string) {
   return getContractAbi(key).abi.some((i) => i.type === "function" && i.name === fn);
+}
+
+/**
+ * Writes to placeholder selectors ask first: the name and argument semantics
+ * were recovered from bytecode, not verified source. The prompt shows the
+ * exact selector, raw argument values and target contract before signing.
+ */
+function confirmRecoveredWrite(dao: ContractKey, fn: string, args: readonly unknown[], value?: bigint) {
+  const meta = CONTRACTS[dao];
+  const selector = `0x${fn.slice(11)}`;
+  const argText = args.length ? args.map((a) => String(a)).join(", ") : "(none)";
+  return window.confirm(
+    `Call ${selector} on ${meta.name} (${meta.address})?\nArguments: ${argText}${value && value > 0n ? `\nmsg.value: ${value} wei` : ""}\n\nThis selector was recovered from bytecode, not verified source. Continue?`,
+  );
 }
 
 function readConfig(key: ContractKey, address?: string) {
@@ -107,6 +121,21 @@ const PROPOSAL_READ_LABELS: Record<string, string> = {
   getProjectCount: "Projects",
 };
 
+/**
+ * Proposal lifecycle → chip tone. The indexer only writes terminal statuses
+ * from lifecycle events (executed/finalized/queued/canceled/expired); a
+ * missing or unmapped status must not render as a healthy open proposal.
+ */
+const PROPOSAL_STATUS_TONE: Record<string, string> = {
+  open: "chip-ok",
+  queued: "chip-warn",
+  executed: "chip-violet",
+  finalized: "chip-violet",
+  canceled: "chip-bad",
+  rejected: "chip-bad",
+  expired: "chip-bad",
+};
+
 const READ_LABELS: Record<string, string> = {
   getProposalCount: "Proposals",
   proposalCount: "Proposals",
@@ -179,7 +208,7 @@ function DaoStats({ dao }: { dao: ContractKey }) {
           />
         ))}
       </div>
-      <button onClick={() => void refetch()} className="mt-3 text-xs text-ink-500 underline decoration-dotted hover:text-ink-300">Refresh reads</button>
+      <button onClick={() => void refetch()} className="mt-3 inline-flex min-h-10 items-center text-xs text-ink-500 underline decoration-dotted hover:text-ink-300">Refresh reads</button>
     </div>
   );
 }
@@ -201,6 +230,13 @@ function Proposals({ dao }: { dao: ContractKey }) {
     <div className="space-y-3">
       {data.items.map((proposal, i) => {
         const tally = proposal.tally as { for?: number; against?: number; total?: number } | undefined;
+        // Absent status is "unknown", not "open": the indexer leaves rows at
+        // their default until a lifecycle event is decoded, so a missing value
+        // must never read as a healthy live proposal.
+        const status =
+          typeof proposal.status === "string" && proposal.status.trim()
+            ? proposal.status.trim().toLowerCase()
+            : "unknown";
         return (
           <div key={`${proposal.txHash}-${i}`} className="rounded-xl border border-ink-800 bg-ink-900/50 p-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
@@ -208,7 +244,7 @@ function Proposals({ dao }: { dao: ContractKey }) {
                 <div className="label">Proposal #{String(proposal.proposalId)}</div>
                 <div className="mt-1 text-sm text-ink-100">{String(unwrapBytes(proposal.description) || "On-chain proposal")}</div>
               </div>
-              <span className="chip chip-ok">{String(proposal.status ?? "open")}</span>
+              <span className={`chip ${PROPOSAL_STATUS_TONE[status] ?? ""}`}>{status}</span>
             </div>
             <div className="mt-3 flex flex-wrap gap-4 text-xs text-ink-400">
               <span>For <b className="text-emerald-300">{tally?.for ?? 0}</b></span>
@@ -351,9 +387,14 @@ function VoteBox({
   );
   if (!spec || !hasFn(dao, spec.fn)) return null;
 
+  // A malformed weight must never fall back to the wallet's full balance:
+  // the user would see their typed value while a full-weight vote is sent.
+  // Blank means "use my full balance"; invalid input disables the button.
   const weightWei = (() => {
-    try { return weight ? parseUnits(weight, 18) : (power ?? 0n); } catch { return power ?? 0n; }
+    if (!weight.trim()) return power ?? 0n;
+    try { return parseUnits(weight, 18); } catch { return undefined; }
   })();
+  const badWeight = weight.trim() !== "" && weightWei === undefined;
   const selector = `0x${spec.fn.slice(11)}`;
 
   return (
@@ -364,6 +405,7 @@ function VoteBox({
         {weighted
           ? " The bytecode expects proposal id + direction + weight and enforces membership/window rules."
           : " The bytecode expects proposal id + direction and enforces membership/window rules."}
+        {" "}Direction is a raw word: {support ? "1" : "0"} is sent for the selected {support ? "For" : "Against"} option. That encoding is inferred from bytecode, not verified source; the confirmation repeats the exact values.
       </div>
       {voted ? (
         <div className="mt-2 text-xs text-emerald-300">
@@ -371,7 +413,7 @@ function VoteBox({
         </div>
       ) : null}
       <div className="mt-3 grid grid-cols-2 gap-2">
-        <input className="input" value={proposalId} onChange={(e) => setProposalId(e.target.value.replace(/\D/g, ""))} placeholder="proposal id" aria-label="Proposal id" />
+        <input className="input" value={proposalId} onChange={(e) => setProposalId(e.target.value.replace(/\D/g, ""))} placeholder="proposal id" aria-label="Proposal id" inputMode="numeric" autoCapitalize="none" autoCorrect="off" />
         <select className="input" value={support ? "for" : "against"} onChange={(e) => setSupport(e.target.value === "for")} aria-label="Vote direction">
           <option value="for">For</option>
           <option value="against">Against</option>
@@ -381,13 +423,13 @@ function VoteBox({
         <div className="mt-3 rounded-lg border border-ink-800 bg-ink-950/50 p-3">
           <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
             <span className="label">On-chain record</span>
-            <span className="mono text-[11px] text-ink-500">proposal #{proposalId || "0"}</span>
+            <span className="mono text-xs text-ink-500">proposal #{proposalId || "0"}</span>
           </div>
           {inspectCalls.map((call) => (
             <Row key={call.fn} k={PROPOSAL_READ_LABELS[call.fn] ?? call.fn} v={valueDisplay(record?.[call.fn], call.fn)} />
           ))}
           {dao === "bee" && (
-            <p className="mt-1 text-[11px] leading-4 text-ink-500">
+            <p className="mt-1 text-xs leading-4 text-ink-500">
               Project detail reads (creator, deadline, milestones) remain in the raw console.
             </p>
           )}
@@ -398,7 +440,7 @@ function VoteBox({
           <input
             className="input"
             value={weight}
-            onChange={(e) => setWeight(e.target.value.replace(/[^0-9.]/g, ""))}
+            onChange={(e) => setWeight(normalizeAmountInput(e.target.value))}
             placeholder={address ? `weight · blank = full balance (${fmt(power, 18, 4)})` : "weight · connect a wallet for your balance"}
             inputMode="decimal"
             aria-label="Vote weight"
@@ -407,18 +449,28 @@ function VoteBox({
             {spec.weightFn === "lpBalances" ? "Weight rail: DAC lpBalances(address)." : "Weight rail: votingPower(address)."}
             {dao === "dac" && address && <> Recorded weight for this proposal: <span className="mono text-ink-300">{fmt(cast, 18, 4)}</span>.</>}
           </div>
+          {badWeight && (
+            <p className="mt-1 text-xs text-red-300">
+              Invalid weight: enter a decimal amount (max 18 decimals) or leave it blank to use your full balance.
+            </p>
+          )}
         </div>
       )}
       <button
         className="btn btn-violet mt-3 w-full"
-        disabled={!address || action.isPending || (weighted && weightWei <= 0n)}
-        onClick={() => void action.write({
-          contract: dao,
-          fn: spec.fn,
-          args: weighted
-            ? [BigInt(proposalId || "0"), support ? 1n : 0n, weightWei]
-            : [BigInt(proposalId || "0"), support ? 1n : 0n],
-        })}
+        disabled={!address || action.isPending || (weighted && (weightWei === undefined || weightWei <= 0n))}
+        onClick={() => {
+          const id = BigInt(proposalId || "0");
+          const direction = support ? 1n : 0n;
+          // Never encode a malformed weight as 0 or as the full balance: the
+          // button is disabled, and this guard keeps the raw args undefined.
+          const args = weighted
+            ? weightWei === undefined ? undefined : [id, direction, weightWei]
+            : [id, direction];
+          if (!args) return;
+          if (!confirmRecoveredWrite(dao, spec.fn, args)) return;
+          void action.write({ contract: dao, fn: spec.fn, args });
+        }}
       >
         {action.isPending ? "Voting…" : "Cast vote"}
       </button>
@@ -457,6 +509,10 @@ function OpRow({ dao, op }: { dao: ContractKey; op: DaoOp }) {
               onChange={(e) => setValue(op.kind === "address" ? e.target.value : e.target.value.replace(/\D/g, ""))}
               placeholder={op.kind === "address" ? "0x…" : op.kind === "proposal" ? "proposal id" : "amount in wei"}
               aria-label={`${op.label} argument`}
+              inputMode={op.kind === "address" ? undefined : "numeric"}
+              spellCheck={false}
+              autoCapitalize="none"
+              autoCorrect="off"
             />
           )}
           <button className="btn btn-ghost btn-sm" disabled={!valid || action.isPending} onClick={() => void action.write({ contract: dao, fn: op.fn, args })}>
@@ -604,6 +660,7 @@ function ProposeCard({ dao }: { dao: ContractKey }) {
       }
       value = BigInt(n);
     }
+    if (spec.fn.startsWith("Unresolved_") && !confirmRecoveredWrite(dao, spec.fn, args as readonly unknown[], value)) return;
     void action.write({
       contract: dao,
       fn: spec.fn,
@@ -645,6 +702,9 @@ function ProposeCard({ dao }: { dao: ContractKey }) {
                       value={vals[s.key] ?? s.def}
                       onChange={(e) => setVal(s.key, e.target.value)}
                       placeholder="0x…"
+                      spellCheck={false}
+                      autoCapitalize="none"
+                      autoCorrect="off"
                     />
                   ) : s.kind === "string" ? (
                     <textarea
@@ -677,6 +737,7 @@ function ProposeCard({ dao }: { dao: ContractKey }) {
               <button className="btn btn-violet mt-3 w-full" disabled={!address || !member || action.isPending} onClick={submit}>
                 {action.isPending ? "Submitting…" : "Create proposal"}
               </button>
+              <ActionBanner {...action} onReset={action.reset} successText="Proposal created" />
             </div>
           ) : null}
           <div className="mt-4 flex flex-wrap gap-2">
@@ -730,7 +791,10 @@ function MemberStateReads({ dao }: { dao: ContractKey }) {
     () =>
       isIskon
         ? [
-            { fn: "approvedMembers", args: [who] },
+            // approvedMembers is in the recovered ABI but absent from the
+            // redeployed Iskon (tests/chain.test.ts KNOWN_ABSENT), so it can
+            // only ever read "—". Joining is open via joinDAO(); there is no
+            // approval state left to display.
             { fn: "monthlyClaimed", args: [who, iskonMonthValue ?? 0n] },
           ]
         : [],
@@ -763,10 +827,9 @@ function MemberStateReads({ dao }: { dao: ContractKey }) {
         </>
       ) : (
         <>
-          <Row k="Your approved membership" v={valueDisplay(iskon?.approvedMembers, "approvedMembers")} />
           <Row k="Your claim this month" v={valueDisplay(iskon?.monthlyClaimed, "monthlyClaimed")} />
           <Row k="Current month" v={valueDisplay(iskonMonthValue, "getCurrentMonth")} />
-          <p className="mt-2 text-[11px] leading-4 text-ink-500">
+          <p className="mt-2 text-xs leading-4 text-ink-500">
             getCurrentMonth returns a 30-day timestamp bucket, not a month index.
           </p>
         </>
@@ -856,7 +919,7 @@ function ActionPanel({ dao }: { dao: ContractKey }) {
                 <input
                   className="input"
                   value={amount}
-                  onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))}
+                  onChange={(e) => setAmount(normalizeAmountInput(e.target.value))}
                   placeholder="amount (e.g. 1.5)"
                   inputMode="decimal"
                   aria-label="Deposit amount"
@@ -922,10 +985,12 @@ function DaoAddressCard({ dao }: { dao: ContractKey }) {
 export function DaoConsole({ dao }: { dao: ContractKey }) {
   const meta = CONTRACTS[dao];
   const [tab, setTab] = useState("overview");
+  // The header states only that this contract is configured here. Read
+  // failures are surfaced by DaoStats, so the chip must not claim liveness.
   return (
     <div>
       <PageHeader
-        title={<span className="flex flex-wrap items-center gap-3"><TokenPair size={40} linked />{meta.name}<span className="chip chip-ok">Live</span></span>}
+        title={<span className="flex flex-wrap items-center gap-3"><TokenPair size={40} linked />{meta.name}<span className="chip">Configured</span></span>}
         subtitle={meta.blurb}
         right={<span className="chip mono">{meta.address.slice(0, 8)}…{meta.address.slice(-6)}</span>}
       />

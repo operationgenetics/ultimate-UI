@@ -76,3 +76,41 @@ test("holder leaderboard uses exact uint256 math", () => {
   // Sorted by net descending.
   assert.equal(leaderboard[0].addr, A);
 });
+
+function seedRows(rows: Array<[string, string, string]>) {
+  const db = getDb();
+  db.exec("DELETE FROM transfers");
+  const ins = db.prepare(
+    `INSERT INTO transfers (token, from_addr, to_addr, value, tx_hash, block_number, log_index)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+  );
+  rows.forEach(([from, to, value], i) => ins.run("0xaaaa", from, to, value, `0xtx${i}`, 100 + i, 0));
+  return db;
+}
+
+test("leaderboard carries across 9-digit limbs", () => {
+  // Two 999999999 inflows = 1999999998: the low limb overflows into the next.
+  const db = seedRows([
+    [ZERO, A, "999999999"],
+    [ZERO, A, "999999999"],
+    [ZERO, B, "1"],
+  ]);
+  const { leaderboard } = queryTransfers(db, { limit: 10, offset: 0 });
+  const byAddr = new Map(leaderboard.map((h) => [h.addr, h]));
+  assert.equal(byAddr.get(A)?.net, "1999999998");
+  assert.equal(leaderboard[0].addr, A);
+});
+
+test("leaderboard orders two negative nets correctly", () => {
+  const db = seedRows([
+    [A, ZERO, "5"],
+    [B, ZERO, "10"],
+  ]);
+  const { leaderboard } = queryTransfers(db, { limit: 10, offset: 0 });
+  // ZERO +15 first, then -5 (A) before -10 (B): descending signed order.
+  assert.deepEqual(
+    leaderboard.map((h) => h.addr),
+    [ZERO, A, B],
+  );
+  assert.equal(leaderboard.find((h) => h.addr === B)?.net, "-10");
+});

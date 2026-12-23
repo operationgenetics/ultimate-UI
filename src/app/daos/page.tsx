@@ -52,7 +52,7 @@ export default function DaosPage() {
               <div className="mt-1 text-xs font-medium uppercase tracking-[0.12em] text-ink-400">{dao.role}</div>
               <p className="mt-4 min-h-20 text-sm leading-6 text-ink-300">{dao.blurb}</p>
               <div className="mt-5 flex items-center justify-between border-t border-ink-700/70 pt-4">
-                <span className="mono text-[11px] text-ink-500">{dao.address.slice(0, 10)}…{dao.address.slice(-6)}</span>
+                <span className="mono text-xs text-ink-500">{dao.address.slice(0, 10)}…{dao.address.slice(-6)}</span>
                 <span className="text-sm font-semibold text-emerald-300 transition group-hover:translate-x-1">Open →</span>
               </div>
             </Card>

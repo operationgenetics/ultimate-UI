@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useAccount } from "wagmi";
+import { useHydratedAccount as useAccount } from "@/lib/use-hydrated-account";
 import { CONTRACTS, type ContractKey } from "@/lib/contracts";
 import { signPqcConsent, type PqcConsentProof } from "@/lib/pqc";
 import { shortAddr } from "@/lib/format";
@@ -9,13 +9,11 @@ import { shortAddr } from "@/lib/format";
 /**
  * One-click WOTS+ consent signature for any UI action.
  *
- * mode "onchain": the contract verifies the signature as part of the call
- *   (currently only the loan market, for enrolled wallets — those flows
- *   sign through src/app/loans with the contract-read digest).
- * mode "local" (default): the contract has no PQC hook for this call, so
- *   the proof is a locally generated, self-verifying attestation you can
- *   copy for audit. The transaction itself remains wallet-signed. The UI
- *   says so plainly — no fake enforcement.
+ * The proof is a locally generated, self-verifying attestation you can copy
+ * for audit: this component never submits anything on-chain, and the
+ * transaction itself remains wallet-signed. Contracts with a PQC hook (the
+ * loan market, for enrolled wallets) sign through their own flows with the
+ * contract-read digest. The UI says so plainly — no fake enforcement.
  */
 export function PqcConsent({
   contract,
@@ -23,7 +21,6 @@ export function PqcConsent({
   action,
   arg1,
   arg2,
-  mode = "local",
   label = "Sign PQC consent",
 }: {
   contract: ContractKey;
@@ -31,7 +28,6 @@ export function PqcConsent({
   action: string;
   arg1: bigint;
   arg2: bigint;
-  mode?: "local" | "onchain";
   label?: string;
 }) {
   const { address } = useAccount();
@@ -114,13 +110,11 @@ export function PqcConsent({
             )}
           </div>
           <div className="flex items-center gap-3">
-            <button type="button" className="underline decoration-dotted hover:text-ink-100" onClick={() => void copyProof()}>
+            <button type="button" className="inline-flex min-h-11 items-center underline decoration-dotted hover:text-ink-100" onClick={() => void copyProof()}>
               {copied ? "Copied ✓" : "Copy proof JSON"}
             </button>
             <span className="text-ink-500">
-              {mode === "onchain"
-                ? "Submitted on-chain with the transaction signature."
-                : "Local attestation — this contract has no PQC hook for this call; the tx itself is wallet-signed."}
+              Local attestation — this contract has no PQC hook for this call; the tx itself is wallet-signed.
             </span>
           </div>
         </div>

@@ -6,8 +6,12 @@
     "dev": "next dev",
     "build": "next build",
     "build:static": "node scripts/build-static.mjs",
+    "build:ipfs": "node scripts/build-static.mjs && node scripts/relativize-static.mjs",
+    "verify:gateway": "node scripts/verify-path-gateway.mjs",
+    "pin:ipfs": "node scripts/pin-ipfs.mjs",
     "start": "next start",
-    "lint": "eslint",
+    "lint": "eslint && next typegen && tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit",
     "indexer": "tsx scripts/indexer.ts",
     "probe": "node --experimental-strip-types scripts/probe.ts",
     "test:chain": "node --experimental-strip-types --test tests/chain.test.ts",
@@ -15,6 +19,7 @@
     "test:gov": "node --experimental-strip-types --test tests/governance.test.ts",
     "test:qr": "node --experimental-strip-types --test tests/qr.test.ts",
     "test:api": "node scripts/api-smoke.mjs",
+    "test:ingest": "tsx --test tests/ingest.test.mts",
     "test:wots": "node --experimental-strip-types --test tests/wots.test.ts"
   },
   "engines": {
@@ -39,6 +44,7 @@
     "@types/react-dom": "^19",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
+    "pinata": "^2.8.0",
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.16",
     "typescript": "^5"

@@ -6,3 +6,12 @@ allowBuilds:
   bufferutil: false
   keccak: false
   utf-8-validate: false
+
+overrides:
+  # RainbowKit's QR renderer (cuer@0.0.3) passes border:0, which qr@>=0.6
+  # rejects with RangeError — pinning the version cuer was written against.
+  qr: 0.5.5
+  # Do NOT force pino@10 for @walletconnect/logger: pino 10's browser build
+  # makes `bindings` a property, while WalletConnect calls bindings() as a
+  # function — every WalletConnect connect then throws
+  # "a.bindings is not a function" before the relay is even reached.

@@ -32,6 +32,76 @@ export type TransferPage = {
   leaderboard: HolderRow[];
 };
 
+/**
+ * Leaderboard aggregation lives in SQLite, never per-transfer in JS.
+ *
+ * uint256 balances are decimal TEXT and can exceed both JS safe integers and
+ * SQLite REAL precision, so each value is split into 9-digit decimal limbs and
+ * summed with SQLite INTEGER math (exact while one limb sum stays inside
+ * int64). The per-address limb sums are then normalized least-significant limb
+ * first, which gives an exact orderable key: the final borrow is the sign and
+ * the 81-digit string is the magnitude. That lets the top 25 be selected with
+ * `ORDER BY ... LIMIT` before anything reaches JS, and JS only does BigInt
+ * reconstruction over those aggregated rows.
+ */
+const LIMB_DIGITS = 9;
+const LIMB_COUNT = 9; // 9 limbs * 9 digits = 81 digits, enough for uint256 (78)
+const LIMB_BASE = 10n ** BigInt(LIMB_DIGITS);
+const LIMB_MOD = 10 ** LIMB_DIGITS;
+const LIMB_PAD = "0".repeat(LIMB_DIGITS);
+const LIMB_VALUES = Array.from({ length: LIMB_COUNT }, (_, i) => `(${i})`).join(", ");
+const LEADERBOARD_LIMIT = 25;
+
+// k-th 9-digit limb of a zero-padded decimal string, counted from the right.
+const LIMB_CHUNK = `CAST(substr(padded, max(1, length(padded) - ${LIMB_DIGITS} * (k + 1) + 1), ${LIMB_DIGITS}) AS INTEGER)`;
+const NET = "(r.inflow - r.outflow + n.borrow)";
+const NET_DIGIT = `((${NET} % ${LIMB_MOD}) + ${LIMB_MOD}) % ${LIMB_MOD}`;
+
+const LEADERBOARD_SQL = `
+WITH flows(addr, dir, padded) AS (
+  SELECT to_addr, 1, '${LIMB_PAD}' || value FROM transfers
+   WHERE value <> '' AND value NOT GLOB '*[^0-9]*'
+  UNION ALL
+  SELECT from_addr, 0, '${LIMB_PAD}' || value FROM transfers
+   WHERE value <> '' AND value NOT GLOB '*[^0-9]*'
+),
+limb(k) AS (VALUES ${LIMB_VALUES}),
+raw(addr, k, inflow, outflow) AS (
+  SELECT addr, k,
+         SUM(CASE WHEN dir = 1 THEN ${LIMB_CHUNK} ELSE 0 END),
+         SUM(CASE WHEN dir = 0 THEN ${LIMB_CHUNK} ELSE 0 END)
+    FROM flows CROSS JOIN limb
+   GROUP BY addr, k
+),
+addrs(addr) AS (SELECT DISTINCT addr FROM raw),
+norm(addr, k, borrow, digits) AS (
+  SELECT addr, 0, 0, '' FROM addrs
+  UNION ALL
+  SELECT n.addr, n.k + 1,
+         (${NET} - ${NET_DIGIT}) / ${LIMB_MOD},
+         printf('%0${LIMB_DIGITS}d', ${NET_DIGIT}) || n.digits
+    FROM norm n
+    JOIN raw r ON r.addr = n.addr AND r.k = n.k
+   WHERE n.k < ${LIMB_COUNT}
+),
+top AS (
+  SELECT addr, borrow, digits FROM norm WHERE k = ${LIMB_COUNT}
+   ORDER BY borrow DESC, digits DESC, addr ASC
+   LIMIT ${LEADERBOARD_LIMIT}
+)
+SELECT t.addr,
+       (SELECT group_concat(r.k || '|' || r.inflow || '|' || r.outflow, ';')
+          FROM raw r WHERE r.addr = t.addr) AS limbs
+  FROM top t
+ ORDER BY t.borrow DESC, t.digits DESC, t.addr ASC`;
+
+/** Rebuild a non-negative big integer from little-endian decimal limbs. */
+function fromLimbs(limbs: bigint[]): bigint {
+  let value = 0n;
+  for (let i = limbs.length - 1; i >= 0; i--) value = value * LIMB_BASE + limbs[i];
+  return value;
+}
+
 export function queryTransfers(
   db: DatabaseSync,
   opts: { address?: string; limit: number; offset: number },
@@ -54,32 +124,24 @@ export function queryTransfers(
     db.prepare(`SELECT COUNT(*) AS n FROM transfers ${where}`).get(...params) as { n: number }
   ).n;
 
-  // Holder leaderboard with exact uint256 math (BigInt, not CAST AS REAL).
-  // Full-table aggregation is fine at current scale; move to a materialized
-  // table if the transfer count grows large.
-  const all = db
-    .prepare(`SELECT from_addr AS "from", to_addr AS "to", value FROM transfers`)
-    .all() as Array<{ from: string; to: string; value: string }>;
-  const inflow = new Map<string, bigint>();
-  const outflow = new Map<string, bigint>();
-  for (const t of all) {
-    let v = 0n;
-    try {
-      v = BigInt(t.value);
-    } catch {
-      continue;
+  const rows = db.prepare(LEADERBOARD_SQL).all() as Array<{ addr: string; limbs: string }>;
+  const leaderboard = rows.map((row) => {
+    const inflowLimbs = new Array<bigint>(LIMB_COUNT).fill(0n);
+    const outflowLimbs = new Array<bigint>(LIMB_COUNT).fill(0n);
+    for (const part of row.limbs.split(";")) {
+      const [k, inflow, outflow] = part.split("|");
+      inflowLimbs[Number(k)] = BigInt(inflow);
+      outflowLimbs[Number(k)] = BigInt(outflow);
     }
-    inflow.set(t.to, (inflow.get(t.to) ?? 0n) + v);
-    outflow.set(t.from, (outflow.get(t.from) ?? 0n) + v);
-  }
-  const leaderboard = [...new Set([...inflow.keys(), ...outflow.keys()])]
-    .map((addr) => {
-      const inn = inflow.get(addr) ?? 0n;
-      const out = outflow.get(addr) ?? 0n;
-      return { addr, inflow: inn.toString(), outflow: out.toString(), net: (inn - out).toString() };
-    })
-    .sort((a, b) => (BigInt(b.net) > BigInt(a.net) ? 1 : BigInt(b.net) < BigInt(a.net) ? -1 : 0))
-    .slice(0, 25);
+    const inflow = fromLimbs(inflowLimbs);
+    const outflow = fromLimbs(outflowLimbs);
+    return {
+      addr: row.addr,
+      inflow: inflow.toString(),
+      outflow: outflow.toString(),
+      net: (inflow - outflow).toString(),
+    };
+  });
 
   return { total, items, leaderboard };
 }
