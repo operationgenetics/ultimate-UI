@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useHydratedAccount as useAccount } from "@/lib/use-hydrated-account";
-import { parseUnits } from "viem";
+import { encodeAbiParameters, isAddress, parseUnits, type Hex } from "viem";
 import {
   ActionBanner,
   Card,
@@ -15,10 +15,11 @@ import {
   StatGrid,
 } from "@/components/ui";
 import { TokenPair } from "@/components/token-images";
-import { PqcConsent } from "@/components/pqc-consent";
+import { encodeCall } from "@/lib/abi-utils";
 import { useAction, useRead, useReadMany } from "@/lib/hooks";
 import { bytesToString, normalizeAmountInput, shortAddr, unwrapBytes } from "@/lib/format";
 import { CONTRACTS } from "@/lib/contracts";
+import { signPqcConsent, type PqcConsentProof } from "@/lib/pqc";
 
 /** Placeholder for "no wallet": never a contract or a real holder. */
 const NO_WALLET = "0x0000000000000000000000000000000000000001" as const;
@@ -244,33 +245,130 @@ function AdminPanel({ owner }: { owner: string }) {
 }
 
 /**
- * Consent material: the WOTS digest signer, plus a live read of the pure
- * 0x22c796a5(address,uint256) selector (the ABI's only consent entry point;
- * the bytecode around it validates a much larger proof payload).
+ * Checkout consent + submit.
+ *
+ * The POS ABI's only checkout entry point is the placeholder
+ * Unresolved_22c796a5(address merchant, uint256 amount), selector 0x22c796a5.
+ * Its 64-byte ABI head is exact, but the deployed bytecode validates ~8.8 KB
+ * of calldata and reads proof sections far past that head (offsets 0x103,
+ * 0x10a0, 0x1184, 0x2224), so the WOTS+ proof layout is not recovered. The
+ * form submits the exact ABI head followed by the locally signed consent
+ * material and any extra proof payload, keeping the explicit-confirmation
+ * pattern used for unresolved-selector writes.
  */
+const CHECKOUT_FN = "Unresolved_22c796a5";
+const CHECKOUT_SELECTOR = "0x22c796a5";
+
+/** Consent material: digest, key hashes, key index and the 67-word WOTS+ signature. */
+const CONSENT_PROOF_PARAMS = [
+  { type: "bytes32" },
+  { type: "bytes32" },
+  { type: "bytes32" },
+  { type: "uint256" },
+  { type: "bytes32[]" },
+] as const;
+
+function encodeConsentProof(proof: PqcConsentProof): Hex {
+  return encodeAbiParameters(CONSENT_PROOF_PARAMS, [
+    proof.digest,
+    proof.pkHash,
+    proof.nextPkHash,
+    BigInt(proof.index),
+    proof.sig,
+  ]);
+}
+
 function ConsentPanel() {
   const { address } = useAccount();
   const [amount, setAmount] = useState("");
   const [merchant, setMerchant] = useState("");
+  const [extraProof, setExtraProof] = useState("");
+  const [nativeValue, setNativeValue] = useState("");
+  const [consent, setConsent] = useState<PqcConsentProof | null>(null);
+  const [signing, setSigning] = useState(false);
+  const [signError, setSignError] = useState("");
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const action = useAction();
+
+  // Never run a pending signing burst after the panel unmounts.
+  useEffect(() => () => clearTimeout(timer.current), []);
+
   const amountWei = parseAmount(amount) ?? 0n;
-  const merchantOk = /^0x[0-9a-fA-F]{40}$/.test(merchant);
+  // isAddress also rejects a mixed-case address with a bad EIP-55 checksum,
+  // which would make the ABI encoder throw during render.
+  const merchantOk = isAddress(merchant);
   const { data: digest, error: digestError } = useRead<unknown>(
     "pos",
-    "Unresolved_22c796a5",
+    CHECKOUT_FN,
     [merchantOk ? merchant : NO_WALLET, amountWei],
     { enabled: merchantOk && amountWei > 0n },
   );
+
+  const extraHex = extraProof.replace(/\s+/g, "").replace(/^0x/i, "");
+  const extraOk = /^[0-9a-fA-F]*$/.test(extraHex) && extraHex.length % 2 === 0;
+  // Empty means no native value; the input strips everything but digits.
+  const valueWei = /^\d*$/.test(nativeValue) ? BigInt(nativeValue || "0") : undefined;
+  const consentHex = consent?.verified ? encodeConsentProof(consent) : "";
+  const head =
+    merchantOk && amountWei > 0n ? encodeCall("pos", CHECKOUT_FN, [merchant, amountWei]) : "0x";
+  const data = `${head}${consentHex.slice(2)}${extraHex}` as Hex;
+  const ready =
+    !!address && merchantOk && amountWei > 0n && extraOk && valueWei !== undefined && !action.isPending;
+  const consentStale =
+    !!consent &&
+    (BigInt(consent.arg1) !== amountWei ||
+      BigInt(consent.arg2) !== (merchantOk ? BigInt(merchant) : 0n));
+
+  const signConsent = () => {
+    if (!address || signing) return;
+    setSigning(true);
+    setSignError("");
+    // Yield once so the busy state paints before the keccak burst.
+    timer.current = setTimeout(() => {
+      try {
+        setConsent(
+          signPqcConsent({
+            user: address,
+            contract: CONTRACTS.pos.address,
+            action: "consent-checkout",
+            arg1: amountWei,
+            arg2: merchantOk ? BigInt(merchant) : 0n,
+          }),
+        );
+      } catch (e) {
+        setSignError((e as Error).message || "Signing failed.");
+      } finally {
+        setSigning(false);
+      }
+    }, 30);
+  };
+
+  const submit = () => {
+    if (!ready || valueWei === undefined) return;
+    const bytes = (data.length - 2) / 2;
+    if (
+      !window.confirm(
+        `Submit POS checkout via selector ${CHECKOUT_SELECTOR} (inferred: checkout with a WOTS+ consent proof)?\n\n` +
+          `Target: ${CONTRACTS.pos.address}\nMerchant: ${merchant}\nAmount: ${amountWei} wei OBS\n` +
+          `msg.value: ${valueWei} wei\nCalldata: ${bytes} bytes${consentHex ? " · includes the locally signed consent proof" : " · no local consent proof attached"}\n\n` +
+          `This selector was recovered from bytecode, not verified source, and the proof layout is not recovered. The call is gas-simulated first; a revert is reported before anything is sent. Continue?`,
+      )
+    )
+      return;
+    void action.write({ contract: "pos", fn: CHECKOUT_FN, data, value: valueWei });
+  };
+
   return (
     <Card>
       <SectionTitle right={<span className="chip chip-violet">PQC-gated</span>}>Checkout consent</SectionTitle>
       <p className="text-sm leading-6 text-ink-400">
         Checkout is gated by a post-quantum consent proof. The recovered entry point
         <span className="mono text-violet-300"> 0x22c796a5</span> takes the merchant address plus a
-        large WOTS+ proof payload (the bytecode reads ~8.8&nbsp;KB of calldata), so it cannot be
-        reduced to a simple “pay(amount)” form without the signed consent material.
+        large WOTS+ proof payload (the bytecode reads ~8.8&nbsp;KB of calldata), so the ABI head is
+        exact while the proof sections are submitted as raw calldata.
       </p>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
-        <Field label="Checkout amount (OBS)" hint="signs the consent digest">
+        <Field label="Checkout amount (OBS)" hint="ABI arg1 · signs the consent digest">
           <input
             className="input"
             value={amount}
@@ -279,16 +377,13 @@ function ConsentPanel() {
             inputMode="decimal"
           />
         </Field>
-        <Field label="Merchant" hint="address (for the digest read)">
+        <Field label="Merchant" hint="ABI arg0 · address">
           <input className="input mono" value={merchant} onChange={(e) => setMerchant(e.target.value.trim())} placeholder={address ?? "0x…"} spellCheck={false} autoCapitalize="none" autoCorrect="off" />
         </Field>
       </div>
       {amount && parseAmount(amount) === undefined && <p className="mt-2 text-xs text-red-300">Invalid amount.</p>}
-      {/* Bind the merchant into the attestation (arg2 as uint256): signing
-          {amount, 0} would attest to no merchant at all. */}
-      <PqcConsent contract="pos" action="consent-checkout" arg1={amountWei} arg2={merchantOk ? BigInt(merchant) : 0n} label="Sign checkout consent (PQC)" />
       <div className="mt-3 rounded-xl border border-ink-800 bg-ink-950/40 p-3">
-        <div className="text-xs font-semibold text-ink-200">Live 0x22c796a5 read (eth_call)</div>
+        <div className="text-xs font-semibold text-ink-200">Live 0x22c796a5 read (eth_call, ABI head only)</div>
         <div className="mono mt-1 break-all text-xs text-ink-300">
           {!merchantOk || amountWei <= 0n
             ? "enter a merchant address and amount"
@@ -301,28 +396,94 @@ function ConsentPanel() {
                   : JSON.stringify(digest, (_, v) => (typeof v === "bigint" ? v.toString() : v))}
         </div>
       </div>
+      {/* Bind the merchant into the attestation (arg2 as uint256): signing
+          {amount, 0} would attest to no merchant at all. */}
+      <div className="mt-3 rounded-xl border border-violet-500/25 bg-violet-500/5 p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs font-semibold text-violet-200">PQC consent · POS · consent-checkout</span>
+          <button
+            type="button"
+            className="btn btn-violet btn-sm"
+            disabled={!address || !merchantOk || amountWei <= 0n || signing}
+            onClick={signConsent}
+          >
+            {signing ? "Signing…" : consent ? "Re-sign consent" : "Sign checkout consent (PQC)"}
+          </button>
+        </div>
+        {!address && <p className="mt-1 text-xs text-ink-500">Connect a wallet to sign consent.</p>}
+        {address && (!merchantOk || amountWei <= 0n) && (
+          <p className="mt-1 text-xs text-ink-500">Enter a merchant address and amount to bind them into the proof.</p>
+        )}
+        {signError && <p className="mt-1 text-xs text-red-300">{signError}</p>}
+        {consent && (
+          <div className="mt-2 space-y-1 text-xs leading-5 text-ink-300">
+            <div className="mono break-all">
+              digest <span className="text-violet-200">{shortAddr(consent.digest, 10)}</span> · key{" "}
+              <span className="text-violet-200">{shortAddr(consent.pkHash, 10)}</span> · sig {consent.sig.length} words ·{" "}
+              {consent.verified ? (
+                <span className="text-emerald-300">self-verified ✓</span>
+              ) : (
+                <span className="text-red-300">VERIFY FAILED</span>
+              )}
+            </div>
+            {consentStale && (
+              <div className="text-amber-300">Merchant/amount changed since signing — re-sign so the proof binds the current values.</div>
+            )}
+            <div className="text-ink-500">
+              Appended to the checkout calldata as digest, pkHash, nextPkHash, key index and the 67
+              signature words. The placement is inferred: the bytecode reads proof sections past the
+              ABI head, but the exact layout is not recovered.
+            </div>
+          </div>
+        )}
+      </div>
       <div className="mt-4 rounded-xl border border-amber-500/25 bg-amber-500/5 p-3">
         <div className="text-sm font-semibold text-amber-200">Submit consent proof</div>
         <p className="mt-1 text-xs leading-5 text-ink-400">
-          The recovered ABI entry is <span className="mono">Unresolved_22c796a5(address, uint256)</span>,
-          but the bytecode validates roughly 8.8&nbsp;KB of calldata and reads proof sections far past
+          The recovered ABI entry is <span className="mono">Unresolved_22c796a5(address, uint256)</span>.
+          The bytecode validates roughly 8.8&nbsp;KB of calldata and reads proof sections far past
           that ABI head (offsets <span className="mono">0x103</span>, <span className="mono">0x10a0</span>,{" "}
-          <span className="mono">0x1184</span>, <span className="mono">0x2224</span>). The decompiler does
-          not preserve the WOTS+ proof layout, so a field form here would be guesswork. Even{" "}
-          <span className="mono">msg.value</span> is uncertain: the ABI says <span className="mono">pure</span>,
-          while the decompiled body contains value guards. No fields are invented: submit real proof
-          material through the raw console instead.
+          <span className="mono">0x1184</span>, <span className="mono">0x2224</span>), so the remaining
+          WOTS+ sections are appended verbatim. Even <span className="mono">msg.value</span> is uncertain:
+          the ABI says <span className="mono">pure</span>, while the decompiled body contains value guards.
         </p>
         <pre className="mono mt-2 overflow-x-auto rounded-lg border border-ink-800 bg-ink-950/60 p-3 text-xs leading-5 text-ink-300">
 {`0x22c796a5
-  + abi.encode(address arg0, uint256 arg1)  // 64-byte ABI head
-  + <WOTS+ proof payload>                   // ~8.6 KB, layout not recovered`}
+  + abi.encode(address merchant, uint256 amount)  // exact ABI head
+  + <signed consent material>                     // digest · pkHash · nextPkHash · index · sig[] (67 words)
+  + <extra proof payload>                         // WOTS+/Merkle sections, hex`}
         </pre>
-        <div className="mt-2 flex flex-wrap gap-2">
-          <LinkPill href="/console?contract=pos">POS console · use Raw calldata</LinkPill>
-          <LinkPill href="/pqc">PQC lab</LinkPill>
+        <div className="mt-3 space-y-2">
+          <Field label="Extra proof payload" hint="hex · optional, appended after the consent material">
+            <textarea className="input mono min-h-20" value={extraProof} onChange={(e) => setExtraProof(e.target.value)} placeholder="0x…" spellCheck={false} autoCapitalize="none" autoCorrect="off" />
+          </Field>
+          {!extraOk && <p className="text-xs text-red-300">Payload must be whole bytes of hex.</p>}
+          <Field label="Native value (msg.value)" hint="wei · optional">
+            <input className="input" value={nativeValue} onChange={(e) => setNativeValue(e.target.value.replace(/\D/g, ""))} placeholder="0" inputMode="numeric" autoCapitalize="none" autoCorrect="off" />
+          </Field>
+          <div className="rounded-lg border border-ink-800 bg-ink-950/60 p-3 text-xs leading-5 text-ink-400">
+            <div>
+              Calldata: <span className="mono text-ink-200">{head === "0x" ? "enter merchant + amount" : `${(data.length - 2) / 2} bytes`}</span>
+              {consentHex ? " · signed consent included" : " · no signed consent attached"}
+            </div>
+            {head !== "0x" && (
+              <div className="mono mt-1 break-all text-ink-300">{`${data.slice(0, 74)}${data.length > 74 ? "…" : ""}`}</div>
+            )}
+          </div>
+          {!consentHex && (
+            <p className="text-xs text-amber-300">No signed consent attached yet — sign above or paste the full proof payload.</p>
+          )}
+          <button className="btn btn-primary w-full" disabled={!ready} onClick={submit}>
+            {action.isPending ? "Submitting checkout…" : "Simulate + submit checkout"}
+          </button>
+          {!address && <p className="text-xs text-ink-500">Connect a wallet to submit.</p>}
+          <div className="flex flex-wrap gap-2">
+            <LinkPill href="/console?contract=pos">POS console · Raw calldata</LinkPill>
+            <LinkPill href="/pqc">PQC lab</LinkPill>
+          </div>
         </div>
       </div>
+      <ActionBanner {...action} onReset={action.reset} successText="Checkout transaction confirmed" />
     </Card>
   );
 }

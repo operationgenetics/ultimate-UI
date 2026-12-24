@@ -306,7 +306,10 @@ export function Tabs({
               role="tab"
               id={`${id}-tab-${t.id}`}
               aria-selected={selected}
-              aria-controls={`${id}-panel-${t.id}`}
+              // Only the active tab has a rendered panel (TabPanel unmounts the
+              // rest), so only it may reference one. Panels placed outside
+              // <Tabs> have no element here to point at.
+              aria-controls={children !== undefined && selected ? `${id}-panel-${t.id}` : undefined}
               tabIndex={selected ? 0 : -1}
               onClick={() => onChange(t.id)}
               onKeyDown={onKeyDown}

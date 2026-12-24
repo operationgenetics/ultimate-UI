@@ -28,6 +28,63 @@ const STATIC_EXPORT_CSP =
 
 const isStaticExport = process.env.STATIC_EXPORT === "1";
 
+// Runs in <head> before any Next chunk. Some browsers/webviews (Safari "Block
+// all cookies", sandboxed or partitioned webviews) throw a SecurityError on ANY
+// localStorage access: WalletConnect Core reads it unguarded at module init and
+// RainbowKit reads it during render ("rk-recent"), so without this the React
+// tree never hydrates (blank page). Probe first and only when storage is
+// unusable swap in a memory-backed Storage-compatible shim. document.cookie is
+// probed too because the same settings block it; nothing in the app depends on
+// cookies any more, so it is only swallowed. Strict-CSP gateways would block
+// inline scripts, but the app cannot run under them anyway (its own CSP needs
+// 'unsafe-inline' for Next's bootstrap).
+const STORAGE_BOOTSTRAP = `(function () {
+  var storage;
+  try {
+    storage = window.localStorage;
+    storage.setItem("__obscura_probe__", "1");
+    storage.removeItem("__obscura_probe__");
+  } catch (error) {
+    storage = null;
+  }
+  try {
+    document.cookie;
+  } catch (error) {
+    // Cookies are blocked as well; no code reads them.
+  }
+  if (storage) return;
+  try {
+    var data = Object.create(null);
+    var shim = {
+      getItem: function (key) {
+        key = String(key);
+        return key in data ? data[key] : null;
+      },
+      setItem: function (key, value) {
+        data[String(key)] = String(value);
+      },
+      removeItem: function (key) {
+        delete data[String(key)];
+      },
+      clear: function () {
+        data = Object.create(null);
+      },
+      key: function (index) {
+        var keys = Object.keys(data);
+        return index >= 0 && index < keys.length ? keys[index] : null;
+      }
+    };
+    Object.defineProperty(shim, "length", {
+      get: function () {
+        return Object.keys(data).length;
+      }
+    });
+    Object.defineProperty(window, "localStorage", { configurable: true, value: shim });
+  } catch (error) {
+    // Give up rather than break the page: the throwing accessor stays.
+  }
+})();`;
+
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim() || undefined;
 
 export const metadata: Metadata = {
@@ -71,11 +128,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      {isStaticExport ? (
-        <head>
+      <head>
+        {/* Inline and synchronous: it executes while the head is parsed, before
+            the async Next chunks (which need the rest of the document) run. */}
+        <script dangerouslySetInnerHTML={{ __html: STORAGE_BOOTSTRAP }} />
+        {isStaticExport ? (
           <meta httpEquiv="Content-Security-Policy" content={STATIC_EXPORT_CSP} />
-        </head>
-      ) : null}
+        ) : null}
+      </head>
       <body className="flex min-h-dvh flex-col">
         <Providers>
           <a

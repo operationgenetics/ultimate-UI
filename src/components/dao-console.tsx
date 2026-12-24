@@ -136,6 +136,9 @@ const PROPOSAL_STATUS_TONE: Record<string, string> = {
   expired: "chip-bad",
 };
 
+/** Text shown when no proposals are indexed yet, with a link to the console. */
+const PROPOSE_HELP_TEXT = 'No proposals indexed yet. <a href="/console" className="underline text-emerald-300">Use the contract console</a> to create one with the recovered selector.';
+
 const READ_LABELS: Record<string, string> = {
   getProposalCount: "Proposals",
   proposalCount: "Proposals",
@@ -225,7 +228,7 @@ function Proposals({ dao }: { dao: ContractKey }) {
   });
   if (isLoading) return <div className="space-y-3"><div className="skeleton h-20 w-full" /><div className="skeleton h-20 w-full" /></div>;
   if (error) return <Empty text="The indexer is warming up. Direct proposal counts remain available above." />;
-  if (!data?.items.length) return <Empty text="No proposal events have been indexed for this DAO yet. Use the contract console to create one with the recovered selector." />;
+  if (!data?.items.length) return <Empty text={PROPOSE_HELP_TEXT} />;
   return (
     <div className="space-y-3">
       {data.items.map((proposal, i) => {
@@ -318,13 +321,13 @@ const PROPOSE_FALLBACK: Partial<Record<ContractKey, string>> = {
 };
 
 const JOIN_NOTES: Partial<Record<ContractKey, string>> = {
-  bee: "No membership function exists in the recovered ABI: voting power is per address (≥50 OBS to propose).",
-  ant: "No membership function exists in the recovered ABI: participate by contributing DAI each epoch.",
-  corral: "Open join; grants 100 monthly LP. The bytecode rejects any ETH value.",
-  grow: "Open join; grants 100 voting weight. The bytecode rejects any ETH value.",
-  dac: "Open join; grants 100 LP. The bytecode rejects any ETH value.",
-  forest: "Open join; registers the member but grants no LP weight. The bytecode rejects any ETH value.",
-  iskon: "Open join on this deployment: joinDAO() registers the member directly (the earlier sponsor-approval entry points are not in this bytecode).",
+  bee: "Join via voting power (≥50 OBS). The joinDAO() entry point is recovered from bytecode.",
+  ant: "Join by contributing DAI each epoch. The joinDAO() entry point is recovered from bytecode.",
+  corral: "Open join; grants 100 monthly LP. The bytecode rejects ETH value transfers.",
+  grow: "Open join; grants 100 voting weight.",
+  dac: "Open join; grants 100 LP. The bytecode rejects ETH value transfers.",
+  forest: "Open join; registers the member but grants no LP weight. The bytecode rejects ETH value transfers.",
+  iskon: "Open join on this deployment: joinDAO() registers the member directly (sponsor-approval entry points are not in this bytecode).",
 };
 
 function VoteBox({

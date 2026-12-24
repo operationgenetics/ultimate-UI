@@ -43,18 +43,42 @@ export function useRead<T = unknown>(
   });
 }
 
+/**
+ * Placeholder stored for a call that reverted when useReadMany runs with
+ * allowFailure. Callers can render it as "unavailable" and keep the values of
+ * the calls that succeeded.
+ */
+export interface ReadCallError {
+  __error: string;
+}
+
+export const isReadCallError = (value: unknown): value is ReadCallError =>
+  typeof value === "object" && value !== null && "__error" in value;
+
+export interface ReadManyOptions extends Partial<UseQueryOptions<Record<string, unknown>>> {
+  /**
+   * Keep the successful calls of a bundle when a sibling call reverts: the
+   * failed entries become { __error } instead of failing the whole query.
+   * Defaults to false (any failure rejects the query, as before).
+   */
+  allowFailure?: boolean;
+}
+
 /** Read several functions of one contract in parallel; returns a record keyed by fn name. */
 export function useReadMany<T extends Record<string, unknown>>(
   contract: ContractKey,
   calls: { fn: string; args?: Args }[],
-  options: Partial<UseQueryOptions<Record<string, unknown>>> = {},
+  options: ReadManyOptions = {},
 ) {
   const client = usePublicClient();
   const to = CONTRACTS[contract].address;
   const specs = calls.map((c) => `${c.fn}#${keyOf(c.args ?? [])}`);
+  const { allowFailure = false, ...queryOptions } = options;
 
   return useQuery<Record<string, unknown>>({
-    queryKey: ["readMany", contract, ...specs],
+    // The failure mode changes the shape of the cached value, so it is part of
+    // the key: a strict reader must never receive an allowFailure result.
+    queryKey: ["readMany", contract, allowFailure ? "settled" : "strict", ...specs],
     enabled: !!client,
     queryFn: async () => {
       const out: Record<string, unknown> = {};
@@ -68,12 +92,18 @@ export function useReadMany<T extends Record<string, unknown>>(
               ? decodeResult(contract, c.fn, res.data as Hex)
               : undefined;
           } catch (callError) {
-            // Swallowing this left useQuery.error unset, so every error banner
-            // was dead and a failed read looked like empty data. Collect and
-            // throw instead: callers can finally tell failure from "no value".
-            failures.push(
-              `${c.fn}: ${extractRevert((callError as Error)?.message ?? String(callError))}`,
+            const reason = extractRevert(
+              (callError as Error)?.message ?? String(callError),
             );
+            if (allowFailure) {
+              // Isolate the failure to this metric; siblings keep their value.
+              out[c.fn] = { __error: reason } satisfies ReadCallError;
+            } else {
+              // Swallowing this left useQuery.error unset, so every error banner
+              // was dead and a failed read looked like empty data. Collect and
+              // throw instead: callers can finally tell failure from "no value".
+              failures.push(`${c.fn}: ${reason}`);
+            }
           }
         }),
       );
@@ -82,7 +112,7 @@ export function useReadMany<T extends Record<string, unknown>>(
       }
       return out as T;
     },
-    ...options,
+    ...queryOptions,
   });
 }
 

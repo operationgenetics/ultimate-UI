@@ -741,6 +741,7 @@ function RepayPanel() {
             </p>
           )}
           {debtError && <p className="text-xs text-red-300">Could not read your debt.</p>}
+          {!enrolled && <p className="text-xs text-amber-300">Enroll in PQC before repaying.</p>}
           <ApproveObs amountWei={pWei} disabled={!enrolled} />
           <button className="btn btn-primary w-full" disabled={!enrolled || !pWei || badPrincipal || principalOver || busy || repayAction.isPending} onClick={() => void doRepay()}>
             {busy || repayAction.isPending ? "Repaying…" : "Repay principal"}
@@ -761,6 +762,7 @@ function RepayPanel() {
               Exceeds the interest owed ({fmt(owedInterest, 18, 4)} OBS).
             </p>
           )}
+          {!enrolled && <p className="text-xs text-amber-300">Enroll in PQC before paying interest.</p>}
           <ApproveObs amountWei={iWei} disabled={!enrolled} />
           <button className="btn btn-ghost w-full" disabled={!enrolled || !iWei || badInterest || interestOver || busy || interestAction.isPending} onClick={() => void doPayInterest()}>
             {busy || interestAction.isPending ? "Paying…" : "Pay interest"}

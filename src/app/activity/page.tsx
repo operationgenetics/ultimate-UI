@@ -34,7 +34,7 @@ const bigOrZero = (v: unknown): bigint => {
   }
 };
 
-function useApi<T>(url: string) {
+function useApi<T>(url: string, enabled = true) {
   return useQuery<T>({
     queryKey: ["api", url],
     queryFn: async () => {
@@ -53,6 +53,8 @@ function useApi<T>(url: string) {
       return r.json() as Promise<T>;
     },
     staleTime: 10_000,
+    enabled,
+    retry: enabled ? 1 : false,
   });
 }
 

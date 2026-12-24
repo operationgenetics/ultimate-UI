@@ -5,7 +5,8 @@ import { useMemo } from "react";
 import { useBlockNumber } from "wagmi";
 import { useHydratedAccount as useAccount } from "@/lib/use-hydrated-account";
 import { DAOS } from "@/lib/contracts";
-import { useRead, useReadMany } from "@/lib/hooks";
+import { getSitePointerAddress } from "@/lib/site-pointer";
+import { isReadCallError, useRead, useReadMany } from "@/lib/hooks";
 import { fmt, shortAddr } from "@/lib/format";
 import {
   Card,
@@ -21,6 +22,31 @@ import { ObsTokenImage, TokenPair } from "@/components/token-images";
 
 /** Placeholder for "no wallet": never a contract or a real holder. */
 const NO_WALLET = "0x0000000000000000000000000000000000000001" as const;
+
+/** Compact label for a DAO read, e.g. proposalCount → proposal. */
+const callLabel = (fn: string) => fn.replace(/^get/, "").replace(/Count$/, "");
+
+/** One metric's value: only the read that reverted becomes "unavailable". */
+const metricValue = (value: unknown) => {
+  if (isReadCallError(value)) return "unavailable";
+  if (value === undefined || value === null) return "—";
+  return typeof value === "bigint" ? value.toString() : String(value);
+};
+
+/** Compact alert for failed on-chain reads, with a retry. */
+function ReadError({ onRetry }: { onRetry: () => void }) {
+  return (
+    <div
+      role="alert"
+      className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-200"
+    >
+      <span>Couldn&apos;t read live data from Arbitrum One.</span>
+      <button type="button" className="btn btn-ghost btn-sm" onClick={onRetry}>
+        Retry
+      </button>
+    </div>
+  );
+}
 
 function NetworkBanner() {
   // Actual wallet chain (useChainId mirrors the wagmi config chain). When the
@@ -42,15 +68,26 @@ function NetworkBanner() {
 
 function TokenSnapshot() {
   const { address } = useAccount();
-  const { data: name } = useRead<string>("obs", "name");
-  const { data: symbol } = useRead<string>("obs", "symbol");
-  const { data: supply } = useRead<bigint>("obs", "totalSupply");
-  const { data: price } = useRead<bigint>("obs", "currentPrice");
-  const { data: reserve } = useRead<bigint>("obs", "daiReserve");
-  const { data: votes } = useRead<bigint>("obs", "getVotes", [address ?? NO_WALLET], {
+  const nameRead = useRead<string>("obs", "name");
+  const symbolRead = useRead<string>("obs", "symbol");
+  const supplyRead = useRead<bigint>("obs", "totalSupply");
+  const priceRead = useRead<bigint>("obs", "currentPrice");
+  const reserveRead = useRead<bigint>("obs", "daiReserve");
+  const votesRead = useRead<bigint>("obs", "getVotes", [address ?? NO_WALLET], {
     enabled: !!address,
   });
-  const { data: remaining } = useRead<bigint>("obs", "remainingMintable");
+  const remainingRead = useRead<bigint>("obs", "remainingMintable");
+
+  const reads = [nameRead, symbolRead, supplyRead, priceRead, reserveRead, votesRead, remainingRead];
+  const hasError = reads.some((read) => read.error);
+  const headerLoading = nameRead.isLoading || symbolRead.isLoading;
+  // Skeleton while a read is in flight; "—" (via fmt) once it has failed.
+  const amount = (read: { data?: bigint; isLoading: boolean }, dp = 2) =>
+    read.isLoading ? (
+      <span className="skeleton inline-block h-6 w-24 align-middle" />
+    ) : (
+      fmt(read.data, 18, dp)
+    );
 
   return (
     <Card className="relative overflow-hidden lg:col-span-2" hover>
@@ -60,7 +97,16 @@ function TokenSnapshot() {
           <ObsTokenImage size={48} />
           <div>
             <div className="label">Bonding-curve asset</div>
-            <h2 className="mt-1 text-xl font-bold">{name ?? "Obscura"} <span className="text-emerald-300">{symbol ?? "OBS"}</span></h2>
+            <h2 className="mt-1 text-xl font-bold">
+              {headerLoading ? (
+                <span className="skeleton inline-block h-6 w-40 align-middle" />
+              ) : (
+                <>
+                  {nameRead.data ?? "Obscura"}{" "}
+                  <span className="text-emerald-300">{symbolRead.data ?? "OBS"}</span>
+                </>
+              )}
+            </h2>
           </div>
         </div>
         <span className="chip">On-chain reads</span>
@@ -68,23 +114,41 @@ function TokenSnapshot() {
       <div className="relative mt-7 grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4">
         <div className="min-w-0">
           <div className="label">Spot price</div>
-          <div className="mono mt-1 break-all text-base text-ink-50 sm:text-lg">{fmt(price, 18, 8)} <span className="text-xs text-ink-400">DAI</span></div>
+          <div className="mono mt-1 break-all text-base text-ink-50 sm:text-lg">
+            {amount(priceRead, 8)}
+            {!priceRead.isLoading && <span className="text-xs text-ink-400"> DAI</span>}
+          </div>
         </div>
         <div className="min-w-0">
           <div className="label">Supply</div>
-          <div className="mono mt-1 break-all text-base text-ink-50 sm:text-lg">{fmt(supply, 18, 2)}</div>
+          <div className="mono mt-1 break-all text-base text-ink-50 sm:text-lg">{amount(supplyRead)}</div>
         </div>
         <div className="min-w-0">
           <div className="label">DAI reserve</div>
-          <div className="mono mt-1 break-all text-base text-ink-50 sm:text-lg">{fmt(reserve, 18, 2)}</div>
+          <div className="mono mt-1 break-all text-base text-ink-50 sm:text-lg">{amount(reserveRead)}</div>
         </div>
         <div className="min-w-0">
           <div className="label">Your voting power</div>
-          <div className="mono mt-1 break-all text-base text-violet-300 sm:text-lg">{address ? fmt(votes, 18, 2) : "Connect a wallet"}</div>
+          <div className="mono mt-1 break-all text-base text-violet-300 sm:text-lg">{address ? amount(votesRead) : "Connect a wallet"}</div>
         </div>
       </div>
+      {hasError && (
+        <ReadError
+          onRetry={() =>
+            reads.forEach((read) => {
+              if (read.error) void read.refetch();
+            })
+          }
+        />
+      )}
       <div className="relative mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-ink-700/70 pt-4">
-        <span className="text-xs text-ink-400">{fmt(remaining, 18, 0)} OBS remaining to mint</span>
+        <span className="text-xs text-ink-400">
+          {remainingRead.isLoading ? (
+            <span className="skeleton inline-block h-4 w-32 align-middle" />
+          ) : (
+            `${fmt(remainingRead.data, 18, 0)} OBS remaining to mint`
+          )}
+        </span>
         <div className="flex gap-2">
           <LinkPill href="/token">Trade OBS</LinkPill>
           <LinkPill href="/lp">Vote with LP</LinkPill>
@@ -132,8 +196,10 @@ function DaoPulseCard({
   dao: (typeof DAOS)[number];
   calls: { fn: string }[];
 }) {
-  const { data, isLoading } = useReadMany(dao.key, calls);
-  const first = data?.[calls[0].fn];
+  // allowFailure keeps a reverting read (e.g. Grow's memberCount) from
+  // rejecting the bundle: it becomes { __error } and its siblings still render.
+  const { data, isLoading } = useReadMany(dao.key, calls, { allowFailure: true });
+  const [primary, ...secondary] = calls;
   return (
     <Link
       href={`/daos/${dao.key}`}
@@ -146,13 +212,29 @@ function DaoPulseCard({
           <div className="mt-0.5 truncate text-xs text-ink-400">{dao.role}</div>
         </div>
       </div>
-      <div className="text-right">
+      <div className="shrink-0 text-right">
         {isLoading ? (
           <span className="skeleton inline-block h-5 w-12" />
         ) : (
-          <div className="mono text-sm text-ink-50">{typeof first === "bigint" ? first.toString() : "—"}</div>
+          <>
+            <div className={`mono text-sm ${isReadCallError(data?.[primary.fn]) ? "text-ink-500" : "text-ink-50"}`}>
+              {metricValue(data?.[primary.fn])}
+            </div>
+            <div className="text-xs text-ink-400">{callLabel(primary.fn)}</div>
+            {secondary.length > 0 && (
+              <div className="mt-1 space-y-0.5 text-[10px] leading-tight text-ink-500">
+                {secondary.map(({ fn }) => (
+                  <div key={fn} className="whitespace-nowrap">
+                    {callLabel(fn)}{" "}
+                    <span className={isReadCallError(data?.[fn]) ? "text-ink-500" : "text-ink-400"}>
+                      {metricValue(data?.[fn])}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </>
         )}
-        <div className="text-xs text-ink-400">{calls[0].fn.replace(/^get/, "").replace(/Count$/, "")}</div>
       </div>
       <span className="ml-3 text-ink-600 transition group-hover:translate-x-0.5 group-hover:text-emerald-400">›</span>
     </Link>
@@ -191,12 +273,18 @@ function ArchitectureCard() {
 }
 
 function ActivityCard() {
-  const { data, isLoading } = useReadMany("obs", [
-    { fn: "totalMinted" },
-    { fn: "totalExited" },
-    { fn: "totalBurned" },
-    { fn: "exitCount" },
-  ]);
+  const { data, isLoading } = useReadMany(
+    "obs",
+    [
+      { fn: "totalMinted" },
+      { fn: "totalExited" },
+      { fn: "totalBurned" },
+      { fn: "exitCount" },
+    ],
+    // Same failure mode as the DAO pulse: one reverting counter must not hide
+    // the three that answered.
+    { allowFailure: true },
+  );
   return (
     <Card>
       <SectionTitle right={<LinkPill href="/activity">Explore</LinkPill>}>Protocol activity</SectionTitle>
@@ -209,7 +297,13 @@ function ActivityCard() {
         ] as [string, unknown, string][]).map(([label, value, unit]) => (
           <div key={label as string} className="flex items-center justify-between border-b border-ink-800/70 py-2.5 last:border-0">
             <span className="text-sm text-ink-400">{label}</span>
-            {isLoading ? <span className="skeleton h-4 w-20" /> : <span className="mono text-sm text-ink-50">{fmt(value as bigint, unit === "OBS" ? 18 : 0, 2)} <span className="text-xs text-ink-400">{unit}</span></span>}
+            {isLoading ? (
+              <span className="skeleton h-4 w-20" />
+            ) : isReadCallError(value) ? (
+              <span className="text-xs text-ink-500">unavailable</span>
+            ) : (
+              <span className="mono text-sm text-ink-50">{fmt(value as bigint, unit === "OBS" ? 18 : 0, 2)} <span className="text-xs text-ink-400">{unit}</span></span>
+            )}
           </div>
         ))}
       </div>
@@ -219,16 +313,24 @@ function ActivityCard() {
 
 export default function Home() {
   const { address } = useAccount();
-  const { data: block } = useBlockNumber({ watch: true });
-  const { data: stats } = useReadMany("obs", [
-    { fn: "totalSupply" },
-    { fn: "MAX_SUPPLY" },
-    { fn: "currentPrice" },
-  ]);
+  const { data: block, error: blockError, refetch: refetchBlock } = useBlockNumber({ watch: true });
+  const {
+    data: stats,
+    isLoading: statsLoading,
+    refetch: refetchStats,
+  } = useReadMany(
+    "obs",
+    [{ fn: "totalSupply" }, { fn: "MAX_SUPPLY" }, { fn: "currentPrice" }],
+    // Same failure mode as the DAO pulse: one reverting stat must not blank
+    // the others.
+    { allowFailure: true },
+  );
+  const sitePointer = getSitePointerAddress();
+  const statsUnavailable = stats ? Object.values(stats).some(isReadCallError) : false;
 
   const capProgress = useMemo(() => {
-    const supply = stats?.totalSupply as bigint | undefined;
-    const cap = stats?.MAX_SUPPLY as bigint | undefined;
+    const supply = typeof stats?.totalSupply === "bigint" ? stats.totalSupply : undefined;
+    const cap = typeof stats?.MAX_SUPPLY === "bigint" ? stats.MAX_SUPPLY : undefined;
     if (!supply || !cap || cap === 0n) return 0;
     return Math.min(100, Number((supply * 10000n) / cap) / 100);
   }, [stats]);
@@ -246,7 +348,7 @@ export default function Home() {
         subtitle="A transparent operating layer for OBS, community treasuries, post-quantum payments and monthly DAO decisions."
         right={
           <div className="flex items-center gap-2">
-            <span className="chip mono">block {block?.toString() ?? "—"}</span>
+            <span className="chip mono">block {block?.toString() ?? (blockError ? "unavailable" : "—")}</span>
             {address && <span className="chip mono">{shortAddr(address, 5)}</span>}
           </div>
         }
@@ -289,21 +391,29 @@ export default function Home() {
       </div>
 
       <StatGrid>
-        <Stat label="OBS supply" value={fmt(stats?.totalSupply as bigint, 18, 0)} sub={`${capProgress.toFixed(2)}% of cap`} tone="ok" />
-        <Stat label="OBS price" value={`${fmt(stats?.currentPrice as bigint, 18, 7)} DAI`} sub="Bonding curve quote" tone="violet" />
+        <Stat label="OBS supply" value={statsLoading ? undefined : isReadCallError(stats?.totalSupply) ? "unavailable" : fmt(stats?.totalSupply as bigint, 18, 0)} sub={typeof stats?.totalSupply === "bigint" ? `${capProgress.toFixed(2)}% of cap` : undefined} tone="ok" />
+        <Stat label="OBS price" value={statsLoading ? undefined : isReadCallError(stats?.currentPrice) ? "unavailable" : `${fmt(stats?.currentPrice as bigint, 18, 7)} DAI`} sub="Bonding curve quote" tone="violet" />
         <Stat label="DAO deployments" value={String(DAOS.length)} sub="Treasuries + governance" />
         <Stat label="Chain" value="42161" sub="Arbitrum One" tone="warn" />
       </StatGrid>
+      {(statsUnavailable || blockError) && (
+        <ReadError
+          onRetry={() => {
+            if (statsUnavailable) void refetchStats();
+            if (blockError) void refetchBlock();
+          }}
+        />
+      )}
 
       <div className="mt-5 grid gap-5 lg:grid-cols-4">
         <TokenSnapshot />
         <ArchitectureCard />
       </div>
 
-      <div className="mt-5 grid gap-5 lg:grid-cols-4">
+      <div className={`mt-5 grid gap-5 ${sitePointer ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
         <DaoPulse />
         <ActivityCard />
-        <SitePointerCard />
+        {sitePointer && <SitePointerCard />}
       </div>
 
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-ink-800 pt-5">
