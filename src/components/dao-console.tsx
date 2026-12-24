@@ -1181,13 +1181,19 @@ function JoinCard({ dao }: { dao: ContractKey }) {
           <div className="flex flex-col gap-2">
             <button
               className="btn btn-primary min-h-12 min-w-56 px-7"
-              disabled={beeReads.isLoading}
+              disabled={beeReads.isLoading || !!beeEligible}
               aria-busy={beeReads.isLoading}
-              onClick={() => { void beeReads.refetch?.(); void refetchMember(); }}
+              onClick={() => {
+                void beeReads.refetch?.();
+                void refetchMember();
+              }}
             >
-              {beeReads.isLoading ? "Checking…" : "Check eligibility"}
+              {beeReads.isLoading ? "Checking…" : beeEligible ? "You are a member" : "Join DAO (check eligibility)"}
             </button>
-            <Link href="/token" className="btn btn-ghost btn-sm text-center">Get OBS (Token)</Link>
+            {!beeEligible ? <Link href="/token" className="btn btn-ghost btn-sm text-center">Get OBS to qualify</Link> : null}
+            {!beeEligible && address && !beeReads.isLoading ? (
+              <p className="text-[11px] text-amber-200/90 max-w-[16rem]">No join tx exists on-chain. Hold ≥50 OBS voting power to become a member.</p>
+            ) : null}
           </div>
         ) : dao === "ant" ? (
           <button
