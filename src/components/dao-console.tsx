@@ -313,6 +313,8 @@ const PROPOSE_SPEC: Partial<Record<ContractKey, { fn: string; note?: string }>> 
   grow: { fn: "Unresolved_35facf78", note: "Members only; burns 50 monthly LP (joining grants 100)." },
   iskon: { fn: "Unresolved_22e2e12d", note: "Members only (needs sponsor approval); burns 50 monthly LP." },
   dac: { fn: "Unresolved_f092fe55", note: "Members only; burns 50 LP; the vault must be unlocked. The recovered argument layout could not be validated by live simulation; use the console with exact selectors." },
+  forest: { fn: "Unresolved_f6d47661", note: "A hidden create entry point exists in bytecode; requires ≥50 monthly LP weight. The console cannot call it until it is added to the ABI." },
+  ant: { fn: "Unresolved_75cc4328", note: "Proposal records are admin-only (0x75cc4328 / 0x05b57c34 callable by the admin wallet)."},
 };
 
 const PROPOSE_FALLBACK: Partial<Record<ContractKey, string>> = {
@@ -322,8 +324,8 @@ const PROPOSE_FALLBACK: Partial<Record<ContractKey, string>> = {
 };
 
 const JOIN_NOTES: Partial<Record<ContractKey, string>> = {
-  bee: "Join via voting power (≥50 OBS). The joinDAO() entry point is recovered from bytecode.",
-  ant: "Join by contributing DAI each epoch. The joinDAO() entry point is recovered from bytecode.",
+  bee: "Join via voting power (≥50 OBS). The recovered ABI does not contain joinDAO; members join by holding ≥50 OBS voting power.",
+  ant: "Join by contributing DAI each epoch. The recovered ABI does not contain joinDAO; members join by contributing DAI per epoch.",
   corral: "Open join; grants 100 monthly LP. The bytecode rejects ETH value transfers.",
   grow: "Open join; grants 100 voting weight.",
   dac: "Open join; grants 100 LP. The bytecode rejects ETH value transfers.",
@@ -599,6 +601,8 @@ function ProposeCard({ dao }: { dao: ContractKey }) {
     spec && fn && "inputs" in fn
       ? `${spec.fn}(${(fn.inputs ?? []).map((i) => i.type).join(", ")})`
       : spec?.fn;
+  /** How many words the recovered layout expects; a lone description fits only 0–1. */
+  const inputCount = fn && "inputs" in fn ? fn.inputs.length : 0;
 
   const { address } = useAccount();
   const who = address ?? DUMMY;
@@ -644,8 +648,32 @@ function ProposeCard({ dao }: { dao: ContractKey }) {
   const [vals, setVals] = useState<Record<string, string>>({});
   const [valueStr, setValueStr] = useState("1");
   const [formError, setFormError] = useState("");
+  const [description, setDescription] = useState("");
+  const [descError, setDescError] = useState("");
 
   const setVal = (k: string, v: string) => setVals((s) => ({ ...s, [k]: v }));
+
+  /**
+   * Description-only create, offered for every DAO with a known proposal entry
+   * point. It sends the typed text as the single argument to the recovered
+   * selector; layouts that need more words are rejected by the encoder or the
+   * pre-sign simulation, and the banner reports the real reason.
+   */
+  const submitDescription = () => {
+    if (!spec || !address) return;
+    const desc = description.trim();
+    if (!desc) {
+      setDescError("Describe the proposal before submitting.");
+      return;
+    }
+    if (!hasFn(dao, spec.fn)) {
+      setDescError(`${spec.fn} is missing from the recovered ${dao} ABI, so it cannot be encoded here — add it (or call the exact selector in the console) first.`);
+      return;
+    }
+    setDescError("");
+    if (spec.fn.startsWith("Unresolved_") && !confirmRecoveredWrite(dao, spec.fn, [desc])) return;
+    void action.write({ contract: dao, fn: spec.fn, args: [desc] });
+  };
 
   const submit = () => {
     if (!spec || !address) return;
@@ -692,8 +720,51 @@ function ProposeCard({ dao }: { dao: ContractKey }) {
               {memberReason}
             </p>
           )}
+          {/* Description-only create: every DAO with a known proposal entry
+              point gets a text box — including the ones whose recovered
+              layout needs more words than a description. */}
+          <div className="mt-3 rounded-xl border border-ink-800 bg-ink-950/50 p-3">
+            <label className="block">
+              <span className="label">Proposal description</span>
+              <textarea
+                className="input mt-1.5 min-h-24"
+                value={description}
+                onChange={(e) => {
+                  setDescription(e.target.value);
+                  setDescError("");
+                }}
+                placeholder="Describe what this proposal should do…"
+                aria-label="Proposal description"
+              />
+            </label>
+            {spec.fn.startsWith("Unresolved_") ? (
+              <p className="mt-2 text-xs leading-5 text-amber-300">
+                Unresolved selector <span className="mono">0x{spec.fn.slice(11)}</span>: the layout was recovered
+                from bytecode, not verified source, so this box sends only the description. If the simulation
+                rejects it, call the exact selector in the{" "}
+                <Link href={`/console?contract=${dao}`} className="underline text-emerald-300">
+                  contract console
+                </Link>
+                .
+              </p>
+            ) : null}
+            {inputCount > 1 ? (
+              <p className="mt-2 text-xs leading-5 text-ink-500">
+                <span className="mono break-all">{sig}</span> takes {inputCount} arguments, so a description-only
+                call is a best-effort probe: the built-in simulation reports the real revert reason before your
+                wallet signs.
+              </p>
+            ) : null}
+            {descError ? <p className="mt-2 text-xs text-red-300">{descError}</p> : null}
+            <button className="btn btn-violet mt-3 w-full" disabled={!address || action.isPending} onClick={submitDescription}>
+              {action.isPending ? "Submitting…" : "Create proposal"}
+            </button>
+          </div>
           {address && member && argSpecs.length > 0 ? (
-            <div className="mt-3 space-y-2">
+            <div className="mt-3 space-y-2 rounded-xl border border-dashed border-ink-700 bg-ink-900/40 p-3">
+              <div className="label">
+                Advanced · recovered argument layout ({argSpecs.length} words)
+              </div>
               {argSpecs.map((s) => (
                 <label key={s.key} className="block">
                   <span className="label">
@@ -739,11 +810,11 @@ function ProposeCard({ dao }: { dao: ContractKey }) {
               ) : null}
               {formError ? <p className="text-xs text-red-300">{formError}</p> : null}
               <button className="btn btn-violet mt-3 w-full" disabled={!address || !member || action.isPending} onClick={submit}>
-                {action.isPending ? "Submitting…" : "Create proposal"}
+                {action.isPending ? "Submitting…" : "Create proposal (advanced layout)"}
               </button>
-              <ActionBanner {...action} onReset={action.reset} successText="Proposal created" />
             </div>
           ) : null}
+          <ActionBanner {...action} onReset={action.reset} successText="Proposal created" />
           <div className="mt-4 flex flex-wrap gap-2">
             <Link href={`/console?contract=${dao}`} className="btn btn-violet btn-sm">
               Open {dao} console
@@ -872,13 +943,22 @@ function ActionPanel({ dao }: { dao: ContractKey }) {
   const joinAvailable = hasFn(dao, "joinDAO");
   const voteAvailable = !!VOTE_SPEC[dao] && hasFn(dao, VOTE_SPEC[dao]!.fn);
   const { address } = useAccount();
-  // Read membership status: isMember (with args) or members (no-arg version)
-  const { data: isMemberData, isLoading: isMemberLoading, error: memberError } = useReadContract({
+  // Read membership status: isMember(address) where the ABI declares it,
+  // otherwise the members(address) mapping (corral/grow/iskon/dac/forest).
+  // bee and ant declare neither — their query stays disabled rather than
+  // encoding a function the ABI does not have.
+  const abiFns = getContractAbi(dao).abi.filter((i) => i.type === "function").map((i) => i.name);
+  const memberFn = abiFns.includes("isMember") ? "isMember" : abiFns.includes("members") ? "members" : undefined;
+  const { data: isMemberData, isLoading: isMemberLoading } = useReadContract({
     address: address ?? DUMMY,
     abi: getContractAbi(dao).abi,
-    functionName: "isMember",
+    functionName: memberFn ?? "isMember",
+    // Both entry points are keyed by address (forest's members(uint256) is
+    // shadowed by isMember(address)), so the wallet is always the argument.
+    // An empty arg list made members(address) fail to encode, the query errored
+    // out, and the button could never reach "You are a member".
     args: [address ?? DUMMY],
-    query: { enabled: !!address },
+    query: { enabled: !!address && !!memberFn },
   });
 
   const depositFn =
@@ -916,8 +996,12 @@ function ActionPanel({ dao }: { dao: ContractKey }) {
                     : JOIN_NOTES[dao] ?? "No membership entry point in the recovered ABI."}
                 </div>
               </div>
-              <button className="btn btn-primary btn-sm" disabled={joinAction.isPending || isMemberLoading}>
-                {isMemberData === true ? "You are a member" : (joinAvailable ? "Join DAO" : "No join fn")}
+              <button
+                className="btn btn-primary btn-sm"
+                disabled={!joinAvailable || joinAction.isPending || isMemberLoading}
+                onClick={() => void joinAction.write({ contract: dao, fn: "joinDAO" })}
+              >
+                {isMemberData === true ? "You are a member" : "Join DAO"}
               </button>
             </div>
             <ActionBanner {...joinAction} onReset={joinAction.reset} successText="Join submitted" />
@@ -1013,23 +1097,30 @@ export function DaoConsole({ dao }: { dao: ContractKey }) {
       </div>
       <DaoStats dao={dao} />
       {tab === "overview" && (
-        <div className="mt-5 grid gap-5 lg:grid-cols-2">
-          <DaoAddressCard dao={dao} />
-          <Card>
-            <SectionTitle>Voting context</SectionTitle>
-            {dao === "dac" ? (
-              <>
-                <p className="text-sm leading-6 text-ink-300">DAC LP is the shared monthly voting asset. Your balance is read directly from the DAC DAO contract.</p>
-                <div className="mt-4 flex gap-2"><Link href="/lp" className="btn btn-violet btn-sm">Open LP dashboard</Link></div>
-              </>
-            ) : (
-              <>
-                <p className="text-sm leading-6 text-ink-300">Voting power, membership and proposal windows are read from this DAO&apos;s own storage. If a method is bytecode-only, its selector remains available in the contract console.</p>
-                <DacLpRail />
-              </>
-            )}
-          </Card>
-        </div>
+        <>
+          <div className="mt-5 grid gap-5 lg:grid-cols-2">
+            <DaoAddressCard dao={dao} />
+            <Card>
+              <SectionTitle>Voting context</SectionTitle>
+              {dao === "dac" ? (
+                <>
+                  <p className="text-sm leading-6 text-ink-300">DAC LP is the shared monthly voting asset. Your balance is read directly from the DAC DAO contract.</p>
+                  <div className="mt-4 flex gap-2"><Link href="/lp" className="btn btn-violet btn-sm">Open LP dashboard</Link></div>
+                </>
+              ) : (
+                <>
+                  <p className="text-sm leading-6 text-ink-300">Voting power, membership and proposal windows are read from this DAO&apos;s own storage. If a method is bytecode-only, its selector remains available in the contract console.</p>
+                  <DacLpRail />
+                </>
+              )}
+            </Card>
+          </div>
+          {/* Proposing is the primary governance action: keep the create form on
+              the landing tab instead of hiding it behind Actions. */}
+          <div className="mt-5">
+            <ProposeCard dao={dao} />
+          </div>
+        </>
       )}
       {tab === "proposals" && <div className="mt-5"><Proposals dao={dao} /></div>}
       {tab === "actions" && <div className="mt-5"><ActionPanel dao={dao} /></div>}
