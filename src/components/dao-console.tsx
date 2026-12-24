@@ -1090,6 +1090,7 @@ function JoinCard({ dao }: { dao: ContractKey }) {
   const { address } = useAccount();
   const abiFns = getContractAbi(dao).abi.filter((i) => i.type === "function").map((i) => i.name);
   const memberFn = abiFns.includes("isMember") ? "isMember" : abiFns.includes("members") ? "members" : undefined;
+  const altMemberFn = memberFn === "isMember" && abiFns.includes("members") ? "members" : undefined;
   const { data: isMemberData, isLoading: isMemberLoading, refetch: refetchMember } = useReadContract({
     address: address ?? DUMMY,
     abi: getContractAbi(dao).abi,
@@ -1097,7 +1098,16 @@ function JoinCard({ dao }: { dao: ContractKey }) {
     // Both entry points are keyed by address (forest's members(uint256) is
     // shadowed by isMember(address)), so the wallet is always the argument.
     args: [address ?? DUMMY],
-    query: { enabled: !!address && !!memberFn },
+    query: { enabled: !!address && !!memberFn, staleTime: 10_000 },
+  });
+  // Fallback: some contracts expose membership under both names; check the
+  // alternate too so a joined wallet is detected automatically.
+  const { data: altMemberData, isLoading: altMemberLoading, refetch: refetchAltMember } = useReadContract({
+    address: address ?? DUMMY,
+    abi: getContractAbi(dao).abi,
+    functionName: (altMemberFn ?? memberFn ?? "isMember") as "isMember",
+    args: [address ?? DUMMY],
+    query: { enabled: !!address && !!altMemberFn, staleTime: 10_000 },
   });
 
   // Bee eligibility: no joinDAO; membership is voting power >= threshold.
@@ -1114,8 +1124,8 @@ function JoinCard({ dao }: { dao: ContractKey }) {
   // The label flips to "You are a member" the moment the receipt lands;
   // useAction invalidates every read on success, so the refetched membership
   // keeps it there even after the banner is dismissed.
-  const isMember = isMemberData === true || joinAction.isSuccess || (dao === "bee" && beeEligible);
-  const busy = joinAction.isPending || antJoinAction.isPending || isMemberLoading;
+  const isMember = isMemberData === true || altMemberData === true || joinAction.isSuccess || (dao === "bee" && beeEligible);
+  const busy = joinAction.isPending || antJoinAction.isPending || isMemberLoading || altMemberLoading;
 
   const status = !address ? (
     <span className="chip">wallet not connected</span>
@@ -1171,7 +1181,8 @@ function JoinCard({ dao }: { dao: ContractKey }) {
                 {joinAvailable
                   ? "Normal join: press the button to call joinDAO() on-chain and register your wallet as a member. Joining unlocks the proposal form, treasury deposits and monthly votes below."
                   : JOIN_NOTES[dao] ?? "No membership entry point in the recovered ABI."}
-              </p>
+          </p>
+              {address ? <p className="text-xs text-ink-500">Connected wallet: <span className="mono text-ink-300">{address.slice(0,6)}…{address.slice(-4)}</span>{isMember ? " — membership detected on-chain." : memberFn ? " — checking on-chain membership automatically." : ""}</p> : <p className="text-xs text-amber-200/90">Connect your wallet to auto-detect membership on-chain.</p>}
               {joinAvailable && JOIN_NOTES[dao] ? <p className="text-xs leading-5 text-ink-400">{JOIN_NOTES[dao]}</p> : null}
             </div>
           )}
