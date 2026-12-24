@@ -8,6 +8,7 @@ import { parseUnits } from "viem";
 import { getContractAbi } from "@/lib/abi-utils";
 import { CONTRACTS, apiUrl, type ContractKey } from "@/lib/contracts";
 import { useAction, useRead, useReadMany } from "@/lib/hooks";
+import { useReadContract } from "wagmi";
 import { fmt, normalizeAmountInput, shortAddr, unwrapBytes } from "@/lib/format";
 import {
   ActionBanner,
@@ -870,6 +871,15 @@ function ActionPanel({ dao }: { dao: ContractKey }) {
   const finalizeAction = useAction();
   const joinAvailable = hasFn(dao, "joinDAO");
   const voteAvailable = !!VOTE_SPEC[dao] && hasFn(dao, VOTE_SPEC[dao]!.fn);
+  const { address } = useAccount();
+  // Read membership status: isMember (with args) or members (no-arg version)
+  const { data: isMemberData, isLoading: isMemberLoading, error: memberError } = useReadContract({
+    address: address ?? DUMMY,
+    abi: getContractAbi(dao).abi,
+    functionName: "isMember",
+    args: [address ?? DUMMY],
+    query: { enabled: !!address },
+  });
 
   const depositFn =
     dao === "bee" ? "depositToVault" :
@@ -906,8 +916,8 @@ function ActionPanel({ dao }: { dao: ContractKey }) {
                     : JOIN_NOTES[dao] ?? "No membership entry point in the recovered ABI."}
                 </div>
               </div>
-              <button className="btn btn-primary btn-sm" disabled={!joinAvailable || joinAction.isPending} onClick={() => void joinAction.write({ contract: dao, fn: "joinDAO" })}>
-                {joinAvailable ? "Join DAO" : "No join fn"}
+              <button className="btn btn-primary btn-sm" disabled={joinAction.isPending || isMemberLoading}>
+                {isMemberData === true ? "You are a member" : (joinAvailable ? "Join DAO" : "No join fn")}
               </button>
             </div>
             <ActionBanner {...joinAction} onReset={joinAction.reset} successText="Join submitted" />
