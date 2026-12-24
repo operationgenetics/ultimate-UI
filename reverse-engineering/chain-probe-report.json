@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-24T03:02:25.216Z",
+  "generatedAt": "2026-12-24T03:50:24.682Z",
   "rpc": "https://arb1.arbitrum.io/rpc",
   "chainId": 42161,
-  "blockNumber": 536162815,
+  "blockNumber": 536172610,
   "contracts": {
     "obs": {
       "address": "0x57f77AeD5605Be539C055A56fB267D38d794Ec4A",
@@ -103,8 +103,8 @@
           "selector": "0x1296ee62",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x9993",
-          "raw": "0x9993",
+          "result": "0x99ef",
+          "raw": "0x99ef",
           "inferredPresent": true
         },
         {
@@ -139,8 +139,8 @@
           "selector": "0x1f0bad97",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x74c4",
-          "raw": "0x74c4",
+          "result": "0x7502",
+          "raw": "0x7502",
           "inferredPresent": true
         },
         {
@@ -148,8 +148,8 @@
           "selector": "0x23b872dd",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x8910",
-          "raw": "0x8910",
+          "result": "0x8978",
+          "raw": "0x8978",
           "inferredPresent": true
         },
         {
@@ -262,8 +262,8 @@
           "selector": "0x4000aea0",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x9e2f",
-          "raw": "0x9e2f",
+          "result": "0x9e98",
+          "raw": "0x9e98",
           "inferredPresent": true
         },
         {
@@ -280,8 +280,8 @@
           "selector": "0x42966c68",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x117f2",
-          "raw": "0x117f2",
+          "result": "0x11840",
+          "raw": "0x11840",
           "inferredPresent": true
         },
         {
@@ -289,8 +289,8 @@
           "selector": "0x4302f887",
           "mutability": "payable",
           "status": "ok",
-          "result": "0xaee1",
-          "raw": "0xaee1",
+          "result": "0xaf1f",
+          "raw": "0xaf1f",
           "inferredPresent": true
         },
         {
@@ -447,8 +447,8 @@
           "selector": "0x6b73f4fb",
           "mutability": "payable",
           "status": "ok",
-          "result": "0xa269",
-          "raw": "0xa269",
+          "result": "0xa2a8",
+          "raw": "0xa2a8",
           "inferredPresent": true
         },
         {
@@ -508,8 +508,8 @@
           "selector": "0x79cc6790",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x126ba",
-          "raw": "0x126ba",
+          "result": "0x12717",
+          "raw": "0x12717",
           "inferredPresent": true
         },
         {
@@ -631,8 +631,8 @@
           "selector": "0xa9059cbb",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x84ac",
-          "raw": "0x84ac",
+          "result": "0x8508",
+          "raw": "0x8508",
           "inferredPresent": true
         },
         {
@@ -699,8 +699,8 @@
           "selector": "0xc1d34b89",
           "mutability": "payable",
           "status": "ok",
-          "result": "0xafd9",
-          "raw": "0xafd9",
+          "result": "0xb042",
+          "raw": "0xb042",
           "inferredPresent": true
         },
         {
@@ -752,8 +752,8 @@
           "selector": "0xcae9ca51",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x9109",
-          "raw": "0x9109",
+          "result": "0x9172",
+          "raw": "0x9172",
           "inferredPresent": true
         },
         {
@@ -787,8 +787,8 @@
           "selector": "0xd8fbe994",
           "mutability": "payable",
           "status": "ok",
-          "result": "0xaeef",
-          "raw": "0xaeef",
+          "result": "0xaf58",
+          "raw": "0xaf58",
           "inferredPresent": true
         },
         {
@@ -891,8 +891,8 @@
           "selector": "0x095ea7b3",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x6779",
-          "raw": "0x6779",
+          "result": "0x67d4",
+          "raw": "0x67d4",
           "inferredPresent": true
         },
         {
@@ -900,8 +900,8 @@
           "selector": "0x3177029f",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x86f9",
-          "raw": "0x86f9",
+          "result": "0x8755",
+          "raw": "0x8755",
           "inferredPresent": true
         },
         {
@@ -935,8 +935,8 @@
           "selector": "0x91ddadf4",
           "mutability": "view",
           "status": "ok",
-          "result": 1798081353,
-          "raw": "0x000000000000000000000000000000000000000000000000000000006b2c8b49",
+          "result": 1798084232,
+          "raw": "0x000000000000000000000000000000000000000000000000000000006b2c9688",
           "inferredPresent": true
         },
         {
@@ -953,8 +953,8 @@
           "selector": "0xe2771ec8",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x7493",
-          "raw": "0x7493",
+          "result": "0x74d1",
+          "raw": "0x74d1",
           "inferredPresent": true
         },
         {
@@ -971,8 +971,8 @@
           "selector": "0x5c19a95c",
           "mutability": "payable",
           "status": "ok",
-          "result": "0xc230",
-          "raw": "0xc230",
+          "result": "0xc27d",
+          "raw": "0xc27d",
           "inferredPresent": true
         },
         {
@@ -1104,8 +1104,8 @@
           "selector": "0x2e31deba",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x5ff7",
-          "raw": "0x5ff7",
+          "result": "0x6044",
+          "raw": "0x6044",
           "inferredPresent": true
         },
         {
@@ -2379,8 +2379,8 @@
           "selector": "0x9883dfcd",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x87a8",
-          "raw": "0x87a8",
+          "result": "0x87e6",
+          "raw": "0x87e6",
           "inferredPresent": true
         },
         {
@@ -2787,8 +2787,8 @@
           "selector": "0xed12e8ef",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x78da",
-          "raw": "0x78da",
+          "result": "0x7919",
+          "raw": "0x7919",
           "inferredPresent": true
         },
         {
@@ -3350,8 +3350,8 @@
           "selector": "0xa3cc2e90",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x7860",
-          "raw": "0x7860",
+          "result": "0x789e",
+          "raw": "0x789e",
           "inferredPresent": true
         },
         {
@@ -3530,8 +3530,8 @@
           "selector": "0x5fb6c6ed",
           "mutability": "view",
           "status": "ok",
-          "result": "1n",
-          "raw": "0x0000000000000000000000000000000000000000000000000000000000000001",
+          "result": "2n",
+          "raw": "0x0000000000000000000000000000000000000000000000000000000000000002",
           "inferredPresent": true
         },
         {
@@ -3610,8 +3610,8 @@
           "selector": "0xf63d13d7",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x1f137",
-          "raw": "0x1f137",
+          "result": "0x1f175",
+          "raw": "0x1f175",
           "inferredPresent": true
         },
         {
@@ -3619,8 +3619,8 @@
           "selector": "0x11aee380",
           "mutability": "view",
           "status": "ok",
-          "result": "1n",
-          "raw": "0x0000000000000000000000000000000000000000000000000000000000000001",
+          "result": "2n",
+          "raw": "0x0000000000000000000000000000000000000000000000000000000000000002",
           "inferredPresent": true
         },
         {
@@ -3763,8 +3763,8 @@
           "selector": "0x0bf6cc08",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x7001",
-          "raw": "0x7001",
+          "result": "0x703f",
+          "raw": "0x703f",
           "inferredPresent": true
         },
         {
@@ -4296,8 +4296,8 @@
           "selector": "0xcc3ab5c6",
           "mutability": "nonpayable",
           "status": "ok",
-          "result": "0x6eba",
-          "raw": "0x6eba",
+          "result": "0x6ef8",
+          "raw": "0x6ef8",
           "inferredPresent": true
         },
         {
@@ -4339,8 +4339,8 @@
           "selector": "0xdd146e77",
           "mutability": "nonpayable",
           "status": "ok",
-          "result": "0x74c9",
-          "raw": "0x74c9",
+          "result": "0x7507",
+          "raw": "0x7507",
           "inferredPresent": true
         },
         {
@@ -4391,8 +4391,8 @@
           "selector": "0xb0eb5dd4",
           "mutability": "nonpayable",
           "status": "ok",
-          "result": "0x6dc6",
-          "raw": "0x6dc6",
+          "result": "0x6e04",
+          "raw": "0x6e04",
           "inferredPresent": true
         },
         {
@@ -4418,8 +4418,8 @@
           "selector": "0xf63d13d7",
           "mutability": "nonpayable",
           "status": "ok",
-          "result": "0x16e58",
-          "raw": "0x16e58",
+          "result": "0x16e97",
+          "raw": "0x16e97",
           "inferredPresent": true
         },
         {
@@ -4514,8 +4514,8 @@
           "selector": "0x049872ca",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x7b93",
-          "raw": "0x7b93",
+          "result": "0x7bd1",
+          "raw": "0x7bd1",
           "inferredPresent": true
         },
         {
@@ -4688,8 +4688,8 @@
           "selector": "0x4d08e491",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x791a",
-          "raw": "0x791a",
+          "result": "0x7958",
+          "raw": "0x7958",
           "inferredPresent": true
         },
         {
@@ -4732,8 +4732,8 @@
           "selector": "0x6695fd8b",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x6d6b",
-          "raw": "0x6d6b",
+          "result": "0x6da9",
+          "raw": "0x6da9",
           "inferredPresent": true
         },
         {
@@ -4786,8 +4786,8 @@
           "selector": "0x7a4db2da",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x7328",
-          "raw": "0x7328",
+          "result": "0x7367",
+          "raw": "0x7367",
           "inferredPresent": true
         },
         {
@@ -4812,8 +4812,8 @@
           "selector": "0x934f4b31",
           "mutability": "payable",
           "status": "ok",
-          "result": "0xb6db",
-          "raw": "0xb6db",
+          "result": "0xb728",
+          "raw": "0xb728",
           "inferredPresent": true
         },
         {
@@ -4821,8 +4821,8 @@
           "selector": "0x93c94933",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x7233",
-          "raw": "0x7233",
+          "result": "0x7271",
+          "raw": "0x7271",
           "inferredPresent": true
         },
         {
@@ -4882,8 +4882,8 @@
           "selector": "0xa3cc2e90",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x7b8e",
-          "raw": "0x7b8e",
+          "result": "0x7bc5",
+          "raw": "0x7bc5",
           "inferredPresent": true
         },
         {
@@ -5115,8 +5115,8 @@
           "selector": "0xed12e8ef",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x7568",
-          "raw": "0x7568",
+          "result": "0x759f",
+          "raw": "0x759f",
           "inferredPresent": true
         },
         {
@@ -5142,8 +5142,8 @@
           "selector": "0xf63d13d7",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x1db79",
-          "raw": "0x1db79",
+          "result": "0x1dbb0",
+          "raw": "0x1dbb0",
           "inferredPresent": true
         },
         {
@@ -5429,8 +5429,8 @@
           "selector": "0x13ed8a22",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x814b",
-          "raw": "0x814b",
+          "result": "0x8182",
+          "raw": "0x8182",
           "inferredPresent": true
         },
         {
@@ -5659,8 +5659,8 @@
           "selector": "0xc6bf40f0",
           "mutability": "view",
           "status": "ok",
-          "result": "1798081396n",
-          "raw": "0x000000000000000000000000000000000000000000000000000000006b2c8b74",
+          "result": "1798084276n",
+          "raw": "0x000000000000000000000000000000000000000000000000000000006b2c96b4",
           "inferredPresent": true
         },
         {
@@ -5693,8 +5693,8 @@
           "selector": "0xd97f06ff",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x856b",
-          "raw": "0x856b",
+          "result": "0x85a2",
+          "raw": "0x85a2",
           "inferredPresent": true
         },
         {
@@ -5833,8 +5833,8 @@
           "selector": "0x7f4e4849",
           "mutability": "payable",
           "status": "ok",
-          "result": "0xd7e0",
-          "raw": "0xd7e0",
+          "result": "0xd817",
+          "raw": "0xd817",
           "inferredPresent": true
         },
         {
@@ -5851,8 +5851,8 @@
           "selector": "0x94655d0f",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x83d3",
-          "raw": "0x83d3",
+          "result": "0x840a",
+          "raw": "0x840a",
           "inferredPresent": true
         },
         {
@@ -5860,8 +5860,8 @@
           "selector": "0xf63d13d7",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x1876f",
-          "raw": "0x1876f",
+          "result": "0x187a6",
+          "raw": "0x187a6",
           "inferredPresent": true
         },
         {
@@ -6115,8 +6115,8 @@
           "selector": "0x6ca9804d",
           "mutability": "payable",
           "status": "ok",
-          "result": "0xb605",
-          "raw": "0xb605",
+          "result": "0xb64a",
+          "raw": "0xb64a",
           "inferredPresent": true
         },
         {
@@ -6151,8 +6151,8 @@
           "selector": "0x883587d3",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x5fbb",
-          "raw": "0x5fbb",
+          "result": "0xc78c",
+          "raw": "0xc78c",
           "inferredPresent": true
         },
         {
@@ -6231,8 +6231,8 @@
           "selector": "0xc5612b1f",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x7974",
-          "raw": "0x7974",
+          "result": "0x79ab",
+          "raw": "0x79ab",
           "inferredPresent": true
         },
         {
@@ -6319,8 +6319,8 @@
           "selector": "0xed12e8ef",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x7bee",
-          "raw": "0x7bee",
+          "result": "0x7c25",
+          "raw": "0x7c25",
           "inferredPresent": true
         },
         {
@@ -6346,8 +6346,8 @@
           "selector": "0xf63d13d7",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x1647a",
-          "raw": "0x1647a",
+          "result": "0x121a2",
+          "raw": "0x121a2",
           "inferredPresent": true
         },
         {
@@ -6363,8 +6363,9 @@
           "name": "members",
           "selector": "0x5daf08ca",
           "mutability": "view",
-          "status": "revert",
-          "revertReason": "{\"code\":3,\"message\":\"execution reverted\",\"data\":\"0x\"}",
+          "status": "ok",
+          "result": "0xBe53702c6f57aF155410f883f38f92414d39E3d5",
+          "raw": "0x000000000000000000000000be53702c6f57af155410f883f38f92414d39e3d5",
           "inferredPresent": true
         },
         {
@@ -6390,8 +6391,8 @@
           "selector": "0x19b21e58",
           "mutability": "payable",
           "status": "ok",
-          "result": "0xc252",
-          "raw": "0xc252",
+          "result": "0xc296",
+          "raw": "0xc296",
           "inferredPresent": true
         }
       ]
@@ -6485,8 +6486,8 @@
           "selector": "0x384f025b",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x7b14",
-          "raw": "0x7b14",
+          "result": "0x7b4b",
+          "raw": "0x7b4b",
           "inferredPresent": true
         },
         {
@@ -6660,8 +6661,8 @@
           "selector": "0x9a9e511a",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x6a47",
-          "raw": "0x6a47",
+          "result": "0x6a7e",
+          "raw": "0x6a7e",
           "inferredPresent": true
         },
         {
@@ -6678,8 +6679,8 @@
           "selector": "0xa40c4a74",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x6fc9",
-          "raw": "0x6fc9",
+          "result": "0x7000",
+          "raw": "0x7000",
           "inferredPresent": true
         },
         {
@@ -6821,8 +6822,8 @@
           "selector": "0x824ea8ed",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x60bc",
-          "raw": "0x60bc",
+          "result": "0x6100",
+          "raw": "0x6100",
           "inferredPresent": true
         },
         {
@@ -6935,8 +6936,8 @@
   },
   "summary": {
     "functions": 774,
-    "ok": 629,
-    "reverted": 145,
+    "ok": 630,
+    "reverted": 144,
     "unsupported": 0,
     "selectorNotFoundInBytecode": 16,
     "contracts": 11
