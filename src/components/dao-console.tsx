@@ -67,6 +67,7 @@ function readConfig(key: ContractKey, address?: string) {
     grow: [
       { fn: "proposalCount" },
       { fn: "members", args: [who] },
+      { fn: "getVotingPower", args: [who] },
       { fn: "getVaultDAIBalance" },
       { fn: "_getCurrentMonth" },
       { fn: "adminAddress" },
@@ -322,7 +323,6 @@ const VOTE_POWER: Partial<Record<ContractKey, { fn: string; args?: (who: `0x${st
   corral: { fn: "votingPower" },
   iskon: { fn: "getVotingPower" },
   dac: { fn: "lpBalances" },
-  // Same [wallet, monthId=0] probe DaoStats already uses for forest.
   forest: { fn: "getVotingWeight", args: (who) => [who, 0n] },
 };
 
@@ -837,8 +837,16 @@ function ProposeCard({ dao }: { dao: ContractKey }) {
         ? "Member and DAC vault unlocked."
         : "Not a member, or the DAC vault is locked.";
     } else {
-      member = memReads.data?.[memberFn ?? ""] === true;
-      memberReason = member ? "Membership confirmed." : "You are not a member of this DAO.";
+      // corral: members(address) returns uint256; treat non-zero as member
+      // dac/other: check against true boolean
+      if (dao === "corral") {
+        const membersResult = memReads.data?.[memberFn ?? ""];
+        member = typeof membersResult === "bigint" ? membersResult > 0n : !!membersResult;
+        memberReason = member ? "Membership confirmed." : "You are not a member of this DAO.";
+      } else {
+        member = memReads.data?.[memberFn ?? ""] === true;
+        memberReason = member ? "Membership confirmed." : "You are not a member of this DAO.";
+      }
     }
   }
 
