@@ -173,7 +173,7 @@ export function AddressLink({ address, length = 4 }: { address: string; length?:
   );
 }
 
-export function Empty({ text, action }: { text: string; action?: ReactNode }) {
+export function Empty({ text, action }: { text: ReactNode; action?: ReactNode }) {
   return (
     <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-ink-700 bg-ink-900/40 px-6 py-10 text-center">
       <div className="text-sm text-ink-400">{text}</div>

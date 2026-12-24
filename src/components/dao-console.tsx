@@ -19,7 +19,6 @@ import {
   Row,
   SectionTitle,
   Stat,
-  Tabs,
 } from "@/components/ui";
 import { TokenPair } from "@/components/token-images";
 import { PqcConsent } from "@/components/pqc-consent";
@@ -137,9 +136,6 @@ const PROPOSAL_STATUS_TONE: Record<string, string> = {
   expired: "chip-bad",
 };
 
-/** Text shown when no proposals are indexed yet, with a link to the console. */
-const PROPOSE_HELP_TEXT = 'No proposals indexed yet. <a href="/console" className="underline text-emerald-300">Use the contract console</a> to create one with the recovered selector.';
-
 const READ_LABELS: Record<string, string> = {
   getProposalCount: "Proposals",
   proposalCount: "Proposals",
@@ -218,6 +214,11 @@ function DaoStats({ dao }: { dao: ContractKey }) {
 }
 
 function Proposals({ dao }: { dao: ContractKey }) {
+  // One open vote form per list: the button on a row pins VoteBox to that
+  // proposal id, so voting never needs a separate id round-trip.
+  const [voteFor, setVoteFor] = useState<string | null>(null);
+  const [support, setSupport] = useState(true);
+  const voteAvailable = !!VOTE_SPEC[dao] && hasFn(dao, VOTE_SPEC[dao]!.fn);
   const { data, isLoading, error } = useQuery({
     queryKey: ["proposals", dao],
     queryFn: async () => {
@@ -228,8 +229,21 @@ function Proposals({ dao }: { dao: ContractKey }) {
     staleTime: 15_000,
   });
   if (isLoading) return <div className="space-y-3"><div className="skeleton h-20 w-full" /><div className="skeleton h-20 w-full" /></div>;
-  if (error) return <Empty text="The indexer is warming up. Direct proposal counts remain available above." />;
-  if (!data?.items.length) return <Empty text={PROPOSE_HELP_TEXT} />;
+  if (error) return <Empty text="The indexer is warming up. Direct proposal counts remain available in the live reads below." />;
+  if (!data?.items.length)
+    return (
+      <Empty
+        text={
+          <>
+            No proposals indexed yet.{" "}
+            <Link href={`/console?contract=${dao}`} className="underline text-emerald-300">
+              Use the contract console
+            </Link>{" "}
+            to create one with the recovered selector.
+          </>
+        }
+      />
+    );
   return (
     <div className="space-y-3">
       {data.items.map((proposal, i) => {
@@ -256,6 +270,22 @@ function Proposals({ dao }: { dao: ContractKey }) {
               <span>Votes <b className="text-ink-200">{tally?.total ?? 0}</b></span>
               <span>Block <b className="mono text-ink-300">{String(proposal.blockNumber ?? "—")}</b></span>
             </div>
+            {voteAvailable ? (
+              <div className="mt-3">
+                <button
+                  className="btn btn-ghost btn-sm"
+                  aria-expanded={voteFor === String(proposal.proposalId)}
+                  onClick={() => setVoteFor(voteFor === String(proposal.proposalId) ? null : String(proposal.proposalId))}
+                >
+                  {voteFor === String(proposal.proposalId) ? "Close vote" : "Vote"}
+                </button>
+                {voteFor === String(proposal.proposalId) ? (
+                  <div className="mt-3">
+                    <VoteBox key={String(proposal.proposalId)} dao={dao} proposalId={String(proposal.proposalId)} support={support} setSupport={setSupport} />
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
           </div>
         );
       })}
@@ -278,6 +308,21 @@ const VOTE_SPEC: Partial<Record<ContractKey, { fn: string; weightFn?: string }>>
   corral: { fn: "Unresolved_d46a5d7e", weightFn: "votingPower" },
   dac: { fn: "Unresolved_d46a5d7e", weightFn: "lpBalances" },
   ant: { fn: "Unresolved_8e3abd59" },
+};
+
+/**
+ * Balance each DAO counts as voting power, read next to the vote button so
+ * the weight a voter is about to sign is visible before signing. Weighted
+ * DAOs (corral/dac) reuse their own weightFn, so the rail and the vote
+ * argument can never disagree. grow/ant expose no such getter — no rail.
+ */
+const VOTE_POWER: Partial<Record<ContractKey, { fn: string; args?: (who: `0x${string}`) => readonly unknown[] }>> = {
+  bee: { fn: "getVotingPower" },
+  corral: { fn: "votingPower" },
+  iskon: { fn: "getVotingPower" },
+  dac: { fn: "lpBalances" },
+  // Same [wallet, monthId=0] probe DaoStats already uses for forest.
+  forest: { fn: "getVotingWeight", args: (who) => [who, 0n] },
 };
 
 interface DaoOp {
@@ -342,7 +387,8 @@ function VoteBox({
 }: {
   dao: ContractKey;
   proposalId: string;
-  setProposalId: (v: string) => void;
+  /** Absent when the id is pinned to a proposal row; the box then locks it. */
+  setProposalId?: (v: string) => void;
   support: boolean;
   setSupport: (v: boolean) => void;
 }) {
@@ -374,7 +420,16 @@ function VoteBox({
   }, [dao, proposalIndex]);
   const { data: record } = useReadMany(dao, inspectCalls, { enabled: inspectCalls.length > 0 });
 
-  const { data: power } = useRead<bigint>(dao, spec?.weightFn ?? "proposalCount", weighted ? [who] : [], { enabled: weighted });
+  // Voting-power rail: what this wallet can vote with, read straight from the
+  // DAO's own getter (votingPower / lpBalances / getVotingPower / weight).
+  const powerSpec: { fn: string; args?: (who: `0x${string}`) => readonly unknown[] } | undefined =
+    spec?.weightFn ? { fn: spec.weightFn } : VOTE_POWER[dao];
+  const { data: power } = useRead<bigint>(
+    dao,
+    powerSpec?.fn ?? "proposalCount",
+    powerSpec ? (powerSpec.args?.(who) ?? [who]) : [],
+    { enabled: !!powerSpec },
+  );
   const { data: cast } = useRead<bigint>("dac", "votesCast", [BigInt(proposalId || "0"), who], { enabled: dao === "dac" });
   // "Have I voted?" rail: bee hasVoted, corral voteDirection, grow/iskon
   // hasVotedOnProposal (all keyed by proposal id + wallet).
@@ -419,12 +474,30 @@ function VoteBox({
         </div>
       ) : null}
       <div className="mt-3 grid grid-cols-2 gap-2">
-        <input className="input" value={proposalId} onChange={(e) => setProposalId(e.target.value.replace(/\D/g, ""))} placeholder="proposal id" aria-label="Proposal id" inputMode="numeric" autoCapitalize="none" autoCorrect="off" />
+        <input
+          className="input"
+          value={proposalId}
+          onChange={(e) => setProposalId?.(e.target.value.replace(/\D/g, ""))}
+          readOnly={!setProposalId}
+          placeholder="proposal id"
+          aria-label="Proposal id"
+          inputMode="numeric"
+          autoCapitalize="none"
+          autoCorrect="off"
+        />
         <select className="input" value={support ? "for" : "against"} onChange={(e) => setSupport(e.target.value === "for")} aria-label="Vote direction">
           <option value="for">For</option>
           <option value="against">Against</option>
         </select>
       </div>
+      {/* Voting power on the same screen as the vote: the weight rail below
+          reads the same getter, so a voter never signs blind. */}
+      {powerSpec ? (
+        <div className="mt-2 flex items-center justify-between rounded-lg border border-ink-800 bg-ink-950/50 px-3 py-2 text-xs">
+          <span className="text-ink-400">Your voting power · <span className="mono text-ink-500">{powerSpec.fn}</span></span>
+          <span className="mono text-ink-100">{address ? fmt(power, 18, 4) : "Connect a wallet"}</span>
+        </div>
+      ) : null}
       {inspectCalls.length > 0 && (
         <div className="mt-3 rounded-lg border border-ink-800 bg-ink-950/50 p-3">
           <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
@@ -621,6 +694,21 @@ function ProposeCard({ dao }: { dao: ContractKey }) {
   const memReads = useReadMany(dao, memberCalls, { enabled: !!address });
   const vaultRead = useReadMany(dao, [{ fn: "isVaultUnlocked" }], { enabled: dao === "dac" && !!address });
 
+  // LP / voting-power line: the balance this DAO counts for proposals and
+  // votes (dac lpBalances, corral votingPower, bee/iskon getVotingPower,
+  // forest getVotingWeight). Bee's value arrives with the membership read
+  // above, so it is reused instead of issuing a second call.
+  const powerSpec = VOTE_POWER[dao];
+  const powerRead = useRead<bigint>(
+    dao,
+    powerSpec?.fn ?? "proposalCount",
+    powerSpec ? (powerSpec.args?.(who) ?? [who]) : [],
+    { enabled: !!address && !!powerSpec && dao !== "bee" },
+  );
+  const powerValue: unknown = dao === "bee" ? beeReads.data?.getVotingPower : powerRead.data;
+  /** The token the proposal rules demand, lifted from the DAO-specific note. */
+  const tokenWord = (spec?.note ?? "").match(/\b(LP|OBS|DAI)\b/i)?.[1]?.toUpperCase();
+
   let member = false;
   let memberReason = "Connect a wallet to check membership.";
   if (address && spec) {
@@ -642,7 +730,15 @@ function ProposeCard({ dao }: { dao: ContractKey }) {
     }
   }
 
-  const action = useAction();
+  // Membership reads are async: the gate line must say it is checking instead
+  // of flashing "not a member" before the first result lands.
+  const memberLoading = !!address && !!spec && (beeReads.isLoading || memReads.isLoading);
+
+  // One action state per form so the banner always belongs to the button that
+  // produced it: the description box and the advanced layout are separate
+  // entry points with separate pending/success/error feedback.
+  const descAction = useAction();
+  const advAction = useAction();
   const argSpecs = PROPOSE_ARGS[dao] ?? [];
   const payable = ["corral"].includes(dao);
   const [vals, setVals] = useState<Record<string, string>>({});
@@ -672,7 +768,7 @@ function ProposeCard({ dao }: { dao: ContractKey }) {
     }
     setDescError("");
     if (spec.fn.startsWith("Unresolved_") && !confirmRecoveredWrite(dao, spec.fn, [desc])) return;
-    void action.write({ contract: dao, fn: spec.fn, args: [desc] });
+    void descAction.write({ contract: dao, fn: spec.fn, args: [desc] });
   };
 
   const submit = () => {
@@ -693,7 +789,7 @@ function ProposeCard({ dao }: { dao: ContractKey }) {
       value = BigInt(n);
     }
     if (spec.fn.startsWith("Unresolved_") && !confirmRecoveredWrite(dao, spec.fn, args as readonly unknown[], value)) return;
-    void action.write({
+    void advAction.write({
       contract: dao,
       fn: spec.fn,
       args: args as readonly unknown[],
@@ -703,21 +799,50 @@ function ProposeCard({ dao }: { dao: ContractKey }) {
 
   return (
     <Card>
-      <SectionTitle right={<span className="chip chip-violet">governance</span>}>Create proposal</SectionTitle>
+      <SectionTitle right={<span className="chip chip-violet">governance</span>}>Make a proposal</SectionTitle>
+      <p className="mt-1 text-sm leading-6 text-ink-400">
+        Write your proposal in the text box below, then press <b className="text-ink-200">Propose &amp; sign transaction</b>. Your wallet will ask you to sign. {tokenWord ? <>This DAO uses <b className="text-ink-200">{tokenWord}</b> tokens for proposal/voting power.</> : "Proposal eligibility is based on your on-chain membership/voting power."}
+      </p>
       {spec ? (
         <>
           <div className="text-sm text-ink-200">
             Entry point <span className="mono break-all text-emerald-300">{sig}</span>
           </div>
-          <p className="mt-2 text-xs leading-5 text-ink-400">
-            {spec.note ?? "Requires membership (or voting power)."} Argument order is inferred from the decompiled
-            bytecode and NOT verified; defaults are best-effort. The built-in simulation shows the real revert reason.
-          </p>
+          {/* DAO-specific rules are the difference between a proposal that
+              lands and one that reverts — keep them impossible to miss. */}
+          <div className="mt-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="label text-amber-300">{CONTRACTS[dao].name} proposal rules</span>
+              {tokenWord ? <span className="chip chip-warn">{tokenWord} required</span> : null}
+            </div>
+            <p className="mt-1.5 text-xs leading-5 text-amber-100">
+              {spec.note ?? "Requires membership (or voting power)."} Argument order is inferred from the decompiled
+              bytecode and NOT verified; defaults are best-effort. The built-in simulation shows the real revert
+              reason before your wallet signs.
+            </p>
+          </div>
+          {/* LP / voting power, next to the form: the balance this DAO counts
+              for proposals and votes (the vote burns LP on most DAOs). */}
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-ink-800 bg-ink-950/50 px-3 py-2 text-xs">
+            <span className="text-ink-400">
+              {powerSpec ? (
+                <>
+                  Your {powerSpec.fn === "lpBalances" ? "LP balance" : "voting power"} ·{" "}
+                  <span className="mono text-ink-500">{powerSpec.fn}</span>
+                </>
+              ) : (
+                "LP / voting power"
+              )}
+            </span>
+            <span className="mono text-ink-100">
+              {!address ? "Connect a wallet" : powerSpec ? fmt(powerValue, 18, 4) : "not exposed in the recovered ABI"}
+            </span>
+          </div>
           {!address ? (
             <p className="mt-2 text-xs text-ink-500">Connect a wallet to create proposals.</p>
           ) : (
-            <p className={`mt-2 text-xs ${member ? "text-emerald-300" : "text-amber-300"}`}>
-              {memberReason}
+            <p className={`mt-2 text-xs ${memberLoading ? "text-ink-400" : member ? "text-emerald-300" : "text-amber-300"}`}>
+              {memberLoading ? "Checking your membership…" : memberReason}
             </p>
           )}
           {/* Description-only create: every DAO with a known proposal entry
@@ -756,9 +881,15 @@ function ProposeCard({ dao }: { dao: ContractKey }) {
               </p>
             ) : null}
             {descError ? <p className="mt-2 text-xs text-red-300">{descError}</p> : null}
-            <button className="btn btn-violet mt-3 w-full" disabled={!address || action.isPending} onClick={submitDescription}>
-              {action.isPending ? "Submitting…" : "Create proposal"}
+            <button
+              className="btn btn-violet mt-3 w-full"
+              disabled={!address || !member || memberLoading || descAction.isPending || !description.trim()}
+              aria-busy={descAction.isPending}
+              onClick={submitDescription}
+            >
+              {descAction.isPending ? "Proposing (sign in wallet)…" : "Propose & sign transaction"}
             </button>
+            <ActionBanner {...descAction} onReset={descAction.reset} successText="Proposal submitted" />
           </div>
           {address && member && argSpecs.length > 0 ? (
             <div className="mt-3 space-y-2 rounded-xl border border-dashed border-ink-700 bg-ink-900/40 p-3">
@@ -797,6 +928,7 @@ function ProposeCard({ dao }: { dao: ContractKey }) {
                       className="input mono mt-1.5"
                       value={vals[s.key] ?? s.def}
                       onChange={(e) => setVal(s.key, e.target.value.replace(/[^0-9]/g, ""))}
+                      placeholder={s.def}
                       inputMode="numeric"
                     />
                   )}
@@ -809,12 +941,17 @@ function ProposeCard({ dao }: { dao: ContractKey }) {
                 </label>
               ) : null}
               {formError ? <p className="text-xs text-red-300">{formError}</p> : null}
-              <button className="btn btn-violet mt-3 w-full" disabled={!address || !member || action.isPending} onClick={submit}>
-                {action.isPending ? "Submitting…" : "Create proposal (advanced layout)"}
+              <button
+                className="btn btn-violet mt-3 w-full"
+                disabled={!address || !member || advAction.isPending}
+                aria-busy={advAction.isPending}
+                onClick={submit}
+              >
+                {advAction.isPending ? "Proposing (sign in wallet)…" : "Propose (advanced layout) & sign"}
               </button>
+              <ActionBanner {...advAction} onReset={advAction.reset} successText="Proposal submitted" />
             </div>
           ) : null}
-          <ActionBanner {...action} onReset={action.reset} successText="Proposal created" />
           <div className="mt-4 flex flex-wrap gap-2">
             <Link href={`/console?contract=${dao}`} className="btn btn-violet btn-sm">
               Open {dao} console
@@ -931,22 +1068,17 @@ function DacLpRail() {
   );
 }
 
-function ActionPanel({ dao }: { dao: ContractKey }) {
-  const [amount, setAmount] = useState("");
-  const [proposalId, setProposalId] = useState("0");
-  const [support, setSupport] = useState(true);
-  // One action state per write so a banner always belongs to the button that
-  // produced it (join / deposit / finalize used to share a single banner).
+/**
+ * Membership gate, pinned to the top of the console: joining unlocks the
+ * proposal form, deposits and the votes below it, so it must not hide behind
+ * a tab. The membership read uses isMember(address) where the ABI declares
+ * it, otherwise the members(address) mapping (bee/ant declare neither — that
+ * query stays disabled rather than encoding a function the ABI does not have).
+ */
+function JoinCard({ dao }: { dao: ContractKey }) {
   const joinAction = useAction();
-  const depositAction = useAction();
-  const finalizeAction = useAction();
   const joinAvailable = hasFn(dao, "joinDAO");
-  const voteAvailable = !!VOTE_SPEC[dao] && hasFn(dao, VOTE_SPEC[dao]!.fn);
   const { address } = useAccount();
-  // Read membership status: isMember(address) where the ABI declares it,
-  // otherwise the members(address) mapping (corral/grow/iskon/dac/forest).
-  // bee and ant declare neither — their query stays disabled rather than
-  // encoding a function the ABI does not have.
   const abiFns = getContractAbi(dao).abi.filter((i) => i.type === "function").map((i) => i.name);
   const memberFn = abiFns.includes("isMember") ? "isMember" : abiFns.includes("members") ? "members" : undefined;
   const { data: isMemberData, isLoading: isMemberLoading } = useReadContract({
@@ -960,6 +1092,71 @@ function ActionPanel({ dao }: { dao: ContractKey }) {
     args: [address ?? DUMMY],
     query: { enabled: !!address && !!memberFn },
   });
+  // The label flips to "You are a member" the moment the receipt lands;
+  // useAction invalidates every read on success, so the refetched membership
+  // keeps it there even after the banner is dismissed.
+  const isMember = isMemberData === true || joinAction.isSuccess;
+  const busy = joinAction.isPending || isMemberLoading;
+
+  const status = !address ? (
+    <span className="chip">wallet not connected</span>
+  ) : isMemberLoading ? (
+    <span className="chip">checking membership…</span>
+  ) : isMember ? (
+    <span className="chip chip-ok">You are a member</span>
+  ) : joinAvailable ? (
+    <span className="chip chip-warn">not a member yet</span>
+  ) : (
+    <span className="chip chip-warn">no join entry point</span>
+  );
+
+  return (
+    <Card className="border-emerald-500/40 shadow-[0_0_44px_-26px_rgb(0_255_136/0.9)]">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-base font-semibold tracking-tight text-ink-100">Join this DAO</h2>
+            {status}
+          </div>
+          <p className="mt-1.5 max-w-2xl text-sm leading-6 text-ink-300">
+            {joinAvailable
+              ? "Sends the recovered joinDAO() entry point to register your wallet as a member. Joining unlocks the proposal form, treasury deposits and monthly votes below."
+              : JOIN_NOTES[dao] ?? "No membership entry point in the recovered ABI."}
+          </p>
+        </div>
+        <button
+          className="btn btn-primary min-h-12 min-w-56 px-7"
+          disabled={!joinAvailable || !address || isMember || busy}
+          aria-busy={busy}
+          onClick={() => void joinAction.write({ contract: dao, fn: "joinDAO" })}
+        >
+          {joinAction.isPending
+            ? "Joining…"
+            : isMemberLoading
+              ? "Checking membership…"
+              : isMember
+                ? "You are a member"
+                : !address
+                  ? "Connect wallet to join"
+                  : joinAvailable
+                    ? "Join DAO"
+                    : "Join unavailable"}
+        </button>
+      </div>
+      <ActionBanner {...joinAction} onReset={joinAction.reset} successText="You are a member" />
+    </Card>
+  );
+}
+
+function ActionPanel({ dao }: { dao: ContractKey }) {
+  const [amount, setAmount] = useState("");
+  const [proposalId, setProposalId] = useState("0");
+  const [support, setSupport] = useState(true);
+  // One action state per write so a banner always belongs to the button that
+  // produced it (deposit / finalize / vote must not share a banner).
+  const depositAction = useAction();
+  const finalizeAction = useAction();
+  const voteAvailable = !!VOTE_SPEC[dao] && hasFn(dao, VOTE_SPEC[dao]!.fn);
 
   const depositFn =
     dao === "bee" ? "depositToVault" :
@@ -980,80 +1177,65 @@ function ActionPanel({ dao }: { dao: ContractKey }) {
     try { return amount.trim() ? parseUnits(amount, 18) : 0n; } catch { return 0n; }
   })();
 
+  // MemberStateReads only renders for corral/iskon: skip the card when
+  // neither it nor a deposit entry point would produce any content.
+  const showTreasury = !!depositFn || dao === "corral" || dao === "iskon";
+
   return (
     <div className="space-y-5">
-    <div className="grid gap-5 lg:grid-cols-2">
-      <Card>
-        <SectionTitle>Membership & treasury</SectionTitle>
-        <div className="space-y-3">
-          <div className="rounded-xl border border-ink-800 bg-ink-900/50 p-3">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <div className="text-sm font-semibold">Join this DAO</div>
-                <div className="mt-0.5 text-xs text-ink-400">
-                  {joinAvailable
-                    ? "Calls the recovered joinDAO() entry point."
-                    : JOIN_NOTES[dao] ?? "No membership entry point in the recovered ABI."}
+      <div className={`grid gap-5 ${showTreasury ? "lg:grid-cols-2" : ""}`}>
+        {showTreasury && (
+          <Card>
+            <SectionTitle>Treasury & member state</SectionTitle>
+            <div className="space-y-3">
+              {depositFn && (
+                <div className="rounded-xl border border-ink-800 bg-ink-900/50 p-3">
+                  <div className="text-sm font-semibold">Deposit into vault</div>
+                  <div className="mt-1 text-xs text-ink-400">
+                    {depositFn === "contributeDAI" ? "DAI contribution" : "OBS contribution"} · approve the token first.
+                  </div>
+                  <div className="mt-3 flex gap-2">
+                    <input
+                      className="input"
+                      value={amount}
+                      onChange={(e) => setAmount(normalizeAmountInput(e.target.value))}
+                      placeholder="amount (e.g. 1.5)"
+                      inputMode="decimal"
+                      aria-label="Deposit amount"
+                    />
+                    <button className="btn btn-ghost btn-sm" disabled={!amountWei || depositAction.isPending} onClick={() => void depositAction.write({ contract: dao, fn: depositFn, args: [amountWei] })}>Deposit</button>
+                  </div>
+                  <ActionBanner {...depositAction} onReset={depositAction.reset} successText="Deposit submitted" />
                 </div>
-              </div>
-              <button
-                className="btn btn-primary btn-sm"
-                disabled={!joinAvailable || joinAction.isPending || isMemberLoading}
-                onClick={() => void joinAction.write({ contract: dao, fn: "joinDAO" })}
-              >
-                {isMemberData === true ? "You are a member" : "Join DAO"}
-              </button>
+              )}
+              <MemberStateReads dao={dao} />
             </div>
-            <ActionBanner {...joinAction} onReset={joinAction.reset} successText="Join submitted" />
-          </div>
-          {depositFn && (
-            <div className="rounded-xl border border-ink-800 bg-ink-900/50 p-3">
-              <div className="text-sm font-semibold">Deposit into vault</div>
-              <div className="mt-1 text-xs text-ink-400">
-                {depositFn === "contributeDAI" ? "DAI contribution" : "OBS contribution"} · approve the token first.
-              </div>
-              <div className="mt-3 flex gap-2">
-                <input
-                  className="input"
-                  value={amount}
-                  onChange={(e) => setAmount(normalizeAmountInput(e.target.value))}
-                  placeholder="amount (e.g. 1.5)"
-                  inputMode="decimal"
-                  aria-label="Deposit amount"
-                />
-                <button className="btn btn-ghost btn-sm" disabled={!amountWei || depositAction.isPending} onClick={() => void depositAction.write({ contract: dao, fn: depositFn, args: [amountWei] })}>Deposit</button>
-              </div>
-              <ActionBanner {...depositAction} onReset={depositAction.reset} successText="Deposit submitted" />
+          </Card>
+        )}
+
+        <Card>
+          <SectionTitle>Vote / finalize</SectionTitle>
+          {voteAvailable ? (
+            <VoteBox dao={dao} proposalId={proposalId} setProposalId={setProposalId} support={support} setSupport={setSupport} />
+          ) : (
+            <div className="rounded-xl border border-dashed border-ink-700 bg-ink-900/40 p-4 text-sm text-ink-400">
+              The vote entry point for this DAO is unresolved under a different selector. Open
+              the contract console to call the exact ABI entry.
             </div>
           )}
-          <MemberStateReads dao={dao} />
-        </div>
-      </Card>
-
-      <Card>
-        <SectionTitle>Vote / finalize</SectionTitle>
-        {voteAvailable ? (
-          <VoteBox dao={dao} proposalId={proposalId} setProposalId={setProposalId} support={support} setSupport={setSupport} />
-        ) : (
-          <div className="rounded-xl border border-dashed border-ink-700 bg-ink-900/40 p-4 text-sm text-ink-400">
-            The vote entry point for this DAO is unresolved under a different selector. Open
-            the contract console to call the exact ABI entry.
-          </div>
-        )}
-        {finalizer && (
-          <div className="mt-3 rounded-xl border border-ink-800 bg-ink-900/50 p-3">
-            <div className="flex items-center gap-2">
-              <div className="flex-1"><div className="text-sm font-semibold">Lifecycle action</div><div className="mono mt-1 text-xs text-ink-400">{finalizer}(proposalId)</div></div>
-              <button className="btn btn-ghost btn-sm" disabled={finalizeAction.isPending} onClick={() => void finalizeAction.write({ contract: dao, fn: finalizer, args: [BigInt(proposalId || "0")] })}>Run</button>
+          {finalizer && (
+            <div className="mt-3 rounded-xl border border-ink-800 bg-ink-900/50 p-3">
+              <div className="flex items-center gap-2">
+                <div className="flex-1"><div className="text-sm font-semibold">Lifecycle action</div><div className="mono mt-1 text-xs text-ink-400">{finalizer}(proposalId)</div></div>
+                <button className="btn btn-ghost btn-sm" disabled={finalizeAction.isPending} onClick={() => void finalizeAction.write({ contract: dao, fn: finalizer, args: [BigInt(proposalId || "0")] })}>Run</button>
+              </div>
+              <ActionBanner {...finalizeAction} onReset={finalizeAction.reset} successText="Lifecycle action submitted" />
             </div>
-            <ActionBanner {...finalizeAction} onReset={finalizeAction.reset} successText="Lifecycle action submitted" />
-          </div>
-        )}
-        {dao !== "dac" && <DacLpRail />}
-      </Card>
-    </div>
-    <DaoOps dao={dao} />
-    <ProposeCard dao={dao} />
+          )}
+          {dao !== "dac" && <DacLpRail />}
+        </Card>
+      </div>
+      <DaoOps dao={dao} />
     </div>
   );
 }
@@ -1081,49 +1263,56 @@ function DaoAddressCard({ dao }: { dao: ContractKey }) {
 
 export function DaoConsole({ dao }: { dao: ContractKey }) {
   const meta = CONTRACTS[dao];
-  const [tab, setTab] = useState("overview");
   // The header states only that this contract is configured here. Read
   // failures are surfaced by DaoStats, so the chip must not claim liveness.
+  // One scrollable page ordered by task instead of tabs: join → proposal
+  // form → past proposals → live reads → context → treasury/vote operations.
   return (
     <div>
       <PageHeader
         title={<span className="flex flex-wrap items-center gap-3"><TokenPair size={40} linked />{meta.name}<span className="chip">Configured</span></span>}
         subtitle={meta.blurb}
-        right={<span className="chip mono">{meta.address.slice(0, 8)}…{meta.address.slice(-6)}</span>}
+        right={
+          <>
+            {dao === "dac" && <span className="chip chip-violet">LP monthly voting rail</span>}
+            <span className="chip mono">{meta.address.slice(0, 8)}…{meta.address.slice(-6)}</span>
+          </>
+        }
       />
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <Tabs tabs={[{ id: "overview", label: "Overview" }, { id: "proposals", label: "Proposals" }, { id: "actions", label: "Actions" }]} active={tab} onChange={setTab} />
-        {dao === "dac" && <span className="chip chip-violet">LP monthly voting rail</span>}
+      {/* Join first: membership gates the proposal form and every action below. */}
+      <JoinCard dao={dao} />
+      <div className="mt-5">
+        <ProposeCard dao={dao} />
       </div>
-      <DaoStats dao={dao} />
-      {tab === "overview" && (
-        <>
-          <div className="mt-5 grid gap-5 lg:grid-cols-2">
-            <DaoAddressCard dao={dao} />
-            <Card>
-              <SectionTitle>Voting context</SectionTitle>
-              {dao === "dac" ? (
-                <>
-                  <p className="text-sm leading-6 text-ink-300">DAC LP is the shared monthly voting asset. Your balance is read directly from the DAC DAO contract.</p>
-                  <div className="mt-4 flex gap-2"><Link href="/lp" className="btn btn-violet btn-sm">Open LP dashboard</Link></div>
-                </>
-              ) : (
-                <>
-                  <p className="text-sm leading-6 text-ink-300">Voting power, membership and proposal windows are read from this DAO&apos;s own storage. If a method is bytecode-only, its selector remains available in the contract console.</p>
-                  <DacLpRail />
-                </>
-              )}
-            </Card>
-          </div>
-          {/* Proposing is the primary governance action: keep the create form on
-              the landing tab instead of hiding it behind Actions. */}
-          <div className="mt-5">
-            <ProposeCard dao={dao} />
-          </div>
-        </>
-      )}
-      {tab === "proposals" && <div className="mt-5"><Proposals dao={dao} /></div>}
-      {tab === "actions" && <div className="mt-5"><ActionPanel dao={dao} /></div>}
+      <div className="mt-5">
+        <SectionTitle right={<span className="chip">indexer</span>}>Past proposals</SectionTitle>
+        <Proposals dao={dao} />
+      </div>
+      <div className="mt-5">
+        <SectionTitle>Live reads</SectionTitle>
+        <DaoStats dao={dao} />
+      </div>
+      {/* Voting context and address card */}
+      <div className="mt-5 grid gap-5 lg:grid-cols-2">
+        <DaoAddressCard dao={dao} />
+        <Card>
+          <SectionTitle>Voting context</SectionTitle>
+          {dao === "dac" ? (
+            <>
+              <p className="text-sm leading-6 text-ink-300">DAC LP is the shared monthly voting asset. Your balance is read directly from the DAC DAO contract.</p>
+              <div className="mt-4 flex gap-2"><Link href="/lp" className="btn btn-violet btn-sm">Open LP dashboard</Link></div>
+            </>
+          ) : (
+            <>
+              <p className="text-sm leading-6 text-ink-300">Voting power, membership and proposal windows are read from this DAO&apos;s own storage. If a method is bytecode-only, its selector remains available in the contract console.</p>
+              <DacLpRail />
+            </>
+          )}
+        </Card>
+      </div>
+      <div className="mt-5">
+        <ActionPanel dao={dao} />
+      </div>
     </div>
   );
 }
