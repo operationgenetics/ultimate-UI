@@ -67,7 +67,7 @@ function readConfig(key: ContractKey, address?: string) {
     grow: [
       { fn: "proposalCount" },
       { fn: "members", args: [who] },
-      { fn: "getVotingPower", args: [who] },
+      { fn: "obsToken" },
       { fn: "getVaultDAIBalance" },
       { fn: "_getCurrentMonth" },
       { fn: "adminAddress" },
@@ -324,6 +324,8 @@ const VOTE_POWER: Partial<Record<ContractKey, { fn: string; args?: (who: `0x${st
   iskon: { fn: "getVotingPower" },
   dac: { fn: "lpBalances" },
   forest: { fn: "getVotingWeight", args: (who) => [who, 0n] },
+  grow: { fn: "obsToken", args: () => [] },
+  ant: { fn: "totalDaiRaised", args: () => [], }
 };
 
 interface DaoOp {
@@ -791,6 +793,7 @@ function ProposeCard({ dao }: { dao: ContractKey }) {
 
   const { address } = useAccount();
   const who = address ?? DUMMY;
+  const joinAction = useAction();
 
   // Membership check: bee needs voting power >= PROPOSAL_THRESHOLD;
   // corral/grow/iskon/dac need membership (dac also needs the vault unlocked).
@@ -824,6 +827,9 @@ function ProposeCard({ dao }: { dao: ContractKey }) {
   let member = false;
   let memberReason = "Connect a wallet to check membership.";
   if (address && spec) {
+    // Ant membership check needs joinAction available
+    const antMemberCheck = dao === "ant" && address && joinAction.isSuccess;
+
     if (dao === "bee") {
       const power = beeReads.data?.getVotingPower;
       const threshold = beeReads.data?.PROPOSAL_THRESHOLD;
@@ -836,6 +842,15 @@ function ProposeCard({ dao }: { dao: ContractKey }) {
       memberReason = member
         ? "Member and DAC vault unlocked."
         : "Not a member, or the DAC vault is locked.";
+    } else if (dao === "ant") {
+      // ant: membership is earned by contributing DAI each epoch via contributeDAI();
+      // no isMember()/members() function in recovered ABI; check join action success
+      member = false;
+      memberReason = "Connect a wallet and contribute DAI to join Ant DAO.";
+      if (address && joinAction.isSuccess) {
+        member = true;
+        memberReason = "Member — contributed DAI this epoch.";
+      }
     } else {
       // corral: members(address) returns uint256; treat non-zero as member
       // dac/other: check against true boolean
@@ -850,15 +865,16 @@ function ProposeCard({ dao }: { dao: ContractKey }) {
     }
   }
 
-  // Membership reads are async: the gate line must say it is checking instead
-  // of flashing "not a member" before the first result lands.
-  const memberLoading = !!address && !!spec && (beeReads.isLoading || memReads.isLoading);
-
   // One action state per form so the banner always belongs to the button that
   // produced it: the description box and the advanced layout are separate
   // entry points with separate pending/success/error feedback.
   const descAction = useAction();
   const advAction = useAction();
+
+  // Membership reads are async: the gate line must say it is checking instead
+  // of flashing "not a member" before the first result lands.
+  const memberLoading = !!address && !!spec && (beeReads.isLoading || memReads.isLoading);
+
   const argSpecs = PROPOSE_ARGS[dao] ?? [];
   const payable = ["corral"].includes(dao);
   const [vals, setVals] = useState<Record<string, string>>({});
@@ -1096,6 +1112,7 @@ function ProposeCard({ dao }: { dao: ContractKey }) {
 function MemberStateReads({ dao }: { dao: ContractKey }) {
   const { address } = useAccount();
   const who = address ?? DUMMY;
+  const joinAction = useAction();
   const isCorral = dao === "corral";
   const isIskon = dao === "iskon";
 
@@ -1173,6 +1190,7 @@ function MemberStateReads({ dao }: { dao: ContractKey }) {
 function DacLpRail() {
   const { address } = useAccount();
   const who = address ?? DUMMY;
+  const joinAction = useAction();
   const { data } = useReadMany(
     "dac",
     [

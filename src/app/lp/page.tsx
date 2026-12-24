@@ -55,7 +55,7 @@ function LpActions() {
     { fn: "lpBalances", args: [who] },
     { fn: "lastClaimEpoch", args: [who] },
     { fn: "currentEpoch" },
-  ], { enabled: !!address, refetchInterval: 15_000 });
+  ], { enabled: !!address, refetchInterval: 15_000, allowFailure: true });
   const isMember = typeof state?.isMember === "boolean" ? state.isMember : undefined;
   const lp = typeof state?.lpBalances === "bigint" ? state.lpBalances : undefined;
   const lastClaim = typeof state?.lastClaimEpoch === "bigint" ? state.lastClaimEpoch : undefined;
@@ -90,9 +90,13 @@ function LpActions() {
     ? "Join"
     : isMember === true
       ? "✓ Member"
-      : isMember === false
-        ? join.isPending ? "Joining…" : "Join DAC DAO"
-        : "Checking…";
+      : isMember === false && !join.isPending
+        ? "Join DAC DAO"
+        : isMember === false && join.isPending
+          ? "Joining…"
+          : isMember === undefined
+            ? "Checking…"
+            : "Checking…";
 
   return (
     <Card>
@@ -107,7 +111,7 @@ function LpActions() {
                 current epoch. Membership is required for monthly claims and voting.
               </div>
             </div>
-            <button className="btn btn-violet btn-sm" disabled={joinDisabled} onClick={() => void join.write({ contract: "dac", fn: "joinDAO" })}>
+            <button className="btn btn-violet btn-sm" disabled={joinDisabled} onClick={() => void join.write({ contract: "dac", fn: "joinDAO", value: 0n })}>
               {joinLabel}
             </button>
           </div>
