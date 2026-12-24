@@ -1092,7 +1092,7 @@ function JoinCard({ dao }: { dao: ContractKey }) {
   const memberFn = abiFns.includes("isMember") ? "isMember" : abiFns.includes("members") ? "members" : undefined;
   const altMemberFn = memberFn === "isMember" && abiFns.includes("members") ? "members" : undefined;
   const { data: isMemberData, isLoading: isMemberLoading, refetch: refetchMember } = useReadContract({
-    address: address ?? DUMMY,
+    address: CONTRACTS[dao].address,
     abi: getContractAbi(dao).abi,
     functionName: memberFn ?? "isMember",
     // Both entry points are keyed by address (forest's members(uint256) is
@@ -1103,7 +1103,7 @@ function JoinCard({ dao }: { dao: ContractKey }) {
   // Fallback: some contracts expose membership under both names; check the
   // alternate too so a joined wallet is detected automatically.
   const { data: altMemberData, isLoading: altMemberLoading, refetch: refetchAltMember } = useReadContract({
-    address: address ?? DUMMY,
+    address: CONTRACTS[dao].address,
     abi: getContractAbi(dao).abi,
     functionName: (altMemberFn ?? memberFn ?? "isMember") as "isMember",
     args: [address ?? DUMMY],
