@@ -1181,7 +1181,7 @@ function JoinCard({ dao }: { dao: ContractKey }) {
           <div className="flex flex-col gap-2">
             <button
               className="btn btn-primary min-h-12 min-w-56 px-7"
-              disabled={!address || beeReads.isLoading}
+              disabled={beeReads.isLoading}
               aria-busy={beeReads.isLoading}
               onClick={() => { void beeReads.refetch?.(); void refetchMember(); }}
             >
@@ -1192,16 +1192,19 @@ function JoinCard({ dao }: { dao: ContractKey }) {
         ) : dao === "ant" ? (
           <button
             className="btn btn-primary min-h-12 min-w-56 px-7"
-            disabled={!address || antJoinAction.isPending || antAmountWei <= 0n}
+            disabled={antJoinAction.isPending || ( !!address && antAmountWei <= 0n )}
             aria-busy={antJoinAction.isPending}
-            onClick={() => void antJoinAction.write({ contract: "ant", fn: "contributeDAI", args: [antAmountWei] })}
+            onClick={() => {
+              if (!address) { void antJoinAction.write({ contract: "ant", fn: "contributeDAI", args: [0n] }); return; }
+              void antJoinAction.write({ contract: "ant", fn: "contributeDAI", args: [antAmountWei] });
+            }}
           >
             {antJoinAction.isPending ? "Contributing…" : !address ? "Connect wallet to join" : "Join / Contribute DAI"}
           </button>
         ) : (
           <button
             className="btn btn-primary min-h-12 min-w-56 px-7"
-            disabled={!joinAvailable || !address || isMember || busy}
+            disabled={!joinAvailable || isMember || busy}
             aria-busy={busy}
             onClick={() => void joinAction.write({ contract: dao, fn: "joinDAO" })}
           >
