@@ -1124,7 +1124,20 @@ function JoinCard({ dao }: { dao: ContractKey }) {
   // The label flips to "You are a member" the moment the receipt lands;
   // useAction invalidates every read on success, so the refetched membership
   // keeps it there even after the banner is dismissed.
-  const isMember = isMemberData === true || altMemberData === true || joinAction.isSuccess || (dao === "bee" && beeEligible);
+  const memberTruthy = (v: unknown): boolean => {
+    if (v === true) return true;
+    if (typeof v === "bigint") return v > 0n;
+    if (typeof v === "number") return v > 0;
+    if (Array.isArray(v)) return memberTruthy(v[0]);
+    if (v && typeof v === "object") {
+      // Named tuple/struct: common shapes {isMember: true} / {0: true}
+      const o = v as Record<string, unknown>;
+      if ("isMember" in o) return memberTruthy(o.isMember);
+      if ("0" in o) return memberTruthy(o["0"]);
+    }
+    return false;
+  };
+  const isMember = memberTruthy(isMemberData) || memberTruthy(altMemberData) || joinAction.isSuccess || (dao === "bee" && beeEligible);
   const busy = joinAction.isPending || antJoinAction.isPending || isMemberLoading || altMemberLoading;
 
   const status = !address ? (
@@ -1197,6 +1210,7 @@ function JoinCard({ dao }: { dao: ContractKey }) {
               onClick={() => {
                 void beeReads.refetch?.();
                 void refetchMember();
+                void refetchAltMember();
               }}
             >
               {beeReads.isLoading ? "Checking…" : beeEligible ? "You are a member" : "Join DAO (check eligibility)"}
