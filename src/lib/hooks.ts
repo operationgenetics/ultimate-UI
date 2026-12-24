@@ -9,7 +9,7 @@ import {
   useWaitForTransactionReceipt,
 } from "wagmi";
 import type { Address, Hex } from "viem";
-import { decodeResult, encodeCall } from "./abi-utils";
+import { decodeContractError, decodeResult, encodeCall, revertDataOf } from "./abi-utils";
 import { CHAIN_ID, CONTRACTS, type ContractKey } from "./contracts";
 
 type Args = readonly unknown[];
@@ -208,7 +208,12 @@ export function useAction(): ActionState {
         return tx;
       } catch (e) {
         const msg = (e as Error)?.message ?? String(e);
-        setError(extractRevert(msg));
+        // Simulated custom errors carry raw revert bytes on the RPC error
+        // cause; decode them against the contract ABI so users see e.g.
+        // `InsufficientLP(0, 100000000000000000000)` instead of a hex blob.
+        const raw = revertDataOf(e);
+        const decoded = raw ? decodeContractError(input.contract, raw) : undefined;
+        setError(decoded ?? extractRevert(msg));
         return undefined;
       } finally {
         setPending(false);

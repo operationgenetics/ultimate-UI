@@ -1,5 +1,6 @@
 import {
   decodeAbiParameters,
+  decodeErrorResult,
   encodeAbiParameters,
   keccak256,
   stringToBytes,
@@ -124,6 +125,42 @@ export function decodeResult<T = unknown>(
   if (!fn.outputs.length) return undefined as T;
   const values = decodeAbiParameters(fn.outputs as readonly AbiParameter[], data);
   return (fn.outputs.length === 1 ? values[0] : values) as T;
+}
+
+/**
+ * Decode raw revert bytes against a contract's recovered ABI error table.
+ * Returns a readable `ErrorName(arg, ...)` or undefined when the selector is
+ * unknown (e.g. a standard `Error(string)` / `Panic(uint256)`).
+ */
+export function decodeContractError(key: ContractKey, data: Hex): string | undefined {
+  const { abi } = REGISTRY[key];
+  try {
+    const decoded = decodeErrorResult({ abi, data });
+    const args = (decoded.args ?? []).map((arg) => {
+      if (typeof arg === "bigint") return arg.toString();
+      if (Array.isArray(arg)) return `[${arg.map(String).join(", ")}]`;
+      return String(arg);
+    });
+    return args.length ? `${decoded.errorName}(${args.join(", ")})` : decoded.errorName;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Walk a viem/wallet error cause chain looking for the raw revert bytes. */
+export function revertDataOf(err: unknown): Hex | undefined {
+  let cur: unknown = err;
+  for (let depth = 0; depth < 8 && cur; depth++) {
+    const node = cur as { data?: unknown; cause?: unknown };
+    const data = node.data;
+    if (typeof data === "string" && /^0x[0-9a-fA-F]{8,}$/.test(data)) return data as Hex;
+    if (data && typeof data === "object") {
+      const inner = (data as { data?: unknown }).data;
+      if (typeof inner === "string" && /^0x[0-9a-fA-F]{8,}$/.test(inner)) return inner as Hex;
+    }
+    cur = node.cause;
+  }
+  return undefined;
 }
 
 /** topic0 -> event entry, built once per contract. */

@@ -358,7 +358,7 @@ const PROPOSE_SPEC: Partial<Record<ContractKey, { fn: string; note?: string }>> 
   corral: { fn: "Unresolved_7de7cbc1", note: "Members only; burns 50 monthly LP (joining grants 100)." },
   grow: { fn: "Unresolved_35facf78", note: "Members only; burns 50 monthly LP (joining grants 100)." },
   iskon: { fn: "Unresolved_22e2e12d", note: "Members only (needs sponsor approval); burns 50 monthly LP." },
-  dac: { fn: "Unresolved_f092fe55", note: "Members only; burns 50 LP; the vault must be unlocked. The recovered argument layout could not be validated by live simulation; use the console with exact selectors." },
+  dac: { fn: "Unresolved_f092fe55", note: "Members only; burns 50 LP; the vault must be unlocked. LP comes from joinDAO() and the monthly epoch claim — depositing OBS into the vault never grants LP. The recovered argument layout could not be validated by live simulation; use the console with exact selectors." },
   forest: { fn: "Unresolved_f6d47661", note: "A hidden create entry point exists in bytecode; requires ≥50 monthly LP weight. The console cannot call it until it is added to the ABI." },
   ant: { fn: "Unresolved_75cc4328", note: "Proposal records are admin-only (0x75cc4328 / 0x05b57c34 callable by the admin wallet)."},
 };
@@ -374,7 +374,7 @@ const JOIN_NOTES: Partial<Record<ContractKey, string>> = {
   ant: "To join Ant DAO: contribute DAI each epoch. There is no joinDAO() transaction in the recovered ABI — use contributeDAI(amount) to join/contribute for the epoch.",
   corral: "Normal join: press Join DAO to call joinDAO() on-chain (open join, grants 100 monthly LP). No ETH value required.",
   grow: "Normal join: press Join DAO to call joinDAO() on-chain (open join, grants 100 voting weight).",
-  dac: "Normal join: press Join DAO to call joinDAO() on-chain (open join, grants 100 LP). No ETH value required.",
+  dac: "Normal join: press Join DAO to call joinDAO() on-chain (open join, grants 100 LP for the current epoch). No ETH value required.",
   forest: "Normal join: press Join DAO to call joinDAO() on-chain (registers member; grants no LP weight). No ETH value required.",
   iskon: "Normal join: press Join DAO to call joinDAO() on-chain (open join on this deployment).",
 };
@@ -399,6 +399,7 @@ function VoteBox({
   const [weight, setWeight] = useState("");
   const who = address ?? DUMMY;
   const weighted = !!spec?.weightFn;
+  const isDac = dao === "dac";
   const proposalIndex = BigInt(proposalId || "0");
 
   // On-chain record for the entered proposal id: proves the id exists before
@@ -429,8 +430,23 @@ function VoteBox({
     dao,
     powerSpec?.fn ?? "proposalCount",
     powerSpec ? (powerSpec.args?.(who) ?? [who]) : [],
-    { enabled: !!powerSpec },
+    { enabled: !!powerSpec, refetchInterval: isDac ? 15_000 : undefined },
   );
+  // DAC's vote() only counts LP when the wallet is a member AND claimed in
+  // the current epoch (lastClaimEpoch >= currentEpoch); raw lpBalances alone
+  // reverts with NotAMember / InsufficientLP. Read the gates alongside it.
+  const { data: dacMemberData } = useRead<boolean>("dac", "isMember", [who], {
+    enabled: isDac && !!address,
+    refetchInterval: 15_000,
+  });
+  const { data: dacLastClaimData } = useRead<bigint>("dac", "lastClaimEpoch", [who], {
+    enabled: isDac && !!address,
+    refetchInterval: 15_000,
+  });
+  const { data: dacEpochData } = useRead<bigint>("dac", "currentEpoch", [], {
+    enabled: isDac,
+    refetchInterval: 15_000,
+  });
   const { data: cast } = useRead<bigint>("dac", "votesCast", [BigInt(proposalId || "0"), who], { enabled: dao === "dac" });
   // "Have I voted?" rail: bee hasVoted, corral voteDirection, grow/iskon
   // hasVotedOnProposal (all keyed by proposal id + wallet).
@@ -449,16 +465,48 @@ function VoteBox({
   );
   if (!spec || !hasFn(dao, spec.fn)) return null;
 
+  const dacMember = typeof dacMemberData === "boolean" ? dacMemberData : undefined;
+  const dacLastClaim = typeof dacLastClaimData === "bigint" ? dacLastClaimData : undefined;
+  const dacEpoch = typeof dacEpochData === "bigint" ? dacEpochData : undefined;
+  const dacStateKnown =
+    dacMember !== undefined && dacEpoch !== undefined && dacLastClaim !== undefined && power !== undefined;
+  const dacEligible =
+    isDac && dacMember === true && dacEpoch !== undefined && dacLastClaim !== undefined && dacLastClaim >= dacEpoch;
+  // Effective voting weight: DAC requires membership plus a claim in the
+  // current epoch, so an ineligible wallet has 0 spendable LP even if a stale
+  // lpBalances value remains on-chain.
+  const effectivePower: bigint | undefined = !isDac
+    ? power
+    : !address || !dacStateKnown
+      ? undefined
+      : dacEligible
+        ? power
+        : 0n;
+
   // A malformed weight must never fall back to the wallet's full balance:
   // the user would see their typed value while a full-weight vote is sent.
-  // Blank means "use my full balance"; invalid input disables the button.
+  // Blank means "use my full effective balance"; invalid input disables the button.
   const weightWei = (() => {
-    if (!weight.trim()) return power ?? 0n;
+    if (!weight.trim()) return effectivePower ?? 0n;
     try { return parseUnits(weight, 18); } catch { return undefined; }
   })();
   const badWeight = weight.trim() !== "" && weightWei === undefined;
+  const overWeight =
+    weighted && weightWei !== undefined && effectivePower !== undefined && weightWei > effectivePower;
   const selector = functionSelector(dao, spec.fn);
   const recovered = spec.fn.startsWith("Unresolved_");
+  const weightPlaceholder =
+    !address
+      ? "weight · connect a wallet for your balance"
+      : isDac
+        ? effectivePower === undefined
+          ? "weight · checking membership and epoch…"
+          : dacEligible
+            ? `weight · blank = available LP (${fmt(effectivePower, 18, 4)})`
+            : dacMember === false
+              ? "weight · join DAC DAO first"
+              : "weight · claim this epoch to activate LP"
+        : `weight · blank = full balance (${fmt(power, 18, 4)})`;
 
   return (
     <div className="rounded-xl border border-ink-800 bg-ink-900/50 p-3">
@@ -498,10 +546,56 @@ function VoteBox({
           reads the same getter, so a voter never signs blind. */}
       {powerSpec ? (
         <div className="mt-2 flex items-center justify-between rounded-lg border border-ink-800 bg-ink-950/50 px-3 py-2 text-xs">
-          <span className="text-ink-400">Your voting power · <span className="mono text-ink-500">{powerSpec.fn}</span></span>
-          <span className="mono text-ink-100">{address ? fmt(power, 18, 4) : "Connect a wallet"}</span>
+          <span className="text-ink-400">
+            {isDac ? "Spendable LP weight" : "Your voting power"} · <span className="mono text-ink-500">{powerSpec.fn}</span>
+          </span>
+          <span className="mono text-ink-100">
+            {address ? fmt(isDac ? effectivePower : power, 18, 4) : "Connect a wallet"}
+          </span>
         </div>
       ) : null}
+      {isDac && (
+        <>
+          <div className="mt-2 rounded-lg border border-ink-800 bg-ink-950/50 px-3 py-2">
+            <Row
+              k="Membership"
+              v={
+                !address
+                  ? "Connect a wallet"
+                  : dacMember === undefined
+                    ? "Checking…"
+                    : dacMember
+                      ? "Member"
+                      : "Not a member"
+              }
+            />
+            <Row k="Your LP balance" v={address ? fmt(power, 18, 4) : "Connect a wallet"} />
+            <Row
+              k="Current epoch / last claim"
+              v={
+                dacEpoch !== undefined
+                  ? `${dacEpoch.toString()} / ${dacLastClaim !== undefined ? dacLastClaim.toString() : "—"}`
+                  : "—"
+              }
+            />
+            <Row
+              k="Available voting weight"
+              v={!address ? "Connect a wallet" : effectivePower !== undefined ? `${fmt(effectivePower, 18, 4)} LP` : "Checking…"}
+            />
+          </div>
+          {address && (
+            <p className={`mt-1 text-xs leading-5 ${dacEligible ? "text-emerald-300" : "text-amber-300"}`}>
+              {!dacStateKnown
+                ? "Checking membership and current epoch…"
+                : dacMember === false
+                  ? "Join DAC DAO first — voting requires membership and an LP claim in the current epoch."
+                  : dacLastClaim !== undefined && dacEpoch !== undefined && dacLastClaim < dacEpoch
+                    ? `Your LP was last claimed in epoch ${dacLastClaim.toString()}; claim epoch ${dacEpoch.toString()} on the LP dashboard to activate voting weight.`
+                    : `Current epoch ${dacEpoch?.toString() ?? "—"} is claimed; up to ${fmt(power, 18, 4)} LP is spendable.`}
+            </p>
+          )}
+        </>
+      )}
       {inspectCalls.length > 0 && (
         <div className="mt-3 rounded-lg border border-ink-800 bg-ink-950/50 p-3">
           <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
@@ -524,12 +618,14 @@ function VoteBox({
             className="input"
             value={weight}
             onChange={(e) => setWeight(normalizeAmountInput(e.target.value))}
-            placeholder={address ? `weight · blank = full balance (${fmt(power, 18, 4)})` : "weight · connect a wallet for your balance"}
+            placeholder={weightPlaceholder}
             inputMode="decimal"
             aria-label="Vote weight"
           />
           <div className="mt-1 text-xs text-ink-500">
-            {spec.weightFn === "lpBalances" ? "Weight rail: DAC lpBalances(address)." : "Weight rail: votingPower(address)."}
+            {spec.weightFn === "lpBalances"
+              ? "Weight rail: DAC lpBalances(address) — requires membership and a current-epoch claim."
+              : "Weight rail: votingPower(address)."}
             {dao === "dac" && address && <> Recorded weight for this proposal: <span className="mono text-ink-300">{fmt(cast, 18, 4)}</span>.</>}
           </div>
           {badWeight && (
@@ -537,18 +633,31 @@ function VoteBox({
               Invalid weight: enter a decimal amount (max 18 decimals) or leave it blank to use your full balance.
             </p>
           )}
+          {overWeight && effectivePower !== undefined && (
+            <p className="mt-1 text-xs text-amber-300">
+              Weight exceeds your available voting weight of {fmt(effectivePower, 18, 4)}{isDac ? " LP" : ""}.
+            </p>
+          )}
         </div>
       )}
       <button
         className="btn btn-violet mt-3 w-full"
-        disabled={!address || action.isPending || (weighted && (weightWei === undefined || weightWei <= 0n))}
+        disabled={
+          !address || action.isPending ||
+          (weighted && (
+            weightWei === undefined || weightWei <= 0n || effectivePower === undefined || overWeight ||
+            (isDac && !dacEligible)
+          ))
+        }
         onClick={() => {
           const id = BigInt(proposalId || "0");
           const direction = spec.boolDirection ? support : support ? 1n : 0n;
           // Never encode a malformed weight as 0 or as the full balance: the
           // button is disabled, and this guard keeps the raw args undefined.
           const args = weighted
-            ? weightWei === undefined ? undefined : [id, direction, weightWei]
+            ? weightWei === undefined || effectivePower === undefined || (isDac && !dacEligible)
+              ? undefined
+              : [id, direction, weightWei]
             : [id, direction];
           if (!args) return;
           if (recovered && !confirmRecoveredWrite(dao, spec.fn, args)) return;
@@ -1055,17 +1164,66 @@ function MemberStateReads({ dao }: { dao: ContractKey }) {
 
 function DacLpRail() {
   const { address } = useAccount();
-  const { data } = useRead<bigint>("dac", "lpBalances", [address ?? DUMMY]);
+  const who = address ?? DUMMY;
+  const { data } = useReadMany(
+    "dac",
+    [
+      { fn: "lpBalances", args: [who] },
+      { fn: "isMember", args: [who] },
+      { fn: "lastClaimEpoch", args: [who] },
+      { fn: "currentEpoch" },
+    ],
+    { enabled: !!address, refetchInterval: 15_000 },
+  );
+  const lp = typeof data?.lpBalances === "bigint" ? data.lpBalances : undefined;
+  const isMember = typeof data?.isMember === "boolean" ? data.isMember : undefined;
+  const lastClaim = typeof data?.lastClaimEpoch === "bigint" ? data.lastClaimEpoch : undefined;
+  const epoch = typeof data?.currentEpoch === "bigint" ? data.currentEpoch : undefined;
+  const eligible = isMember === true && epoch !== undefined && lastClaim !== undefined && lastClaim >= epoch;
+  const stateKnown =
+    !!address && lp !== undefined && isMember !== undefined && epoch !== undefined && lastClaim !== undefined;
+  const spendable = stateKnown ? (eligible ? lp : 0n) : undefined;
   return (
     <div className="mt-4 rounded-xl border border-fuchsia-500/20 bg-fuchsia-500/5 p-3">
       <div className="mb-3 flex items-center justify-between gap-3">
         <TokenPair size={36} linked />
-        <span className="text-xs text-ink-400">OBS joined with DAC LP — the monthly voting rail</span>
+        <span className="text-xs text-ink-400">DAC LP — the monthly voting rail</span>
       </div>
-      <Row k="Your DAC LP rail" v={address ? fmt(data, 18, 4) : "Connect a wallet"} />
+      <Row k="Your LP balance" v={address ? fmt(lp, 18, 4) : "Connect a wallet"} />
+      <Row
+        k="Membership"
+        v={
+          !address
+            ? "Connect a wallet"
+            : isMember === undefined
+              ? "Checking…"
+              : isMember
+                ? "Member"
+                : "Not a member"
+        }
+      />
+      <Row
+        k="Epoch / last claim"
+        v={
+          !address
+            ? "Connect a wallet"
+            : epoch !== undefined
+              ? `${epoch.toString()} / ${lastClaim !== undefined ? lastClaim.toString() : "—"}`
+              : "—"
+        }
+      />
+      <Row
+        k="Spendable voting weight"
+        v={!address ? "Connect a wallet" : spendable !== undefined ? `${fmt(spendable, 18, 4)} LP` : "Checking…"}
+      />
+      <p className="mt-2 text-xs leading-5 text-ink-500">
+        Membership and LP come from <span className="mono">joinDAO()</span> and the monthly epoch claim, not from
+        depositing OBS into the vault. Voting deducts from <span className="mono">lpBalances</span> and requires a
+        claim in the current epoch.
+      </p>
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <Link href="/lp" className="btn btn-violet btn-sm">LP dashboard</Link>
-        <span className="text-xs text-ink-500">Shared monthly voting balance across the ecosystem.</span>
+        <span className="text-xs text-ink-500">Join, claim, and vote on the LP rail.</span>
       </div>
     </div>
   );
@@ -1296,6 +1454,12 @@ function ActionPanel({ dao }: { dao: ContractKey }) {
                   <div className="text-sm font-semibold">Deposit into vault</div>
                   <div className="mt-1 text-xs text-ink-400">
                     {depositFn === "contributeDAI" ? "DAI contribution" : "OBS contribution"} · approve the token first.
+                    {dao === "dac" && (
+                      <span className="mt-1 block text-amber-200/80">
+                        Deposits fund the DAC vault only — they do not grant membership, LP, or voting weight. Use
+                        Join DAO and the monthly LP claim on the LP dashboard.
+                      </span>
+                    )}
                   </div>
                   <div className="mt-3 flex gap-2">
                     <input
@@ -1402,7 +1566,12 @@ export function DaoConsole({ dao }: { dao: ContractKey }) {
           <SectionTitle>Voting context</SectionTitle>
           {dao === "dac" ? (
             <>
-              <p className="text-sm leading-6 text-ink-300">DAC LP is the shared monthly voting asset. Your balance is read directly from the DAC DAO contract.</p>
+              <p className="text-sm leading-6 text-ink-300">
+                DAC LP is the monthly voting asset, granted by <span className="mono">joinDAO()</span> and the
+                once-per-epoch claim (100 LP each epoch, reset on claim). OBS deposits into the DAC vault fund the
+                treasury only and do not grant LP or voting weight. Voting spends <span className="mono">lpBalances</span>{" "}
+                and requires membership plus a current-epoch claim.
+              </p>
               <div className="mt-4 flex gap-2"><Link href="/lp" className="btn btn-violet btn-sm">Open LP dashboard</Link></div>
             </>
           ) : (

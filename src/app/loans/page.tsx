@@ -2,12 +2,10 @@
 
 import { useState } from "react";
 import {
-  decodeErrorResult,
   encodeFunctionData,
   formatUnits,
   parseAbi,
   parseUnits,
-  type Hex,
 } from "viem";
 import { usePublicClient } from "wagmi";
 import { useHydratedAccount as useAccount } from "@/lib/use-hydrated-account";
@@ -24,6 +22,7 @@ import {
 } from "@/components/ui";
 import { ObsTokenImage } from "@/components/token-images";
 import { CONTRACTS } from "@/lib/contracts";
+import { decodeContractError, revertDataOf } from "@/lib/abi-utils";
 import { useAction, useRead, useReadMany } from "@/lib/hooks";
 import { fmt, normalizeAmountInput, pct, shortAddr } from "@/lib/format";
 import { erc20Abi } from "@/lib/external";
@@ -64,43 +63,22 @@ const invalidAmount = (v: string) => {
   }
 };
 
-/** Errors previewLoanGates can revert with (recovered from the deployed bytecode). */
-const loanGateErrorAbi = parseAbi([
-  "error InsufficientLiquidity(uint256 required, uint256 available)",
-  "error LtvExceeded(uint256 maxBps, uint256 actualBps)",
-  "error UtilizationTooHigh(uint256 resultingBps, uint256 maxBps)",
-  "error TopTierLocked(string reason)",
-  "error PqcRequired()",
-  "error NoLoan()",
-]);
-
-/** viem keeps the raw revert data on the RPC error, several causes down. */
-const revertDataOf = (err?: Error | null): Hex | undefined => {
-  let cur: unknown = err;
-  for (let depth = 0; depth < 6 && cur; depth++) {
-    const data = (cur as { data?: unknown }).data;
-    if (typeof data === "string" && data.startsWith("0x")) return data as Hex;
-    cur = (cur as { cause?: unknown }).cause;
-  }
-  return undefined;
-};
-
+/**
+ * Decode previewLoanGates reverts using the recovered loan error table: the
+ * deployed contract has named errors such as InsufficientLiquidity,
+ * LtvExceeded, UtilizationTooHigh, TopTierLocked, PqcRequired and NoLoan.
+ */
 const describeGateError = (err?: Error | null): string => {
   const data = revertDataOf(err);
   if (!data) return err?.message?.split("\n")[0] ?? "preview unavailable";
-  try {
-    const decoded = decodeErrorResult({ abi: loanGateErrorAbi, data });
-    const args = (decoded.args ?? [])
-      .map((a) => (typeof a === "bigint" ? a.toString() : String(a)))
-      .join(", ");
-    return args ? `${decoded.errorName}(${args})` : decoded.errorName;
-  } catch {
-    return `reverted (${data.slice(0, 10)})`;
-  }
+  return decodeContractError("loan", data) ?? `reverted (${data.slice(0, 10)})`;
 };
 
 const dateOf = (secs?: bigint) =>
   secs && secs > 0n ? new Date(Number(secs) * 1000).toLocaleDateString() : "—";
+
+const dateTimeOf = (secs?: bigint) =>
+  secs && secs > 0n ? new Date(Number(secs) * 1000).toLocaleString() : "—";
 
 const TERM_LABELS = ["30 days", "90 days", "1 year", "10 years"] as const;
 
@@ -200,8 +178,21 @@ function useLoanSigner() {
   };
 }
 
-/** OBS approval button: approves `amountWei` of OBS to the loan contract. */
-function ApproveObs({ amountWei, disabled }: { amountWei: bigint; disabled?: boolean }) {
+/** OBS approval button: approves enough OBS to cover an action's spend. */
+function ApproveObs({
+  amountWei,
+  approveWei,
+  requiredWei,
+  disabled,
+}: {
+  /** Amount the action will pull (also the default allowance target / balance requirement). */
+  amountWei: bigint;
+  /** Allowance target when it should include a buffer (capped at the wallet balance). */
+  approveWei?: bigint;
+  /** Minimum balance needed for the action; defaults to amountWei. */
+  requiredWei?: bigint;
+  disabled?: boolean;
+}) {
   const { address } = useAccount();
   const approve = useAction();
   const { data: allowance } = useRead<bigint>("obs", "allowance", [
@@ -212,10 +203,15 @@ function ApproveObs({ amountWei, disabled }: { amountWei: bigint; disabled?: boo
     enabled: !!address,
   });
   const balance = typeof balanceData === "bigint" ? balanceData : undefined;
-  // Never approve more than the wallet holds; the button is disabled instead
-  // of asking the user to sign an approval the token would reject anyway.
-  const overBalance = balance !== undefined && amountWei > balance;
-  const approved = !!allowance && allowance >= amountWei && amountWei > 0n;
+  const required = requiredWei ?? amountWei;
+  const desiredAllowance = approveWei ?? amountWei;
+  // Approve at most what the wallet holds, but never less than the action
+  // needs (`required`) while the balance check passes. Any buffer is only an
+  // allowance; the contract pulls just the actual amount due.
+  const approveTarget =
+    balance !== undefined && desiredAllowance > balance ? balance : desiredAllowance;
+  const overBalance = balance !== undefined && required > balance;
+  const approved = !!allowance && approveTarget > 0n && allowance >= approveTarget;
   return (
     <>
       <button
@@ -223,6 +219,7 @@ function ApproveObs({ amountWei, disabled }: { amountWei: bigint; disabled?: boo
         disabled={
           disabled ||
           !amountWei ||
+          approveTarget <= 0n ||
           approved ||
           approve.isPending ||
           !address ||
@@ -237,7 +234,7 @@ function ApproveObs({ amountWei, disabled }: { amountWei: bigint; disabled?: boo
             data: encodeFunctionData({
               abi: erc20Abi,
               functionName: "approve",
-              args: [LOAN, balance !== undefined && amountWei > balance ? balance : amountWei],
+              args: [LOAN, approveTarget],
             }),
           })
         }
@@ -246,7 +243,7 @@ function ApproveObs({ amountWei, disabled }: { amountWei: bigint; disabled?: boo
       </button>
       {overBalance && (
         <p className="mt-1 text-xs text-amber-300">
-          Approve amount exceeds your OBS balance ({fmt(balance, 18, 4)} OBS).
+          This action needs {fmt(required, 18, 4)} OBS but your wallet holds {fmt(balance, 18, 4)} OBS.
         </p>
       )}
       <ActionBanner {...approve} onReset={approve.reset} successText="OBS allowance updated" />
@@ -582,9 +579,9 @@ function BorrowPanel() {
     <Card>
       <SectionTitle right={<span className="chip chip-violet">borrow · over-collateralised</span>}>Take a loan</SectionTitle>
       <p className="mb-4 text-sm leading-6 text-ink-400">
-        Lock OBS as collateral and borrow against your credit-score LTV ceiling. Your rate is
-        read live from the contract for your score and term. Genesis score is 500; it rises
-        with full repayments.
+        Lock OBS as collateral and borrow against your credit-score LTV ceiling. Choose a 30-day,
+        90-day, 1-year, or 10-year term; your rate is read live from the contract for your score
+        and selected term. Genesis score is 500; it rises with full repayments.
       </p>
       <div className="space-y-3">
         <div className="grid gap-3 sm:grid-cols-2">
@@ -593,7 +590,7 @@ function BorrowPanel() {
         </div>
         {badAmount && <p className="text-xs text-red-300">invalid amount</p>}
         {badCollateral && <p className="text-xs text-red-300">invalid collateral amount</p>}
-        <Field label="Term" hint={termSecs ? `locks collateral for ${Number(termSecs as bigint) / 86400} days` : undefined}>
+        <Field label="Loan term" hint={termSecs ? `collateral is locked for ${Number(termSecs as bigint) / 86400} days` : "selectable maturity"}>
           <select className="input" value={term} onChange={(e) => setTerm(Number(e.target.value))}>
             {TERM_LABELS.map((label, i) => (
               <option key={label} value={i}>
@@ -651,7 +648,7 @@ function BorrowPanel() {
           disabled={
             !enrolled || !amt || !coll || busy || action.isPending ||
             badAmount || badCollateral ||
-            eligBlocked || (maxAmt !== undefined && amt > maxAmt)
+            eligBlocked || !!gatesError || (maxAmt !== undefined && amt > maxAmt)
           }
           onClick={() => void borrow()}
         >
@@ -687,14 +684,25 @@ function RepayPanel() {
 
   const { data: debt, isError: debtError } = useRead<unknown>("loan", "debtOf", [address ?? LOAN], {
     enabled: !!address,
+    refetchInterval: 10_000,
   });
   const debtTuple = Array.isArray(debt) ? (debt as [bigint, bigint]) : undefined;
   const [owedPrincipal, owedInterest] = debtTuple ?? [undefined, undefined];
-  const principalOver = owedPrincipal !== undefined && pWei > owedPrincipal;
-  const interestOver = owedInterest !== undefined && iWei > owedInterest;
+  const debtLoaded = owedPrincipal !== undefined && owedInterest !== undefined;
+  const principalOver = debtLoaded && pWei > owedPrincipal;
+  const interestOver = debtLoaded && iWei > owedInterest;
+
+  // Verified on an Arbitrum One fork: repay(principal) automatically accrues
+  // interest, then pulls `principal + all accrued interest` from the borrower.
+  // payInterest(amount) pulls only the entered interest amount.
+  const repayTotal = pWei > 0n && owedInterest !== undefined ? pWei + owedInterest : 0n;
+  // Allowance includes a 1% buffer (plus dust) for interest that ticks up
+  // between approval and execution. Only repayTotal is ever transferred, and
+  // ApproveObs caps the approval at the wallet balance.
+  const repayAllowance = repayTotal > 0n ? repayTotal + repayTotal / 100n + 10n ** 12n : 0n;
 
   const doRepay = async () => {
-    if (!pWei || busy) return;
+    if (!pWei || !debtLoaded || busy) return;
     setBusy(true);
     try {
       const { nextPkHash, sig } = await signer("repay", pWei, 0n);
@@ -707,7 +715,7 @@ function RepayPanel() {
   };
 
   const doPayInterest = async () => {
-    if (!iWei || busy) return;
+    if (!iWei || !debtLoaded || busy) return;
     setBusy(true);
     try {
       const { nextPkHash, sig } = await signer("payInterest", iWei, 0n);
@@ -724,8 +732,9 @@ function RepayPanel() {
       <SectionTitle right={<span className="chip chip-ok">repay</span>}>Repay principal &amp; interest</SectionTitle>
       <div className="space-y-4">
         <div className="rounded-xl border border-ink-800 bg-ink-950/40 p-3">
-          <Row k="Principal owed" v={address ? `${fmt(owedPrincipal, 18, 4)} OBS` : "Connect a wallet"} />
-          <Row k="Interest owed" v={address ? `${fmt(owedInterest, 18, 4)} OBS` : "Connect a wallet"} />
+          <Row k="Principal owed (live)" v={address ? `${fmt(owedPrincipal, 18, 4)} OBS` : "Connect a wallet"} />
+          <Row k="Interest owed (live)" v={address ? `${fmt(owedInterest, 18, 4)} OBS` : "Connect a wallet"} />
+          {debtError && <p className="mt-2 text-xs text-red-300">Could not read your debt.</p>}
         </div>
         <div className="space-y-2">
           <AmountInput label="Principal to repay" value={principal} onChange={setPrincipal} />
@@ -740,10 +749,28 @@ function RepayPanel() {
               Exceeds the principal owed ({fmt(owedPrincipal, 18, 4)} OBS).
             </p>
           )}
-          {debtError && <p className="text-xs text-red-300">Could not read your debt.</p>}
           {!enrolled && <p className="text-xs text-amber-300">Enroll in PQC before repaying.</p>}
-          <ApproveObs amountWei={pWei} disabled={!enrolled} />
-          <button className="btn btn-primary w-full" disabled={!enrolled || !pWei || badPrincipal || principalOver || busy || repayAction.isPending} onClick={() => void doRepay()}>
+          <ApproveObs
+            amountWei={repayTotal}
+            requiredWei={repayTotal}
+            approveWei={repayAllowance}
+            disabled={!enrolled || !debtLoaded || badPrincipal || principalOver}
+          />
+          {debtLoaded && pWei > 0n && !principalOver && (
+            <p className="text-xs leading-5 text-ink-500">
+              Repaying transfers {fmt(pWei, 18, 4)} OBS principal + {fmt(owedInterest, 18, 4)} OBS accrued interest ={" "}
+              <span className="text-ink-300">{fmt(repayTotal, 18, 4)} OBS total</span>. Interest accrues
+              continuously, so the final amount may be slightly higher at execution time. The approval includes
+              a 1% buffer for that drift; only principal + accrued interest is pulled.
+            </p>
+          )}
+          <button
+            className="btn btn-primary w-full"
+            disabled={
+              !enrolled || !debtLoaded || !pWei || badPrincipal || principalOver || busy || repayAction.isPending
+            }
+            onClick={() => void doRepay()}
+          >
             {busy || repayAction.isPending ? "Repaying…" : "Repay principal"}
           </button>
           {signError && <p className="mt-2 text-xs text-red-300">Signing failed: {signError}</p>}
@@ -763,15 +790,26 @@ function RepayPanel() {
             </p>
           )}
           {!enrolled && <p className="text-xs text-amber-300">Enroll in PQC before paying interest.</p>}
-          <ApproveObs amountWei={iWei} disabled={!enrolled} />
-          <button className="btn btn-ghost w-full" disabled={!enrolled || !iWei || badInterest || interestOver || busy || interestAction.isPending} onClick={() => void doPayInterest()}>
+          <ApproveObs
+            amountWei={iWei}
+            disabled={!enrolled || !debtLoaded || badInterest || interestOver}
+          />
+          <button
+            className="btn btn-ghost w-full"
+            disabled={
+              !enrolled || !debtLoaded || !iWei || badInterest || interestOver || busy || interestAction.isPending
+            }
+            onClick={() => void doPayInterest()}
+          >
             {busy || interestAction.isPending ? "Paying…" : "Pay interest"}
           </button>
           <ActionBanner {...interestAction} onReset={interestAction.reset} successText="Interest paid" />
         </div>
         <p className="text-xs leading-5 text-ink-500">
-          Fully repaying a loan earns credit score. Interest accrues over time — use
-          “Accrue interest” in Risk tools if the on-chain figure looks stale.
+          Interest accrues continuously; the debt figures above are read live from{" "}
+          <span className="mono">debtOf(address)</span> and refresh automatically. Repay and pay-interest
+          automatically accrue before updating the loan, so no manual accrue step is required. Repaying principal
+          releases collateral proportionally; full repayment closes the loan and earns credit score.
         </p>
       </div>
     </Card>
@@ -797,12 +835,12 @@ function PositionCard() {
     ],
     // Every read here is "your" position: without a wallet the placeholder
     // address would be shown as the visitor's.
-    { enabled: !!address },
+    { enabled: !!address, refetchInterval: 15_000 },
   );
   const debt = Array.isArray(data?.debtOf) ? (data.debtOf as [bigint, bigint]) : undefined;
   const loan = Array.isArray(data?.loans) ? (data.loans as unknown[]) : undefined;
   const liq = Array.isArray(data?.isLiquidatable) ? (data.isLiquidatable as [boolean, string]) : undefined;
-  const hasLoan = loan ? (loan[0] as bigint) > 0n || (loan[9] as bigint) > 0n : false;
+  const hasLoan = loan ? (loan[0] as bigint) > 0n || loan[9] === true : false;
   return (
     <Card>
       <SectionTitle right={<span className="chip">your position</span>}>Your position</SectionTitle>
@@ -816,10 +854,12 @@ function PositionCard() {
           <Row k="LTV ceiling" v={pct(data?.scoreLtvCeiling as bigint)} />
           <Row k="Staking shares" v={`${fmt(data?.shares as bigint, 18, 4)} SH`} />
           <Row k="Staked assets" v={`${fmt(data?.balanceOfAssets as bigint, 18, 4)} OBS`} />
-          <Row k="Debt (principal + interest)" v={debt ? `${fmt(debt[0], 18, 4)} + ${fmt(debt[1], 18, 4)} OBS` : "—"} />
+          <Row k="Debt (live principal + interest)" v={debt ? `${fmt(debt[0], 18, 4)} + ${fmt(debt[1], 18, 4)} OBS` : "—"} />
           {hasLoan && loan && (
             <>
               <Row k="Collateral locked" v={`${fmt(loan[1] as bigint, 18, 4)} OBS`} />
+              <Row k="Stored interest accrued" v={`${fmt(loan[2] as bigint, 18, 4)} OBS`} />
+              <Row k="Last accrual" v={dateTimeOf(loan[3] as bigint)} />
               <Row k="Loan rate" v={`${pct(loan[6] as bigint)} / year`} />
               <Row k="Origination LTV" v={pct(loan[7] as bigint)} />
               <Row k="Maturity" v={dateOf(loan[5] as bigint)} />
@@ -829,7 +869,7 @@ function PositionCard() {
           )}
           <Row
             k="Liquidatable"
-            v={liq ? (liq[0] ? <span className="text-red-300">Yes — {liq[1]}</span> : <span className="text-emerald-300">No</span>) : "—"}
+            v={liq ? (liq[0] ? <span className="text-red-300">Yes — {liq[1]}</span> : <span className="text-emerald-300">No — {liq[1]}</span>) : "—"}
           />
           {positionError && (
             <p className="mt-2 text-xs text-red-300">
@@ -854,6 +894,8 @@ function RiskCard() {
     { fn: "MAX_ANNUAL_RATE_BPS" },
     { fn: "MAX_UTILIZATION_BPS" },
     { fn: "GRACE_PERIOD" },
+    { fn: "LIQUIDATION_BOUNTY_BPS" },
+    { fn: "LIQUIDATION_HEADROOM_BPS" },
     { fn: "solvency" },
   ]);
   const solv = Array.isArray(data?.solvency) ? (data.solvency as bigint[]) : undefined;
@@ -868,6 +910,8 @@ function RiskCard() {
       <Row k="Rate floor / ceiling" v={`${pct(data?.MIN_ANNUAL_RATE_BPS as bigint)} – ${pct(data?.MAX_ANNUAL_RATE_BPS as bigint)}`} />
       <Row k="Max utilization" v={pct(data?.MAX_UTILIZATION_BPS as bigint)} />
       <Row k="Grace period" v={data?.GRACE_PERIOD ? `${Number(data.GRACE_PERIOD as bigint) / 86400}d` : "—"} />
+      <Row k="Liquidation bounty" v={pct(data?.LIQUIDATION_BOUNTY_BPS as bigint)} />
+      <Row k="Liquidation headroom" v={pct(data?.LIQUIDATION_HEADROOM_BPS as bigint)} />
       {solv && (
         <>
           <Row k="Solvency · cash" v={`${fmt(solv[0], 18, 4)} OBS`} />
@@ -876,6 +920,12 @@ function RiskCard() {
           <Row k="Solvency · lent out" v={`${fmt(solv[3], 18, 4)} OBS`} />
         </>
       )}
+      <p className="mt-3 text-xs leading-5 text-ink-500">
+        Interest accrues continuously on open loans; <span className="mono">debtOf(address)</span> includes
+        unaccrued interest and updates live. Borrowers get a 7-day grace period after maturity. Liquidations are
+        permissionless for unhealthy loans or past-maturity defaults: the liquidator earns a 5% bounty from seized
+        collateral, and any surplus collateral is returned to the borrower.
+      </p>
       {error && (
         <p className="mt-2 text-xs text-red-300">
           Could not read pool risk state: {error.message.split("\n")[0]}
@@ -888,17 +938,39 @@ function RiskCard() {
 function MarketOps() {
   const { address } = useAccount();
   const [target, setTarget] = useState("");
-  const action = useAction();
+  const accrueAction = useAction();
+  const liquidateAction = useAction();
   const valid = /^0x[0-9a-fA-F]{40}$/.test(target);
   // A non-empty but invalid target must NOT fall back to your wallet:
   // "Liquidate account" would otherwise liquidate yourself.
   const who = valid ? target : target ? undefined : address;
+  const probe = who ?? LOAN;
+
+  const { data: status, error: statusError } = useReadMany(
+    "loan",
+    [
+      { fn: "isLiquidatable", args: [probe] },
+      { fn: "debtOf", args: [probe] },
+    ],
+    { enabled: !!who, refetchInterval: 15_000 },
+  );
+  const liq = Array.isArray(status?.isLiquidatable)
+    ? (status.isLiquidatable as [boolean, string])
+    : undefined;
+  const debt = Array.isArray(status?.debtOf)
+    ? (status.debtOf as [bigint, bigint])
+    : undefined;
+  const noLoan = liq?.[1] === "no-loan";
+
   return (
     <Card>
       <SectionTitle right={<span className="chip">permissionless</span>}>Risk tools</SectionTitle>
       <p className="text-sm leading-6 text-ink-400">
-        Accrue interest for any account, or liquidate an account that fails its live LTV
-        requirement (the liquidator bounty is paid by the contract).
+        Interest accrues continuously and <span className="mono">debtOf(address)</span> is already live. Repay,
+        pay-interest and liquidation automatically accrue first; <span className="mono">accrue(address)</span> is an
+        optional permissionless bookkeeping sync that updates stored accrual and pool/reserve totals. Liquidate an
+        account that fails its live health check; the 5% liquidator bounty comes from its collateral and any surplus
+        is returned to the borrower.
       </p>
       <div className="mt-4 space-y-3">
         <Field label="Account" hint="defaults to your wallet">
@@ -907,24 +979,74 @@ function MarketOps() {
         {target && !valid && (
           <p className="text-xs text-red-300">That is not a valid address (0x + 40 hex chars) — actions are disabled.</p>
         )}
+        {who && (
+          <div className="rounded-xl border border-ink-800 bg-ink-950/40 p-3">
+            <Row k="Target" v={<span className="mono text-xs">{who}</span>} />
+            <Row
+              k="Debt (live principal + interest)"
+              v={debt ? `${fmt(debt[0], 18, 4)} + ${fmt(debt[1], 18, 4)} OBS` : statusError ? "—" : "checking…"}
+            />
+            <Row
+              k="Liquidatable"
+              v={
+                liq ? (
+                  liq[0] ? (
+                    <span className="text-red-300">Yes — {liq[1]}</span>
+                  ) : (
+                    <span className="text-emerald-300">No — {liq[1]}</span>
+                  )
+                ) : statusError ? (
+                  <span className="text-amber-300">Status unavailable</span>
+                ) : (
+                  "checking…"
+                )
+              }
+            />
+            {statusError && (
+              <p className="mt-2 text-xs text-red-300">
+                Could not read target status: {statusError.message.split("\n")[0]}
+              </p>
+            )}
+          </div>
+        )}
         <div className="grid gap-2 sm:grid-cols-2">
-          <button className="btn btn-ghost" disabled={!who || action.isPending} onClick={() => void action.write({ contract: "loan", fn: "accrue", args: [who] })}>
-            Accrue interest
+          <button
+            className="btn btn-ghost"
+            disabled={!who || noLoan || accrueAction.isPending}
+            onClick={() => void accrueAction.write({ contract: "loan", fn: "accrue", args: [who] })}
+          >
+            {accrueAction.isPending ? "Syncing…" : "Sync interest (optional)"}
           </button>
           <button
             className="btn btn-danger"
-            disabled={!who || action.isPending}
+            disabled={!who || liquidateAction.isPending || !liq?.[0]}
             onClick={() => {
-              if (!who) return;
-              if (!window.confirm(`Liquidate account ${who}?\n\nThis is irreversible and pays the liquidation bounty from that account's collateral. Double-check the address.`)) return;
-              void action.write({ contract: "loan", fn: "liquidate", args: [who] });
+              if (!who || !liq?.[0]) return;
+              if (
+                !window.confirm(
+                  `Liquidate account ${who}?\n\nReason: ${liq[1]}\n\nThis is irreversible. The liquidator earns a 5% bounty from seized collateral; any surplus collateral is returned to the borrower. Double-check the address.`,
+                )
+              ) {
+                return;
+              }
+              void liquidateAction.write({ contract: "loan", fn: "liquidate", args: [who] });
             }}
           >
-            Liquidate account
+            {liquidateAction.isPending ? "Liquidating…" : "Liquidate account"}
           </button>
         </div>
+        {who && !noLoan && liq && !liq[0] && (
+          <p className="text-xs text-ink-500">
+            Liquidation is disabled while the account is healthy ({liq[1]}). A loan becomes liquidatable when it is
+            undercollateralized or remains unpaid past maturity plus the 7-day grace period.
+          </p>
+        )}
+        {noLoan && (
+          <p className="text-xs text-amber-300">No open loan for this account — there is nothing to accrue or liquidate.</p>
+        )}
       </div>
-      <ActionBanner {...action} onReset={action.reset} />
+      <ActionBanner {...accrueAction} onReset={accrueAction.reset} successText="Stored accrual synced" />
+      <ActionBanner {...liquidateAction} onReset={liquidateAction.reset} successText="Liquidation executed" />
     </Card>
   );
 }
