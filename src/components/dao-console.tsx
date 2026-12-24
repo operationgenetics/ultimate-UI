@@ -369,7 +369,7 @@ const PROPOSE_FALLBACK: Partial<Record<ContractKey, string>> = {
 };
 
 const JOIN_NOTES: Partial<Record<ContractKey, string>> = {
-  bee: "To join Bee DAO: hold at least 50 OBS voting power. There is no joinDAO() transaction in the recovered ABI — eligibility is automatic once your wallet holds >= 50 OBS voting power (PROPOSAL_THRESHOLD).",
+  bee: "Normal join: press Join DAO to call joinDAO() on-chain (open join, grants no LP weight). No ETH value required.",
   ant: "To join Ant DAO: contribute DAI each epoch. There is no joinDAO() transaction in the recovered ABI — use contributeDAI(amount) to join/contribute for the epoch.",
   corral: "Normal join: press Join DAO to call joinDAO() on-chain (open join, grants 100 monthly LP). No ETH value required.",
   grow: "Normal join: press Join DAO to call joinDAO() on-chain (open join, grants 100 voting weight).",
@@ -1205,20 +1205,15 @@ function JoinCard({ dao }: { dao: ContractKey }) {
           <div className="flex flex-col gap-2">
             <button
               className="btn btn-primary min-h-12 min-w-56 px-7"
-              disabled={beeReads.isLoading || !!beeEligible}
+              disabled={beeReads.isLoading || isMember}
               aria-busy={beeReads.isLoading}
-              onClick={() => {
-                void beeReads.refetch?.();
-                void refetchMember();
-                void refetchAltMember();
-              }}
+              onClick={() => void joinAction.write({ contract: "bee", fn: "joinDAO" })}
             >
-              {beeReads.isLoading ? "Checking…" : beeEligible ? "You are a member" : "Join DAO (check eligibility)"}
+              {beeReads.isLoading ? "Joining…" : isMember ? "You are a member" : "Join DAO"}
             </button>
-            {!beeEligible ? <Link href="/token" className="btn btn-ghost btn-sm text-center">Get OBS to qualify</Link> : null}
-            {!beeEligible && address && !beeReads.isLoading ? (
-              <p className="text-[11px] text-amber-200/90 max-w-[16rem]">No join tx exists on-chain. Hold ≥50 OBS voting power to become a member.</p>
-            ) : null}
+            <p className="text-sm leading-6 text-ink-400">
+              Normal join: press Join DAO to call joinDAO() on-chain and register your wallet as a member. Joining unlocks the proposal form, treasury deposits and monthly votes below.
+            </p>
           </div>
         ) : dao === "ant" ? (
           <button
