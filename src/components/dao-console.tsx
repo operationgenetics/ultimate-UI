@@ -369,13 +369,13 @@ const PROPOSE_FALLBACK: Partial<Record<ContractKey, string>> = {
 };
 
 const JOIN_NOTES: Partial<Record<ContractKey, string>> = {
-  bee: "Join via voting power (≥50 OBS). The recovered ABI does not contain joinDAO; members join by holding ≥50 OBS voting power.",
-  ant: "Join by contributing DAI each epoch. The recovered ABI does not contain joinDAO; members join by contributing DAI per epoch.",
-  corral: "Open join; grants 100 monthly LP. The bytecode rejects ETH value transfers.",
-  grow: "Open join; grants 100 voting weight.",
-  dac: "Open join; grants 100 LP. The bytecode rejects ETH value transfers.",
-  forest: "Open join; registers the member but grants no LP weight. The bytecode rejects ETH value transfers.",
-  iskon: "Open join on this deployment: joinDAO() registers the member directly (sponsor-approval entry points are not in this bytecode).",
+  bee: "To join Bee DAO: hold at least 50 OBS voting power. There is no joinDAO() transaction in the recovered ABI — eligibility is automatic once your wallet holds >= 50 OBS voting power (PROPOSAL_THRESHOLD).",
+  ant: "To join Ant DAO: contribute DAI each epoch. There is no joinDAO() transaction in the recovered ABI — use contributeDAI(amount) to join/contribute for the epoch.",
+  corral: "Normal join: press Join DAO to call joinDAO() on-chain (open join, grants 100 monthly LP). No ETH value required.",
+  grow: "Normal join: press Join DAO to call joinDAO() on-chain (open join, grants 100 voting weight).",
+  dac: "Normal join: press Join DAO to call joinDAO() on-chain (open join, grants 100 LP). No ETH value required.",
+  forest: "Normal join: press Join DAO to call joinDAO() on-chain (registers member; grants no LP weight). No ETH value required.",
+  iskon: "Normal join: press Join DAO to call joinDAO() on-chain (open join on this deployment).",
 };
 
 function VoteBox({
@@ -1072,40 +1072,65 @@ function DacLpRail() {
  * Membership gate, pinned to the top of the console: joining unlocks the
  * proposal form, deposits and the votes below it, so it must not hide behind
  * a tab. The membership read uses isMember(address) where the ABI declares
- * it, otherwise the members(address) mapping (bee/ant declare neither — that
- * query stays disabled rather than encoding a function the ABI does not have).
+ * it, otherwise the members(address) mapping.
+ *
+ * Special cases (verified on-chain):
+ * - bee: NO joinDAO() in recovered ABI. Membership/eligibility is based on
+ *   holding >= 50 OBS voting power (PROPOSAL_THRESHOLD). We show the requirement
+ *   explicitly and a refresh-eligibility action.
+ * - ant: NO joinDAO() in recovered ABI. Joining is done by contributing DAI each
+ *   epoch via contributeDAI(uint256) (payable). We expose that as the join button.
+ * - corral/grow/iskon/dac/forest: normal joinDAO() button.
  */
 function JoinCard({ dao }: { dao: ContractKey }) {
   const joinAction = useAction();
+  const antJoinAction = useAction();
+  const [antAmount, setAntAmount] = useState("");
   const joinAvailable = hasFn(dao, "joinDAO");
   const { address } = useAccount();
   const abiFns = getContractAbi(dao).abi.filter((i) => i.type === "function").map((i) => i.name);
   const memberFn = abiFns.includes("isMember") ? "isMember" : abiFns.includes("members") ? "members" : undefined;
-  const { data: isMemberData, isLoading: isMemberLoading } = useReadContract({
+  const { data: isMemberData, isLoading: isMemberLoading, refetch: refetchMember } = useReadContract({
     address: address ?? DUMMY,
     abi: getContractAbi(dao).abi,
     functionName: memberFn ?? "isMember",
     // Both entry points are keyed by address (forest's members(uint256) is
     // shadowed by isMember(address)), so the wallet is always the argument.
-    // An empty arg list made members(address) fail to encode, the query errored
-    // out, and the button could never reach "You are a member".
     args: [address ?? DUMMY],
     query: { enabled: !!address && !!memberFn },
   });
+
+  // Bee eligibility: no joinDAO; membership is voting power >= threshold.
+  const beeReads = useReadMany("bee", [{ fn: "getVotingPower", args: [address ?? DUMMY] }, { fn: "PROPOSAL_THRESHOLD" }], { enabled: dao === "bee" && !!address });
+  const beePower = typeof beeReads.data?.getVotingPower === "bigint" ? beeReads.data.getVotingPower : undefined;
+  const beeThreshold = typeof beeReads.data?.PROPOSAL_THRESHOLD === "bigint" ? beeReads.data.PROPOSAL_THRESHOLD : undefined;
+  const beeEligible = typeof beePower === "bigint" && typeof beeThreshold === "bigint" && beePower >= beeThreshold;
+
+  // Ant: contributeDAI is the real join/contribution action.
+  const antAmountWei = (() => {
+    try { return antAmount.trim() ? parseUnits(antAmount, 18) : 0n; } catch { return 0n; }
+  })();
+
   // The label flips to "You are a member" the moment the receipt lands;
   // useAction invalidates every read on success, so the refetched membership
   // keeps it there even after the banner is dismissed.
-  const isMember = isMemberData === true || joinAction.isSuccess;
-  const busy = joinAction.isPending || isMemberLoading;
+  const isMember = isMemberData === true || joinAction.isSuccess || (dao === "bee" && beeEligible);
+  const busy = joinAction.isPending || antJoinAction.isPending || isMemberLoading;
 
   const status = !address ? (
     <span className="chip">wallet not connected</span>
+  ) : dao === "bee" ? (
+    beeReads.isLoading ? <span className="chip">checking eligibility…</span>
+      : beeEligible ? <span className="chip chip-ok">Eligible (voting power ≥ threshold)</span>
+      : <span className="chip chip-warn">not eligible yet</span>
   ) : isMemberLoading ? (
     <span className="chip">checking membership…</span>
   ) : isMember ? (
     <span className="chip chip-ok">You are a member</span>
   ) : joinAvailable ? (
     <span className="chip chip-warn">not a member yet</span>
+  ) : dao === "ant" ? (
+    <span className="chip chip-warn">join by contributing DAI</span>
   ) : (
     <span className="chip chip-warn">no join entry point</span>
   );
@@ -1118,32 +1143,84 @@ function JoinCard({ dao }: { dao: ContractKey }) {
             <h2 className="text-base font-semibold tracking-tight text-ink-100">Join this DAO</h2>
             {status}
           </div>
-          <p className="mt-1.5 max-w-2xl text-sm leading-6 text-ink-300">
-            {joinAvailable
-              ? "Sends the recovered joinDAO() entry point to register your wallet as a member. Joining unlocks the proposal form, treasury deposits and monthly votes below."
-              : JOIN_NOTES[dao] ?? "No membership entry point in the recovered ABI."}
-          </p>
+
+          {dao === "bee" ? (
+            <div className="mt-2 space-y-2">
+              <p className="max-w-2xl text-sm leading-6 text-ink-300">
+                <b className="text-ink-100">How to join Bee DAO:</b> hold at least <b className="text-ink-100">50 OBS</b> voting power. There is no <span className="mono">joinDAO()</span> transaction in the recovered ABI — your eligibility is determined by your on-chain OBS voting power.
+              </p>
+              <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs leading-5 text-ink-300">
+                <div><span className="text-ink-400">Your voting power:</span> <span className="mono text-ink-100">{address ? (typeof beePower === "bigint" ? fmt(beePower, 18, 4) : "—") : "connect a wallet"}</span></div>
+                <div className="mt-1"><span className="text-ink-400">Required threshold:</span> <span className="mono text-ink-100">{typeof beeThreshold === "bigint" ? fmt(beeThreshold, 18, 4) : "50 OBS (default)"}</span></div>
+                <div className="mt-2 text-ink-400">To join: get OBS (swap/stake) until your voting power meets the threshold, then your wallet is eligible for Bee proposals.</div>
+              </div>
+            </div>
+          ) : dao === "ant" ? (
+            <div className="mt-2 space-y-2">
+              <p className="max-w-2xl text-sm leading-6 text-ink-300">
+                <b className="text-ink-100">How to join Ant DAO:</b> contribute DAI each epoch using <span className="mono">contributeDAI(uint256)</span>. There is no <span className="mono">joinDAO()</span> in the recovered ABI — contributing DAI is the join/membership action.
+              </p>
+              <label className="block max-w-sm">
+                <span className="label">DAI amount to contribute (18 decimals)</span>
+                <input className="input mt-1.5" value={antAmount} onChange={(e) => setAntAmount(e.target.value)} placeholder="0.0" inputMode="decimal" />
+              </label>
+            </div>
+          ) : (
+            <div className="mt-1.5 max-w-2xl space-y-2">
+              <p className="text-sm leading-6 text-ink-300">
+                {joinAvailable
+                  ? "Normal join: press the button to call joinDAO() on-chain and register your wallet as a member. Joining unlocks the proposal form, treasury deposits and monthly votes below."
+                  : JOIN_NOTES[dao] ?? "No membership entry point in the recovered ABI."}
+              </p>
+              {joinAvailable && JOIN_NOTES[dao] ? <p className="text-xs leading-5 text-ink-400">{JOIN_NOTES[dao]}</p> : null}
+            </div>
+          )}
         </div>
-        <button
-          className="btn btn-primary min-h-12 min-w-56 px-7"
-          disabled={!joinAvailable || !address || isMember || busy}
-          aria-busy={busy}
-          onClick={() => void joinAction.write({ contract: dao, fn: "joinDAO" })}
-        >
-          {joinAction.isPending
-            ? "Joining…"
-            : isMemberLoading
-              ? "Checking membership…"
-              : isMember
-                ? "You are a member"
-                : !address
-                  ? "Connect wallet to join"
-                  : joinAvailable
-                    ? "Join DAO"
-                    : "Join unavailable"}
-        </button>
+
+        {dao === "bee" ? (
+          <div className="flex flex-col gap-2">
+            <button
+              className="btn btn-primary min-h-12 min-w-56 px-7"
+              disabled={!address || beeReads.isLoading}
+              aria-busy={beeReads.isLoading}
+              onClick={() => { void beeReads.refetch?.(); void refetchMember(); }}
+            >
+              {beeReads.isLoading ? "Checking…" : "Check eligibility"}
+            </button>
+            <Link href="/token" className="btn btn-ghost btn-sm text-center">Get OBS (Token)</Link>
+          </div>
+        ) : dao === "ant" ? (
+          <button
+            className="btn btn-primary min-h-12 min-w-56 px-7"
+            disabled={!address || antJoinAction.isPending || antAmountWei <= 0n}
+            aria-busy={antJoinAction.isPending}
+            onClick={() => void antJoinAction.write({ contract: "ant", fn: "contributeDAI", args: [antAmountWei] })}
+          >
+            {antJoinAction.isPending ? "Contributing…" : !address ? "Connect wallet to join" : "Join / Contribute DAI"}
+          </button>
+        ) : (
+          <button
+            className="btn btn-primary min-h-12 min-w-56 px-7"
+            disabled={!joinAvailable || !address || isMember || busy}
+            aria-busy={busy}
+            onClick={() => void joinAction.write({ contract: dao, fn: "joinDAO" })}
+          >
+            {joinAction.isPending
+              ? "Joining…"
+              : isMemberLoading
+                ? "Checking membership…"
+                : isMember
+                  ? "You are a member"
+                  : !address
+                    ? "Connect wallet to join"
+                    : joinAvailable
+                      ? "Join DAO"
+                      : "Join unavailable"}
+          </button>
+        )}
       </div>
       <ActionBanner {...joinAction} onReset={joinAction.reset} successText="You are a member" />
+      {dao === "ant" ? <ActionBanner {...antJoinAction} onReset={antJoinAction.reset} successText="Contribution submitted (join action)" /> : null}
     </Card>
   );
 }
