@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { useHydratedAccount as useAccount } from "@/lib/use-hydrated-account";
 import { parseUnits } from "viem";
-import { getContractAbi } from "@/lib/abi-utils";
+import { functionSelector, getContractAbi } from "@/lib/abi-utils";
 import { CONTRACTS, apiUrl, type ContractKey } from "@/lib/contracts";
 import { useAction, useRead, useReadMany } from "@/lib/hooks";
 import { useReadContract } from "wagmi";
@@ -294,14 +294,15 @@ function Proposals({ dao }: { dao: ContractKey }) {
 }
 
 /**
- * Vote entry points recovered from bytecode. bee/grow/iskon/forest share
- * 0xc9d27afe(proposalId, direction); corral and DAC share
- * 0xd46a5d7e(proposalId, direction, weight) — corral emits Voted(id, voter,
- * direction, weight) and DAC checks the same three-arg EIP-712 struct hash;
- * ant uses 0x8e3abd59(proposalId, direction). Selectors are kept exact.
+ * Vote entry points. Bee's redeployed ABI exposes named vote(uint256,bool);
+ * grow/iskon/forest share selector 0xc9d27afe(proposalId, direction);
+ * corral and DAC share 0xd46a5d7e(proposalId, direction, weight) — corral
+ * emits Voted(id, voter, direction, weight) and DAC checks the same three-arg
+ * EIP-712 struct hash; ant uses 0x8e3abd59(proposalId, direction). Selectors
+ * are kept exact.
  */
-const VOTE_SPEC: Partial<Record<ContractKey, { fn: string; weightFn?: string }>> = {
-  bee: { fn: "Unresolved_c9d27afe" },
+const VOTE_SPEC: Partial<Record<ContractKey, { fn: string; weightFn?: string; boolDirection?: boolean }>> = {
+  bee: { fn: "vote", boolDirection: true },
   grow: { fn: "Unresolved_c9d27afe" },
   iskon: { fn: "Unresolved_c9d27afe" },
   forest: { fn: "Unresolved_c9d27afe" },
@@ -353,7 +354,7 @@ const DAO_OPS: Partial<Record<ContractKey, DaoOp[]>> = {
  * Argument semantics are positional and NOT verified.
  */
 const PROPOSE_SPEC: Partial<Record<ContractKey, { fn: string; note?: string }>> = {
-  bee: { fn: "Unresolved_9332b48f", note: "Requires ≥50 OBS voting power. The recovered argument layout could not be validated by live simulation; use the console with exact selectors." },
+  bee: { fn: "createOffGridBeeHabitatProposal", note: "Requires ≥50 unexpired LP voting power. The 10-argument signature needs the full habitat parameters; the description-only form will be rejected by simulation." },
   corral: { fn: "Unresolved_7de7cbc1", note: "Members only; burns 50 monthly LP (joining grants 100)." },
   grow: { fn: "Unresolved_35facf78", note: "Members only; burns 50 monthly LP (joining grants 100)." },
   iskon: { fn: "Unresolved_22e2e12d", note: "Members only (needs sponsor approval); burns 50 monthly LP." },
@@ -369,7 +370,7 @@ const PROPOSE_FALLBACK: Partial<Record<ContractKey, string>> = {
 };
 
 const JOIN_NOTES: Partial<Record<ContractKey, string>> = {
-  bee: "Normal join: press Join DAO to call joinDAO() on-chain (open join, grants no LP weight). No ETH value required.",
+  bee: "Normal join: press Join DAO to call joinDAO() on-chain (open join, records membership; grants no LP weight). No ETH value required.",
   ant: "To join Ant DAO: contribute DAI each epoch. There is no joinDAO() transaction in the recovered ABI — use contributeDAI(amount) to join/contribute for the epoch.",
   corral: "Normal join: press Join DAO to call joinDAO() on-chain (open join, grants 100 monthly LP). No ETH value required.",
   grow: "Normal join: press Join DAO to call joinDAO() on-chain (open join, grants 100 voting weight).",
@@ -456,17 +457,20 @@ function VoteBox({
     try { return parseUnits(weight, 18); } catch { return undefined; }
   })();
   const badWeight = weight.trim() !== "" && weightWei === undefined;
-  const selector = `0x${spec.fn.slice(11)}`;
+  const selector = functionSelector(dao, spec.fn);
+  const recovered = spec.fn.startsWith("Unresolved_");
 
   return (
     <div className="rounded-xl border border-ink-800 bg-ink-900/50 p-3">
       <div className="text-sm font-semibold">Cast a monthly vote</div>
       <div className="mt-1 text-xs leading-5 text-ink-400">
-        Recovered selector <span className="mono text-violet-300">{selector}</span>.
+        {recovered ? "Recovered selector" : "Selector"} <span className="mono text-violet-300">{selector}</span>.
         {weighted
           ? " The bytecode expects proposal id + direction + weight and enforces membership/window rules."
           : " The bytecode expects proposal id + direction and enforces membership/window rules."}
-        {" "}Direction is a raw word: {support ? "1" : "0"} is sent for the selected {support ? "For" : "Against"} option. That encoding is inferred from bytecode, not verified source; the confirmation repeats the exact values.
+        {" "}{spec.boolDirection
+          ? `Direction is sent as bool: ${support ? "true" : "false"} for the selected ${support ? "For" : "Against"} option.`
+          : `Direction is a raw word: ${support ? "1" : "0"} is sent for the selected ${support ? "For" : "Against"} option. That encoding is inferred from bytecode, not verified source; the confirmation repeats the exact values.`}
       </div>
       {voted ? (
         <div className="mt-2 text-xs text-emerald-300">
@@ -540,14 +544,14 @@ function VoteBox({
         disabled={!address || action.isPending || (weighted && (weightWei === undefined || weightWei <= 0n))}
         onClick={() => {
           const id = BigInt(proposalId || "0");
-          const direction = support ? 1n : 0n;
+          const direction = spec.boolDirection ? support : support ? 1n : 0n;
           // Never encode a malformed weight as 0 or as the full balance: the
           // button is disabled, and this guard keeps the raw args undefined.
           const args = weighted
             ? weightWei === undefined ? undefined : [id, direction, weightWei]
             : [id, direction];
           if (!args) return;
-          if (!confirmRecoveredWrite(dao, spec.fn, args)) return;
+          if (recovered && !confirmRecoveredWrite(dao, spec.fn, args)) return;
           void action.write({ contract: dao, fn: spec.fn, args });
         }}
       >
@@ -631,9 +635,8 @@ type ProposeArgSpec = { key: string; label: string; kind: "uint" | "uint32" | "a
  * simulation shows the real revert reason if an encoding is wrong.
  */
 const PROPOSE_ARGS: Partial<Record<ContractKey, ProposeArgSpec[]>> = {
-  // bee: no form. Live simulation with the recovered 10-word layout reverts
-  // with empty data for every candidate encoding, so the layout is unverified
-  // (console only).
+  // bee: no advanced form. The ABI exposes the full 10-argument
+  // createOffGridBeeHabitatProposal; use the console for that layout.
   corral: [
     { key: "a0", label: "arg0 (uint256)", kind: "uint", def: "0" },
     { key: "a1", label: "arg1 (uint256)", kind: "uint", def: "6", hint: "must be ≥ 6" },
@@ -1072,14 +1075,15 @@ function DacLpRail() {
  * Membership gate, pinned to the top of the console: joining unlocks the
  * proposal form, deposits and the votes below it, so it must not hide behind
  * a tab. The membership read uses isMember(address) where the ABI declares
- * it, otherwise the members(address) mapping.
+ * it, otherwise the member(address) / members(address) mapping.
  *
  * Special cases (verified on-chain):
- * - bee: NO joinDAO() in recovered ABI. Membership/eligibility is based on
- *   holding >= 50 OBS voting power (PROPOSAL_THRESHOLD). We show the requirement
- *   explicitly and a refresh-eligibility action.
- * - ant: NO joinDAO() in recovered ABI. Joining is done by contributing DAI each
- *   epoch via contributeDAI(uint256) (payable). We expose that as the join button.
+ * - bee: joinDAO() records membership in member(address) (open join, grants
+ *   no LP weight). Proposals separately require >= 50 unexpired LP voting
+ *   power (PROPOSAL_THRESHOLD), shown as informational status.
+ * - ant: NO joinDAO() in recovered ABI. Joining is done by contributing DAI
+ *   each epoch via contributeDAI(uint256) (payable). We expose that as the
+ *   join button.
  * - corral/grow/iskon/dac/forest: normal joinDAO() button.
  */
 function JoinCard({ dao }: { dao: ContractKey }) {
@@ -1089,9 +1093,15 @@ function JoinCard({ dao }: { dao: ContractKey }) {
   const joinAvailable = hasFn(dao, "joinDAO");
   const { address } = useAccount();
   const abiFns = getContractAbi(dao).abi.filter((i) => i.type === "function").map((i) => i.name);
-  const memberFn = abiFns.includes("isMember") ? "isMember" : abiFns.includes("members") ? "members" : undefined;
+  const memberFn = abiFns.includes("isMember")
+    ? "isMember"
+    : abiFns.includes("member")
+      ? "member"
+      : abiFns.includes("members")
+        ? "members"
+        : undefined;
   const altMemberFn = memberFn === "isMember" && abiFns.includes("members") ? "members" : undefined;
-  const { data: isMemberData, isLoading: isMemberLoading, refetch: refetchMember } = useReadContract({
+  const { data: isMemberData, isLoading: isMemberLoading } = useReadContract({
     address: CONTRACTS[dao].address,
     abi: getContractAbi(dao).abi,
     functionName: memberFn ?? "isMember",
@@ -1102,7 +1112,7 @@ function JoinCard({ dao }: { dao: ContractKey }) {
   });
   // Fallback: some contracts expose membership under both names; check the
   // alternate too so a joined wallet is detected automatically.
-  const { data: altMemberData, isLoading: altMemberLoading, refetch: refetchAltMember } = useReadContract({
+  const { data: altMemberData, isLoading: altMemberLoading } = useReadContract({
     address: CONTRACTS[dao].address,
     abi: getContractAbi(dao).abi,
     functionName: (altMemberFn ?? memberFn ?? "isMember") as "isMember",
@@ -1110,7 +1120,8 @@ function JoinCard({ dao }: { dao: ContractKey }) {
     query: { enabled: !!address && !!altMemberFn, staleTime: 10_000 },
   });
 
-  // Bee eligibility: no joinDAO; membership is voting power >= threshold.
+  // Bee eligibility (informational): proposals require unexpired LP voting
+  // power >= PROPOSAL_THRESHOLD. joinDAO() membership is tracked separately.
   const beeReads = useReadMany("bee", [{ fn: "getVotingPower", args: [address ?? DUMMY] }, { fn: "PROPOSAL_THRESHOLD" }], { enabled: dao === "bee" && !!address });
   const beePower = typeof beeReads.data?.getVotingPower === "bigint" ? beeReads.data.getVotingPower : undefined;
   const beeThreshold = typeof beeReads.data?.PROPOSAL_THRESHOLD === "bigint" ? beeReads.data.PROPOSAL_THRESHOLD : undefined;
@@ -1137,15 +1148,11 @@ function JoinCard({ dao }: { dao: ContractKey }) {
     }
     return false;
   };
-  const isMember = memberTruthy(isMemberData) || memberTruthy(altMemberData) || joinAction.isSuccess || (dao === "bee" && beeEligible);
+  const isMember = memberTruthy(isMemberData) || memberTruthy(altMemberData) || joinAction.isSuccess;
   const busy = joinAction.isPending || antJoinAction.isPending || isMemberLoading || altMemberLoading;
 
   const status = !address ? (
     <span className="chip">wallet not connected</span>
-  ) : dao === "bee" ? (
-    beeReads.isLoading ? <span className="chip">checking eligibility…</span>
-      : beeEligible ? <span className="chip chip-ok">Eligible (voting power ≥ threshold)</span>
-      : <span className="chip chip-warn">not eligible yet</span>
   ) : isMemberLoading ? (
     <span className="chip">checking membership…</span>
   ) : isMember ? (
@@ -1170,12 +1177,16 @@ function JoinCard({ dao }: { dao: ContractKey }) {
           {dao === "bee" ? (
             <div className="mt-2 space-y-2">
               <p className="max-w-2xl text-sm leading-6 text-ink-300">
-                <b className="text-ink-100">How to join Bee DAO:</b> hold at least <b className="text-ink-100">50 OBS</b> voting power. There is no <span className="mono">joinDAO()</span> transaction in the recovered ABI — your eligibility is determined by your on-chain OBS voting power.
+                <b className="text-ink-100">How to join Bee DAO:</b> press Join DAO to call <span className="mono">joinDAO()</span> on-chain. Joining is open and records your wallet in the <span className="mono">member(address)</span> mapping; it grants no LP voting weight.
               </p>
               <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs leading-5 text-ink-300">
                 <div><span className="text-ink-400">Your voting power:</span> <span className="mono text-ink-100">{address ? (typeof beePower === "bigint" ? fmt(beePower, 18, 4) : "—") : "connect a wallet"}</span></div>
-                <div className="mt-1"><span className="text-ink-400">Required threshold:</span> <span className="mono text-ink-100">{typeof beeThreshold === "bigint" ? fmt(beeThreshold, 18, 4) : "50 OBS (default)"}</span></div>
-                <div className="mt-2 text-ink-400">To join: get OBS (swap/stake) until your voting power meets the threshold, then your wallet is eligible for Bee proposals.</div>
+                <div className="mt-1"><span className="text-ink-400">Proposal threshold:</span> <span className="mono text-ink-100">{typeof beeThreshold === "bigint" ? fmt(beeThreshold, 18, 4) : "50 LP (default)"}</span></div>
+                <div className="mt-2 text-ink-400">
+                  {address && beeEligible
+                    ? "Your unexpired LP voting power meets the proposal threshold."
+                    : "Proposals additionally require ≥50 unexpired LP voting power via getVotingPower(address) ≥ PROPOSAL_THRESHOLD()."}
+                </div>
               </div>
             </div>
           ) : dao === "ant" ? (
@@ -1201,21 +1212,7 @@ function JoinCard({ dao }: { dao: ContractKey }) {
           )}
         </div>
 
-        {dao === "bee" ? (
-          <div className="flex flex-col gap-2">
-            <button
-              className="btn btn-primary min-h-12 min-w-56 px-7"
-              disabled={beeReads.isLoading || isMember}
-              aria-busy={beeReads.isLoading}
-              onClick={() => void joinAction.write({ contract: "bee", fn: "joinDAO" })}
-            >
-              {beeReads.isLoading ? "Joining…" : isMember ? "You are a member" : "Join DAO"}
-            </button>
-            <p className="text-sm leading-6 text-ink-400">
-              Normal join: press Join DAO to call joinDAO() on-chain and register your wallet as a member. Joining unlocks the proposal form, treasury deposits and monthly votes below.
-            </p>
-          </div>
-        ) : dao === "ant" ? (
+        {dao === "ant" ? (
           <button
             className="btn btn-primary min-h-12 min-w-56 px-7"
             disabled={antJoinAction.isPending || ( !!address && antAmountWei <= 0n )}

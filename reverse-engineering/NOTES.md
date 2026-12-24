@@ -14,6 +14,16 @@ zero/dummy arguments: `eth_call` for view/pure, `eth_estimateGas` for writes.
 `chain-probe-report.json`. Reverts on writes with dummy args are expected
 (access control, empty proposals, zero amounts, malformed proofs).
 
+## Live redeployment — Bee DAO (2026-12-24)
+
+The Bee Habit DAO was redeployed at `0x139628533218Fedfa99e1e8B92a434f4EabBDb05`
+(tx `0x8238081f6a4ed059fd70b101eb8f87908540c5ea3403d926dee2398fa973380f`).
+Its ABI was exported from the compiled deployment artifact and includes the new
+`joinDAO()`, `member(address)`, `vote(uint256,bool)`, and
+`createOffGridBeeHabitatProposal(...)` entries plus the new lifecycle events.
+`src/lib/contracts.ts`, `scripts/probe.ts`, and `reverse-engineering/bee-abi.json`
+were updated together.
+
 ## ABI corrections (verified against live calls)
 
 Three getters were recovered with missing inputs; a bare-selector call

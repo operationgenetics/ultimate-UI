@@ -8,16 +8,126 @@
  */
 export const beeAbi = [
   {
+    "type": "constructor",
+    "inputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "ADMIN_ORCHESTRATOR",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "BONDING_CURVE_DAI_UNLOCK_TARGET",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
     "type": "function",
     "name": "BPS_DENOMINATOR",
     "inputs": [],
     "outputs": [
       {
         "name": "",
-        "type": "uint256"
+        "type": "uint256",
+        "internalType": "uint256"
       }
     ],
-    "stateMutability": "pure"
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "HABITAT_FOCUS_ZONE",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "string",
+        "internalType": "string"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "LP_EPOCH",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "MAX_PROJECT_BPS_OF_VAULT",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "MAX_PROJECT_MILESTONES",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint32",
+        "internalType": "uint32"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "MAX_TRANCHE_BPS_OF_VAULT",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "MILESTONE_GATING_INTERVAL",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
   },
   {
     "type": "function",
@@ -26,10 +136,89 @@ export const beeAbi = [
     "outputs": [
       {
         "name": "",
-        "type": "uint256"
+        "type": "bytes32",
+        "internalType": "bytes32"
       }
     ],
-    "stateMutability": "pure"
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "MIN_FLOWERING_ACRES_TARGET",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "MIN_PQC_PUBLIC_KEY_BYTES",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "MIN_PQC_SIGNATURE_BYTES",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "MIN_PROJECT_MILESTONES",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint32",
+        "internalType": "uint32"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "MISSION_MANDATE",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "string",
+        "internalType": "string"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "MONTHLY_LP_ISSUANCE",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
   },
   {
     "type": "function",
@@ -38,10 +227,50 @@ export const beeAbi = [
     "outputs": [
       {
         "name": "",
-        "type": "uint256"
+        "type": "address",
+        "internalType": "address"
       }
     ],
-    "stateMutability": "pure"
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "OPTIMAL_BEE_INDEX_CAP",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "PQC_OTS_VERIFIER",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "PROJECT_GRACE_PERIOD",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
   },
   {
     "type": "function",
@@ -50,10 +279,11 @@ export const beeAbi = [
     "outputs": [
       {
         "name": "",
-        "type": "uint256"
+        "type": "uint256",
+        "internalType": "uint256"
       }
     ],
-    "stateMutability": "pure"
+    "stateMutability": "view"
   },
   {
     "type": "function",
@@ -62,1052 +292,21 @@ export const beeAbi = [
     "outputs": [
       {
         "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "pure"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_01c6ebb5",
-    "inputs": [
-      {
-        "name": "arg0",
-        "type": "uint256"
-      }
-    ],
-    "outputs": [
-      {
-        "name": "",
-        "type": "uint256"
+        "type": "uint256",
+        "internalType": "uint256"
       }
     ],
     "stateMutability": "view"
   },
   {
     "type": "function",
-    "name": "Unresolved_062d37d5",
+    "name": "TARGET_BEE_FLOURISHING_INDEX",
     "inputs": [],
     "outputs": [
       {
         "name": "",
-        "type": "bool"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_07ff4d4d",
-    "inputs": [],
-    "outputs": [
-      {
-        "name": "",
-        "type": "bool"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_098d0049",
-    "inputs": [
-      {
-        "name": "arg0",
-        "type": "uint256"
-      }
-    ],
-    "outputs": [
-      {
-        "name": "",
-        "type": "bool"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_0a39f528",
-    "inputs": [],
-    "outputs": [
-      {
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_0a60c0ae",
-    "inputs": [],
-    "outputs": [
-      {
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_17072295",
-    "inputs": [],
-    "outputs": [
-      {
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "pure"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_17f5a964",
-    "inputs": [],
-    "outputs": [
-      {
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "pure"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_17fdb84e",
-    "inputs": [
-      {
-        "name": "arg0",
-        "type": "uint256"
-      }
-    ],
-    "outputs": [
-      {
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_1a48d91d",
-    "inputs": [
-      {
-        "name": "arg0",
-        "type": "uint256"
-      }
-    ],
-    "outputs": [
-      {
-        "name": "",
-        "type": "bytes"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_1bbe682c",
-    "inputs": [],
-    "outputs": [
-      {
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "pure"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_1e26a105",
-    "inputs": [
-      {
-        "name": "arg0",
-        "type": "uint256"
-      }
-    ],
-    "outputs": [],
-    "stateMutability": "payable"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_1f12c98c",
-    "inputs": [
-      {
-        "name": "arg0",
-        "type": "uint256"
-      }
-    ],
-    "outputs": [
-      {
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_22634a53",
-    "inputs": [
-      {
-        "name": "arg0",
-        "type": "uint256"
-      }
-    ],
-    "outputs": [
-      {
-        "name": "",
-        "type": "uint32"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_28cbd8c4",
-    "inputs": [
-      {
-        "name": "arg0",
-        "type": "uint256"
-      }
-    ],
-    "outputs": [
-      {
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_2b03c8b7",
-    "inputs": [
-      {
-        "name": "arg0",
-        "type": "uint256"
-      }
-    ],
-    "outputs": [],
-    "stateMutability": "payable"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_2cce6f14",
-    "inputs": [],
-    "outputs": [
-      {
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "pure"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_2df8652d",
-    "inputs": [
-      {
-        "name": "arg0",
-        "type": "uint256"
-      }
-    ],
-    "outputs": [
-      {
-        "name": "",
-        "type": "address"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_353127ad",
-    "inputs": [
-      {
-        "name": "arg0",
-        "type": "uint256"
-      }
-    ],
-    "outputs": [
-      {
-        "name": "",
-        "type": "bool"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_37919232",
-    "inputs": [],
-    "outputs": [
-      {
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "pure"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_391645af",
-    "inputs": [],
-    "outputs": [
-      {
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "pure"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_3ab2edc6",
-    "inputs": [],
-    "outputs": [
-      {
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_3c18abeb",
-    "inputs": [],
-    "outputs": [
-      {
-        "name": "",
-        "type": "bytes"
-      }
-    ],
-    "stateMutability": "pure"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_48942832",
-    "inputs": [
-      {
-        "name": "arg0",
-        "type": "address"
-      },
-      {
-        "name": "arg1",
-        "type": "uint256"
-      }
-    ],
-    "outputs": [],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_5012fbb7",
-    "inputs": [
-      {
-        "name": "arg0",
-        "type": "uint256"
-      },
-      {
-        "name": "arg1",
-        "type": "address"
-      },
-      {
-        "name": "arg2",
-        "type": "uint256"
-      },
-      {
-        "name": "arg3",
-        "type": "uint64"
-      }
-    ],
-    "outputs": [],
-    "stateMutability": "payable"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_52d981bb",
-    "inputs": [],
-    "outputs": [
-      {
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_569aec13",
-    "inputs": [
-      {
-        "name": "arg0",
-        "type": "uint256"
-      }
-    ],
-    "outputs": [
-      {
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_5bf1f9a8",
-    "inputs": [
-      {
-        "name": "arg0",
-        "type": "uint256"
-      }
-    ],
-    "outputs": [
-      {
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_60a60a25",
-    "inputs": [
-      {
-        "name": "arg0",
-        "type": "uint256"
-      }
-    ],
-    "outputs": [
-      {
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_632e7c60",
-    "inputs": [],
-    "outputs": [
-      {
-        "name": "",
-        "type": "bool"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_662b41d2",
-    "inputs": [],
-    "outputs": [
-      {
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "pure"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_6bfb0ce9",
-    "inputs": [],
-    "outputs": [
-      {
-        "name": "",
-        "type": "uint64"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_74a2908f",
-    "inputs": [],
-    "outputs": [
-      {
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "pure"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_75951062",
-    "inputs": [],
-    "outputs": [
-      {
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_79299bc1",
-    "inputs": [],
-    "outputs": [
-      {
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "pure"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_7a2d5e45",
-    "inputs": [
-      {
-        "name": "arg0",
-        "type": "uint256"
-      }
-    ],
-    "outputs": [],
-    "stateMutability": "payable"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_7bc7188f",
-    "inputs": [
-      {
-        "name": "arg0",
-        "type": "uint256"
-      }
-    ],
-    "outputs": [
-      {
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_81212e38",
-    "inputs": [
-      {
-        "name": "arg0",
-        "type": "uint256"
-      }
-    ],
-    "outputs": [
-      {
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_81e60031",
-    "inputs": [
-      {
-        "name": "arg0",
-        "type": "uint256"
-      }
-    ],
-    "outputs": [],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_9332b48f",
-    "inputs": [
-      {
-        "name": "arg0",
-        "type": "uint256"
-      },
-      {
-        "name": "arg1",
-        "type": "uint256"
-      },
-      {
-        "name": "arg2",
-        "type": "uint256"
-      },
-      {
-        "name": "arg3",
-        "type": "uint256"
-      },
-      {
-        "name": "arg4",
-        "type": "address"
-      },
-      {
-        "name": "arg5",
-        "type": "uint256"
-      },
-      {
-        "name": "arg6",
-        "type": "uint256"
-      },
-      {
-        "name": "arg7",
-        "type": "uint256"
-      },
-      {
-        "name": "arg8",
-        "type": "uint256"
-      },
-      {
-        "name": "arg9",
-        "type": "uint256"
-      }
-    ],
-    "outputs": [
-      {
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "payable"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_94b0dfd9",
-    "inputs": [],
-    "outputs": [
-      {
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_9883dfcd",
-    "inputs": [],
-    "outputs": [
-      {
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "payable"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_a7552788",
-    "inputs": [],
-    "outputs": [
-      {
-        "name": "",
-        "type": "bytes"
-      }
-    ],
-    "stateMutability": "pure"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_aefc3759",
-    "inputs": [
-      {
-        "name": "arg0",
-        "type": "uint256"
-      }
-    ],
-    "outputs": [
-      {
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_b05fa172",
-    "inputs": [],
-    "outputs": [
-      {
-        "name": "",
-        "type": "address"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_b4988a13",
-    "inputs": [],
-    "outputs": [
-      {
-        "name": "",
-        "type": "bool"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_b7e0d563",
-    "inputs": [],
-    "outputs": [
-      {
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_b7f83bd5",
-    "inputs": [
-      {
-        "name": "arg0",
-        "type": "uint256"
-      }
-    ],
-    "outputs": [
-      {
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_baa7ee47",
-    "inputs": [
-      {
-        "name": "arg0",
-        "type": "uint256"
-      }
-    ],
-    "outputs": [
-      {
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_c0b5e294",
-    "inputs": [
-      {
-        "name": "arg0",
-        "type": "uint256"
-      }
-    ],
-    "outputs": [
-      {
-        "name": "",
-        "type": "bool"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_c113fae4",
-    "inputs": [],
-    "outputs": [
-      {
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "pure"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_c1b20072",
-    "inputs": [],
-    "outputs": [],
-    "stateMutability": "payable"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_c228325f",
-    "inputs": [],
-    "outputs": [
-      {
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "pure"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_c47b4fdb",
-    "inputs": [],
-    "outputs": [
-      {
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "pure"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_c72084dc",
-    "inputs": [
-      {
-        "name": "arg0",
-        "type": "uint256"
-      }
-    ],
-    "outputs": [
-      {
-        "name": "",
-        "type": "bool"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_c9d27afe",
-    "inputs": [
-      {
-        "name": "arg0",
-        "type": "uint256"
-      },
-      {
-        "name": "arg1",
-        "type": "uint256"
-      }
-    ],
-    "outputs": [],
-    "stateMutability": "payable"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_cf9f3663",
-    "inputs": [],
-    "outputs": [
-      {
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "pure"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_d019bac9",
-    "inputs": [
-      {
-        "name": "arg0",
-        "type": "address"
-      }
-    ],
-    "outputs": [
-      {
-        "name": "",
-        "type": "bytes"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_d7c551a0",
-    "inputs": [],
-    "outputs": [
-      {
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "pure"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_d9033404",
-    "inputs": [
-      {
-        "name": "arg0",
-        "type": "uint256"
-      }
-    ],
-    "outputs": [
-      {
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_e08219ab",
-    "inputs": [],
-    "outputs": [
-      {
-        "name": "",
-        "type": "bool"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_e587c257",
-    "inputs": [],
-    "outputs": [
-      {
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "pure"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_e7871043",
-    "inputs": [
-      {
-        "name": "arg0",
-        "type": "uint256"
-      }
-    ],
-    "outputs": [
-      {
-        "name": "",
-        "type": "bool"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_ea9d250d",
-    "inputs": [
-      {
-        "name": "arg0",
-        "type": "uint256"
-      }
-    ],
-    "outputs": [
-      {
-        "name": "",
-        "type": "bool"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_eab7ef71",
-    "inputs": [
-      {
-        "name": "arg0",
-        "type": "uint256"
-      }
-    ],
-    "outputs": [
-      {
-        "name": "",
-        "type": "address"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_ebc156ce",
-    "inputs": [
-      {
-        "name": "arg0",
-        "type": "uint256"
-      },
-      {
-        "name": "arg1",
-        "type": "uint256"
-      },
-      {
-        "name": "arg2",
-        "type": "uint256"
-      },
-      {
-        "name": "arg3",
-        "type": "uint256"
-      },
-      {
-        "name": "arg4",
-        "type": "uint256"
-      },
-      {
-        "name": "arg5",
-        "type": "uint256"
-      },
-      {
-        "name": "arg6",
-        "type": "uint256"
-      },
-      {
-        "name": "arg7",
-        "type": "uint256"
-      },
-      {
-        "name": "arg8",
-        "type": "uint256"
-      },
-      {
-        "name": "arg9",
-        "type": "uint256"
-      },
-      {
-        "name": "arg10",
-        "type": "uint256"
-      },
-      {
-        "name": "arg11",
-        "type": "uint256"
-      },
-      {
-        "name": "arg12",
-        "type": "uint256"
-      },
-      {
-        "name": "arg13",
-        "type": "uint256"
-      },
-      {
-        "name": "arg14",
-        "type": "uint256"
-      },
-      {
-        "name": "arg15",
-        "type": "uint256"
-      }
-    ],
-    "outputs": [],
-    "stateMutability": "payable"
-  },
-  {
-    "type": "function",
-    "name": "Unresolved_ec379e90",
-    "inputs": [
-      {
-        "name": "arg0",
-        "type": "uint256"
-      }
-    ],
-    "outputs": [
-      {
-        "name": "",
-        "type": "uint256"
+        "type": "uint256",
+        "internalType": "uint256"
       }
     ],
     "stateMutability": "view"
@@ -1119,10 +318,11 @@ export const beeAbi = [
     "outputs": [
       {
         "name": "",
-        "type": "uint256"
+        "type": "uint256",
+        "internalType": "uint256"
       }
     ],
-    "stateMutability": "pure"
+    "stateMutability": "view"
   },
   {
     "type": "function",
@@ -1131,22 +331,193 @@ export const beeAbi = [
     "outputs": [
       {
         "name": "",
-        "type": "uint256"
+        "type": "uint256",
+        "internalType": "uint256"
       }
     ],
     "stateMutability": "view"
   },
   {
     "type": "function",
-    "name": "completeProject",
+    "name": "beeFlourishingIndex",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "bondingCurveDaiReserves",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "canUpdateRobotConfig",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "bool",
+        "internalType": "bool"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "checkAndUnlockVault",
+    "inputs": [],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "checkProjectTimeout",
     "inputs": [
       {
-        "name": "arg0",
-        "type": "uint256"
+        "name": "projectId",
+        "type": "uint256",
+        "internalType": "uint256"
       }
     ],
     "outputs": [],
-    "stateMutability": "payable"
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "commissionRoomieRobot",
+    "inputs": [
+      {
+        "name": "pqcPublicKeyHash",
+        "type": "bytes32",
+        "internalType": "bytes32"
+      },
+      {
+        "name": "mcuEcdsaSigner",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "otsChainTip",
+        "type": "bytes32",
+        "internalType": "bytes32"
+      },
+      {
+        "name": "otsChainLength",
+        "type": "uint64",
+        "internalType": "uint64"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "commissionRoomieRobotWithVerifier",
+    "inputs": [
+      {
+        "name": "pqcMerkleRoot",
+        "type": "bytes32",
+        "internalType": "bytes32"
+      },
+      {
+        "name": "mcuEcdsaSigner",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "completeProject",
+    "inputs": [
+      {
+        "name": "projectId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "createOffGridBeeHabitatProposal",
+    "inputs": [
+      {
+        "name": "description",
+        "type": "string",
+        "internalType": "string"
+      },
+      {
+        "name": "targetAcresForBees",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "proposedBeePopulationIndex",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "requestedFunding",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "payoutRecipient",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "solarAndBatteryEquipped",
+        "type": "bool",
+        "internalType": "bool"
+      },
+      {
+        "name": "atmosphericWaterGenEquipped",
+        "type": "bool",
+        "internalType": "bool"
+      },
+      {
+        "name": "landAcquisitionIncluded",
+        "type": "bool",
+        "internalType": "bool"
+      },
+      {
+        "name": "equipmentAcquisitionIncluded",
+        "type": "bool",
+        "internalType": "bool"
+      },
+      {
+        "name": "honeyProductionAndDistribution",
+        "type": "bool",
+        "internalType": "bool"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "proposalId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "nonpayable"
   },
   {
     "type": "function",
@@ -1155,7 +526,8 @@ export const beeAbi = [
     "outputs": [
       {
         "name": "",
-        "type": "uint256"
+        "type": "uint256",
+        "internalType": "uint256"
       }
     ],
     "stateMutability": "view"
@@ -1165,23 +537,82 @@ export const beeAbi = [
     "name": "depositToVault",
     "inputs": [
       {
-        "name": "arg0",
-        "type": "uint256"
+        "name": "amount",
+        "type": "uint256",
+        "internalType": "uint256"
       }
     ],
     "outputs": [],
-    "stateMutability": "payable"
+    "stateMutability": "nonpayable"
   },
   {
     "type": "function",
     "name": "executeProposal",
     "inputs": [
       {
-        "name": "arg0",
-        "type": "uint256"
+        "name": "proposalId",
+        "type": "uint256",
+        "internalType": "uint256"
       }
     ],
-    "outputs": [],
+    "outputs": [
+      {
+        "name": "projectId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "getMissionLedger",
+    "inputs": [
+      {
+        "name": "projectId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "tuple",
+        "internalType": "struct BeeHabitatDAO.MissionLedger",
+        "components": [
+          {
+            "name": "acresSecured",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "hivesInstalled",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "honeyKgDistributedFree",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "atmosphericWaterLiters",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "solarKwhGenerated",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "batteryKwhStored",
+            "type": "uint256",
+            "internalType": "uint256"
+          }
+        ]
+      }
+    ],
     "stateMutability": "view"
   },
   {
@@ -1189,14 +620,16 @@ export const beeAbi = [
     "name": "getProjectCompleted",
     "inputs": [
       {
-        "name": "arg0",
-        "type": "uint256"
+        "name": "projectId",
+        "type": "uint256",
+        "internalType": "uint256"
       }
     ],
     "outputs": [
       {
         "name": "",
-        "type": "bool"
+        "type": "bool",
+        "internalType": "bool"
       }
     ],
     "stateMutability": "view"
@@ -1208,7 +641,8 @@ export const beeAbi = [
     "outputs": [
       {
         "name": "",
-        "type": "uint256"
+        "type": "uint256",
+        "internalType": "uint256"
       }
     ],
     "stateMutability": "view"
@@ -1218,14 +652,16 @@ export const beeAbi = [
     "name": "getProjectCreator",
     "inputs": [
       {
-        "name": "arg0",
-        "type": "uint256"
+        "name": "projectId",
+        "type": "uint256",
+        "internalType": "uint256"
       }
     ],
     "outputs": [
       {
         "name": "",
-        "type": "address"
+        "type": "address",
+        "internalType": "address"
       }
     ],
     "stateMutability": "view"
@@ -1235,14 +671,73 @@ export const beeAbi = [
     "name": "getProjectDeadline",
     "inputs": [
       {
-        "name": "arg0",
-        "type": "uint256"
+        "name": "projectId",
+        "type": "uint256",
+        "internalType": "uint256"
       }
     ],
     "outputs": [
       {
         "name": "",
-        "type": "uint256"
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "getProjectExpired",
+    "inputs": [
+      {
+        "name": "projectId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "bool",
+        "internalType": "bool"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "getProjectFundingAmount",
+    "inputs": [
+      {
+        "name": "projectId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "getProjectFundingRemaining",
+    "inputs": [
+      {
+        "name": "projectId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
       }
     ],
     "stateMutability": "view"
@@ -1252,14 +747,35 @@ export const beeAbi = [
     "name": "getProjectId",
     "inputs": [
       {
-        "name": "arg0",
-        "type": "uint256"
+        "name": "projectId",
+        "type": "uint256",
+        "internalType": "uint256"
       }
     ],
     "outputs": [
       {
         "name": "",
-        "type": "uint256"
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "getProjectLastMilestoneTime",
+    "inputs": [
+      {
+        "name": "projectId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
       }
     ],
     "stateMutability": "view"
@@ -1269,14 +785,111 @@ export const beeAbi = [
     "name": "getProjectMilestoneCount",
     "inputs": [
       {
-        "name": "arg0",
-        "type": "uint256"
+        "name": "projectId",
+        "type": "uint256",
+        "internalType": "uint256"
       }
     ],
     "outputs": [
       {
         "name": "",
-        "type": "uint32"
+        "type": "uint32",
+        "internalType": "uint32"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "getProjectMilestonesCompleted",
+    "inputs": [
+      {
+        "name": "projectId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint32",
+        "internalType": "uint32"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "getProjectMissionDescription",
+    "inputs": [
+      {
+        "name": "projectId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "string",
+        "internalType": "string"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "getProjectPayoutRecipient",
+    "inputs": [
+      {
+        "name": "projectId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "getProjectPerMilestoneCap",
+    "inputs": [
+      {
+        "name": "projectId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "getProjectProposalId",
+    "inputs": [
+      {
+        "name": "projectId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
       }
     ],
     "stateMutability": "view"
@@ -1286,14 +899,35 @@ export const beeAbi = [
     "name": "getProjectStartTime",
     "inputs": [
       {
-        "name": "arg0",
-        "type": "uint256"
+        "name": "projectId",
+        "type": "uint256",
+        "internalType": "uint256"
       }
     ],
     "outputs": [
       {
         "name": "",
-        "type": "uint256"
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "getProjectTrancheCeiling",
+    "inputs": [
+      {
+        "name": "projectId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
       }
     ],
     "stateMutability": "view"
@@ -1303,14 +937,54 @@ export const beeAbi = [
     "name": "getProposalAgainstVotes",
     "inputs": [
       {
-        "name": "arg0",
-        "type": "uint256"
+        "name": "proposalId",
+        "type": "uint256",
+        "internalType": "uint256"
       }
     ],
     "outputs": [
       {
         "name": "",
-        "type": "uint256"
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "getProposalAwg",
+    "inputs": [
+      {
+        "name": "proposalId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "bool",
+        "internalType": "bool"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "getProposalBeeIndex",
+    "inputs": [
+      {
+        "name": "proposalId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
       }
     ],
     "stateMutability": "view"
@@ -1322,7 +996,8 @@ export const beeAbi = [
     "outputs": [
       {
         "name": "",
-        "type": "uint256"
+        "type": "uint256",
+        "internalType": "uint256"
       }
     ],
     "stateMutability": "view"
@@ -1332,14 +1007,16 @@ export const beeAbi = [
     "name": "getProposalDescription",
     "inputs": [
       {
-        "name": "arg0",
-        "type": "uint256"
+        "name": "proposalId",
+        "type": "uint256",
+        "internalType": "uint256"
       }
     ],
     "outputs": [
       {
         "name": "",
-        "type": "bytes"
+        "type": "string",
+        "internalType": "string"
       }
     ],
     "stateMutability": "view"
@@ -1349,14 +1026,35 @@ export const beeAbi = [
     "name": "getProposalEndTime",
     "inputs": [
       {
-        "name": "arg0",
-        "type": "uint256"
+        "name": "proposalId",
+        "type": "uint256",
+        "internalType": "uint256"
       }
     ],
     "outputs": [
       {
         "name": "",
-        "type": "uint256"
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "getProposalEquipmentAcquisition",
+    "inputs": [
+      {
+        "name": "proposalId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "bool",
+        "internalType": "bool"
       }
     ],
     "stateMutability": "view"
@@ -1366,14 +1064,54 @@ export const beeAbi = [
     "name": "getProposalExecuted",
     "inputs": [
       {
-        "name": "arg0",
-        "type": "uint256"
+        "name": "proposalId",
+        "type": "uint256",
+        "internalType": "uint256"
       }
     ],
     "outputs": [
       {
         "name": "",
-        "type": "bool"
+        "type": "bool",
+        "internalType": "bool"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "getProposalForVotes",
+    "inputs": [
+      {
+        "name": "proposalId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "getProposalHoneyProduction",
+    "inputs": [
+      {
+        "name": "proposalId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "bool",
+        "internalType": "bool"
       }
     ],
     "stateMutability": "view"
@@ -1383,14 +1121,54 @@ export const beeAbi = [
     "name": "getProposalId",
     "inputs": [
       {
-        "name": "arg0",
-        "type": "uint256"
+        "name": "proposalId",
+        "type": "uint256",
+        "internalType": "uint256"
       }
     ],
     "outputs": [
       {
         "name": "",
-        "type": "uint256"
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "getProposalLandAcquisition",
+    "inputs": [
+      {
+        "name": "proposalId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "bool",
+        "internalType": "bool"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "getProposalPayoutRecipient",
+    "inputs": [
+      {
+        "name": "proposalId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "address"
       }
     ],
     "stateMutability": "view"
@@ -1400,14 +1178,189 @@ export const beeAbi = [
     "name": "getProposalProposer",
     "inputs": [
       {
-        "name": "arg0",
-        "type": "uint256"
+        "name": "proposalId",
+        "type": "uint256",
+        "internalType": "uint256"
       }
     ],
     "outputs": [
       {
         "name": "",
-        "type": "address"
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "getProposalRequestedFunding",
+    "inputs": [
+      {
+        "name": "proposalId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "getProposalSolarAndBattery",
+    "inputs": [
+      {
+        "name": "proposalId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "bool",
+        "internalType": "bool"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "getProposalStartEpoch",
+    "inputs": [
+      {
+        "name": "proposalId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "getProposalStartTime",
+    "inputs": [
+      {
+        "name": "proposalId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "getProposalTargetAcres",
+    "inputs": [
+      {
+        "name": "proposalId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "getRobotMcuEcdsaSigner",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "getRobotOtsChainTip",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "bytes32",
+        "internalType": "bytes32"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "getRobotOtsRemaining",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint64",
+        "internalType": "uint64"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "getRobotPqcMerkleRoot",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "bytes32",
+        "internalType": "bytes32"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "getRobotPqcPublicKeyHash",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "bytes32",
+        "internalType": "bytes32"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "getTotalActiveLpSupply",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
       }
     ],
     "stateMutability": "view"
@@ -1419,24 +1372,27 @@ export const beeAbi = [
     "outputs": [
       {
         "name": "",
-        "type": "uint256"
+        "type": "uint256",
+        "internalType": "uint256"
       }
     ],
-    "stateMutability": "payable"
+    "stateMutability": "view"
   },
   {
     "type": "function",
     "name": "getVotingPower",
     "inputs": [
       {
-        "name": "arg0",
-        "type": "address"
+        "name": "account",
+        "type": "address",
+        "internalType": "address"
       }
     ],
     "outputs": [
       {
         "name": "",
-        "type": "uint256"
+        "type": "uint256",
+        "internalType": "uint256"
       }
     ],
     "stateMutability": "view"
@@ -1446,18 +1402,92 @@ export const beeAbi = [
     "name": "hasVoted",
     "inputs": [
       {
-        "name": "arg0",
-        "type": "uint256"
+        "name": "proposalId",
+        "type": "uint256",
+        "internalType": "uint256"
       },
       {
-        "name": "arg1",
-        "type": "address"
+        "name": "voter",
+        "type": "address",
+        "internalType": "address"
       }
     ],
     "outputs": [
       {
         "name": "",
-        "type": "bool"
+        "type": "bool",
+        "internalType": "bool"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "isConfigUpdatable",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "bool",
+        "internalType": "bool"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "isPqcLeafUsed",
+    "inputs": [
+      {
+        "name": "leafIndex",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "bool",
+        "internalType": "bool"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "isPqcVerifierEnabled",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "bool",
+        "internalType": "bool"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "isRobotCommissioned",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "bool",
+        "internalType": "bool"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "isRobotConfigured",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "bool",
+        "internalType": "bool"
       }
     ],
     "stateMutability": "view"
@@ -1469,7 +1499,114 @@ export const beeAbi = [
     "outputs": [
       {
         "name": "",
-        "type": "bool"
+        "type": "bool",
+        "internalType": "bool"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "issueMonthlyLpTokens",
+    "inputs": [
+      {
+        "name": "recipient",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "amount",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "joinDAO",
+    "inputs": [],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "lpSupplyByEpoch",
+    "inputs": [
+      {
+        "name": "epoch",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "supply",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "member",
+    "inputs": [
+      {
+        "name": "account",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "bool",
+        "internalType": "bool"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "monthlyLpBalances",
+    "inputs": [
+      {
+        "name": "account",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "balance",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "epoch",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "nextMilestoneUnlockTime",
+    "inputs": [
+      {
+        "name": "projectId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
       }
     ],
     "stateMutability": "view"
@@ -1481,10 +1618,56 @@ export const beeAbi = [
     "outputs": [
       {
         "name": "",
-        "type": "uint256"
+        "type": "address",
+        "internalType": "address"
       }
     ],
     "stateMutability": "pure"
+  },
+  {
+    "type": "function",
+    "name": "optimalBeeFlourishingReached",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "bool",
+        "internalType": "bool"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "pqcLeafUsed",
+    "inputs": [
+      {
+        "name": "leafIndex",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "used",
+        "type": "bool",
+        "internalType": "bool"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "pqcVerifierEnabled",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "bool",
+        "internalType": "bool"
+      }
+    ],
+    "stateMutability": "view"
   },
   {
     "type": "function",
@@ -1493,7 +1676,8 @@ export const beeAbi = [
     "outputs": [
       {
         "name": "",
-        "type": "uint256"
+        "type": "uint256",
+        "internalType": "uint256"
       }
     ],
     "stateMutability": "view"
@@ -1505,10 +1689,18 @@ export const beeAbi = [
     "outputs": [
       {
         "name": "",
-        "type": "uint256"
+        "type": "uint256",
+        "internalType": "uint256"
       }
     ],
     "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "revokeAndUpdateImmutability",
+    "inputs": [],
+    "outputs": [],
+    "stateMutability": "nonpayable"
   },
   {
     "type": "function",
@@ -1516,11 +1708,290 @@ export const beeAbi = [
     "inputs": [],
     "outputs": [
       {
-        "name": "",
-        "type": "bool"
+        "name": "pqcPublicKeyHash",
+        "type": "bytes32",
+        "internalType": "bytes32"
+      },
+      {
+        "name": "mcuEcdsaSigner",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "otsChainTip",
+        "type": "bytes32",
+        "internalType": "bytes32"
+      },
+      {
+        "name": "otsRemaining",
+        "type": "uint64",
+        "internalType": "uint64"
+      },
+      {
+        "name": "provisioned",
+        "type": "bool",
+        "internalType": "bool"
+      },
+      {
+        "name": "commissioned",
+        "type": "bool",
+        "internalType": "bool"
+      },
+      {
+        "name": "pqcMerkleRoot",
+        "type": "bytes32",
+        "internalType": "bytes32"
       }
     ],
     "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "robotAuthorizeAndReleaseMilestone",
+    "inputs": [
+      {
+        "name": "projectId",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "amount",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "attestation",
+        "type": "tuple",
+        "internalType": "struct BeeHabitatDAO.MilestoneAttestation",
+        "components": [
+          {
+            "name": "acresSecured",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "hivesInstalled",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "honeyKgDistributedFree",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "atmosphericWaterLiters",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "solarKwhGenerated",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "batteryKwhStored",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "beeFlourishingIndexDelta",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "offGridVerified",
+            "type": "bool",
+            "internalType": "bool"
+          },
+          {
+            "name": "landAcquired",
+            "type": "bool",
+            "internalType": "bool"
+          },
+          {
+            "name": "equipmentOperational",
+            "type": "bool",
+            "internalType": "bool"
+          },
+          {
+            "name": "evidenceHash",
+            "type": "bytes32",
+            "internalType": "bytes32"
+          }
+        ]
+      },
+      {
+        "name": "pqcPublicKey",
+        "type": "bytes",
+        "internalType": "bytes"
+      },
+      {
+        "name": "pqcSignature",
+        "type": "bytes",
+        "internalType": "bytes"
+      },
+      {
+        "name": "mcuEcdsaSignature",
+        "type": "bytes",
+        "internalType": "bytes"
+      },
+      {
+        "name": "otsPreimage",
+        "type": "bytes32",
+        "internalType": "bytes32"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "robotAuthorizeAndReleaseMilestoneWithVerifier",
+    "inputs": [
+      {
+        "name": "projectId",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "amount",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "attestation",
+        "type": "tuple",
+        "internalType": "struct BeeHabitatDAO.MilestoneAttestation",
+        "components": [
+          {
+            "name": "acresSecured",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "hivesInstalled",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "honeyKgDistributedFree",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "atmosphericWaterLiters",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "solarKwhGenerated",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "batteryKwhStored",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "beeFlourishingIndexDelta",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "offGridVerified",
+            "type": "bool",
+            "internalType": "bool"
+          },
+          {
+            "name": "landAcquired",
+            "type": "bool",
+            "internalType": "bool"
+          },
+          {
+            "name": "equipmentOperational",
+            "type": "bool",
+            "internalType": "bool"
+          },
+          {
+            "name": "evidenceHash",
+            "type": "bytes32",
+            "internalType": "bytes32"
+          }
+        ]
+      },
+      {
+        "name": "authorization",
+        "type": "tuple",
+        "internalType": "struct BeeHabitatDAO.PqcOtsAuthorization",
+        "components": [
+          {
+            "name": "signature",
+            "type": "uint256[]",
+            "internalType": "uint256[]"
+          },
+          {
+            "name": "publicKey",
+            "type": "uint256[]",
+            "internalType": "uint256[]"
+          },
+          {
+            "name": "mask",
+            "type": "uint256[]",
+            "internalType": "uint256[]"
+          },
+          {
+            "name": "salt",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "merkleProof",
+            "type": "uint256[]",
+            "internalType": "uint256[]"
+          },
+          {
+            "name": "leafIndex",
+            "type": "uint256",
+            "internalType": "uint256"
+          }
+        ]
+      },
+      {
+        "name": "mcuEcdsaSignature",
+        "type": "bytes",
+        "internalType": "bytes"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "setPqcVerifierEnabled",
+    "inputs": [
+      {
+        "name": "enabled",
+        "type": "bool",
+        "internalType": "bool"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "setupRoomieRobotAndLock",
+    "inputs": [
+      {
+        "name": "pqcPublicKeyHash",
+        "type": "bytes32",
+        "internalType": "bytes32"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
   },
   {
     "type": "function",
@@ -1528,11 +1999,64 @@ export const beeAbi = [
     "inputs": [],
     "outputs": [
       {
-        "name": "",
-        "type": "uint256"
+        "name": "credited",
+        "type": "uint256",
+        "internalType": "uint256"
       }
     ],
-    "stateMutability": "payable"
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "totalObsReleased",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "totalObsVaultBalance",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "totalReservedForProjects",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "updateRobotPqcPublicKey",
+    "inputs": [
+      {
+        "name": "newPqcPublicKeyHash",
+        "type": "bytes32",
+        "internalType": "bytes32"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
   },
   {
     "type": "function",
@@ -1541,45 +2065,216 @@ export const beeAbi = [
     "outputs": [
       {
         "name": "",
-        "type": "bool"
+        "type": "bool",
+        "internalType": "bool"
       }
     ],
     "stateMutability": "view"
   },
   {
+    "type": "function",
+    "name": "vote",
+    "inputs": [
+      {
+        "name": "proposalId",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "support",
+        "type": "bool",
+        "internalType": "bool"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
     "type": "event",
-    "name": "Event_4a077c95328018b8f19a78b72a4c89a0783984e3390f5f3ceb4968cd149ebf4f",
-    "inputs": [],
+    "name": "BeeFlourishingIndexUpdated",
+    "inputs": [
+      {
+        "name": "newIndex",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      }
+    ],
     "anonymous": false
   },
   {
     "type": "event",
-    "name": "Event_920952c058f86d424af3d7c813ca3ed2c6bb134254e82bbfb12abafdbea9be92",
-    "inputs": [],
+    "name": "LpTokensIssued",
+    "inputs": [
+      {
+        "name": "recipient",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "amount",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      },
+      {
+        "name": "epoch",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      }
+    ],
     "anonymous": false
   },
   {
     "type": "event",
-    "name": "Event_a1a76ff981049ea785e5ba852f4a586e2fc4634e442adb3bde2ca1cb4379e538",
-    "inputs": [],
+    "name": "MemberJoined",
+    "inputs": [
+      {
+        "name": "member",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      }
+    ],
     "anonymous": false
   },
   {
     "type": "event",
-    "name": "Event_a88e370769c28170dc9f9530882f71903e9e142393acfdc5a97c2d0c19475bc5",
-    "inputs": [],
+    "name": "MilestoneAuthorizedByRobot",
+    "inputs": [
+      {
+        "name": "projectId",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "milestoneIndex",
+        "type": "uint32",
+        "indexed": true,
+        "internalType": "uint32"
+      },
+      {
+        "name": "amount",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      },
+      {
+        "name": "pqcSignatureHash",
+        "type": "bytes32",
+        "indexed": false,
+        "internalType": "bytes32"
+      },
+      {
+        "name": "evidenceHash",
+        "type": "bytes32",
+        "indexed": false,
+        "internalType": "bytes32"
+      },
+      {
+        "name": "timestamp",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      }
+    ],
     "anonymous": false
   },
   {
     "type": "event",
-    "name": "Event_ac01bbf69fa81714205f754406a5a5d6e5fe65109c93add574db29f1a82790bb",
-    "inputs": [],
+    "name": "OffGridBeeHabitatProposalCreated",
+    "inputs": [
+      {
+        "name": "proposalId",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "proposer",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "description",
+        "type": "string",
+        "indexed": false,
+        "internalType": "string"
+      },
+      {
+        "name": "targetAcres",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      },
+      {
+        "name": "proposedBeePopulationIndex",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      },
+      {
+        "name": "requestedFunding",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      },
+      {
+        "name": "payoutRecipient",
+        "type": "address",
+        "indexed": false,
+        "internalType": "address"
+      }
+    ],
     "anonymous": false
   },
   {
     "type": "event",
-    "name": "Event_c5872a200728c80d2958868dccfeefa18945cfe2dd85e4291a01703dea12afc4",
-    "inputs": [],
+    "name": "OptimalBeeFlourishingReached",
+    "inputs": [
+      {
+        "name": "index",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      },
+      {
+        "name": "timestamp",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "PqcOtsLeafConsumed",
+    "inputs": [
+      {
+        "name": "leafIndex",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "PqcVerifierToggled",
+    "inputs": [
+      {
+        "name": "enabled",
+        "type": "bool",
+        "indexed": false,
+        "internalType": "bool"
+      }
+    ],
     "anonymous": false
   },
   {
@@ -1587,9 +2282,216 @@ export const beeAbi = [
     "name": "ProjectCompleted",
     "inputs": [
       {
-        "name": "arg0",
+        "name": "projectId",
         "type": "uint256",
-        "indexed": false
+        "indexed": true,
+        "internalType": "uint256"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "ProjectCreated",
+    "inputs": [
+      {
+        "name": "projectId",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "proposalId",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "creator",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "fundingAmount",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      },
+      {
+        "name": "milestoneCount",
+        "type": "uint32",
+        "indexed": false,
+        "internalType": "uint32"
+      },
+      {
+        "name": "perMilestoneCap",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      },
+      {
+        "name": "deadline",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "ProjectExpired",
+    "inputs": [
+      {
+        "name": "projectId",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "fundsReturnedToVault",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "ProjectFundsWithdrawn",
+    "inputs": [
+      {
+        "name": "projectId",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "amount",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      },
+      {
+        "name": "recipient",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "ProposalExecuted",
+    "inputs": [
+      {
+        "name": "proposalId",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "projectId",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "fundingAmount",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      },
+      {
+        "name": "payoutRecipient",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "RobotConfigRevoked",
+    "inputs": [],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "RoomieRobotCommissioned",
+    "inputs": [
+      {
+        "name": "pqcPublicKeyHash",
+        "type": "bytes32",
+        "indexed": true,
+        "internalType": "bytes32"
+      },
+      {
+        "name": "mcuEcdsaSigner",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "otsChainTip",
+        "type": "bytes32",
+        "indexed": false,
+        "internalType": "bytes32"
+      },
+      {
+        "name": "otsChainLength",
+        "type": "uint64",
+        "indexed": false,
+        "internalType": "uint64"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "RoomieRobotCommissionedWithVerifier",
+    "inputs": [
+      {
+        "name": "pqcMerkleRoot",
+        "type": "bytes32",
+        "indexed": true,
+        "internalType": "bytes32"
+      },
+      {
+        "name": "mcuEcdsaSigner",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "RoomieRobotConfigured",
+    "inputs": [
+      {
+        "name": "pqcPublicKeyHash",
+        "type": "bytes32",
+        "indexed": true,
+        "internalType": "bytes32"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "RoomieRobotProvisioned",
+    "inputs": [
+      {
+        "name": "pqcPublicKeyHash",
+        "type": "bytes32",
+        "indexed": true,
+        "internalType": "bytes32"
       }
     ],
     "anonymous": false
@@ -1599,14 +2501,16 @@ export const beeAbi = [
     "name": "VaultDeposit",
     "inputs": [
       {
-        "name": "arg0",
+        "name": "from",
         "type": "address",
-        "indexed": false
+        "indexed": true,
+        "internalType": "address"
       },
       {
-        "name": "arg1",
+        "name": "amount",
         "type": "uint256",
-        "indexed": false
+        "indexed": false,
+        "internalType": "uint256"
       }
     ],
     "anonymous": false
@@ -1616,14 +2520,29 @@ export const beeAbi = [
     "name": "VaultSynced",
     "inputs": [
       {
-        "name": "arg0",
+        "name": "credited",
         "type": "uint256",
-        "indexed": false
+        "indexed": false,
+        "internalType": "uint256"
       },
       {
-        "name": "arg1",
+        "name": "newBalance",
         "type": "uint256",
-        "indexed": false
+        "indexed": false,
+        "internalType": "uint256"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "VaultUnlockedByBondingCurve",
+    "inputs": [
+      {
+        "name": "daiReserves",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
       }
     ],
     "anonymous": false
@@ -1633,24 +2552,28 @@ export const beeAbi = [
     "name": "Voted",
     "inputs": [
       {
-        "name": "arg0",
+        "name": "proposalId",
         "type": "uint256",
-        "indexed": false
+        "indexed": true,
+        "internalType": "uint256"
       },
       {
-        "name": "arg1",
+        "name": "voter",
         "type": "address",
-        "indexed": false
+        "indexed": true,
+        "internalType": "address"
       },
       {
-        "name": "arg2",
+        "name": "weight",
         "type": "uint256",
-        "indexed": false
+        "indexed": false,
+        "internalType": "uint256"
       },
       {
-        "name": "arg3",
+        "name": "support",
         "type": "bool",
-        "indexed": false
+        "indexed": false,
+        "internalType": "bool"
       }
     ],
     "anonymous": false
@@ -1667,167 +2590,22 @@ export const beeAbi = [
   },
   {
     "type": "error",
-    "name": "CustomError_000000000000000000000000000000000000000000000000000000000d8333a2",
+    "name": "AtmosphericWaterRequired",
     "inputs": []
   },
   {
     "type": "error",
-    "name": "CustomError_000000000000000000000000000000000000000000000000000000002b36d0a5",
+    "name": "BelowMinimumAcreage",
     "inputs": []
   },
   {
     "type": "error",
-    "name": "CustomError_000000000000000000000000000000000000000000000000000000004ac8a717",
+    "name": "BondingCurveTargetNotReached",
     "inputs": []
   },
   {
     "type": "error",
-    "name": "CustomError_000000000000000000000000000000000000000000000000000000004b5cd95b",
-    "inputs": []
-  },
-  {
-    "type": "error",
-    "name": "CustomError_0000000000000000000000000000000000000000000000000000000050a85fae",
-    "inputs": []
-  },
-  {
-    "type": "error",
-    "name": "CustomError_0000000000000000000000000000000000000000000000000000000052452b4c",
-    "inputs": []
-  },
-  {
-    "type": "error",
-    "name": "CustomError_0000000000000000000000000000000000000000000000000000000066cc6a68",
-    "inputs": []
-  },
-  {
-    "type": "error",
-    "name": "CustomError_000000000000000000000000000000000000000000000000000000007250b2f1",
-    "inputs": []
-  },
-  {
-    "type": "error",
-    "name": "CustomError_00000000000000000000000000000000000000000000000000000000745a151e",
-    "inputs": []
-  },
-  {
-    "type": "error",
-    "name": "CustomError_0000000000000000000000000000000000000000000000000000000075f47362",
-    "inputs": []
-  },
-  {
-    "type": "error",
-    "name": "CustomError_000000000000000000000000000000000000000000000000000000007a416850",
-    "inputs": []
-  },
-  {
-    "type": "error",
-    "name": "CustomError_0000000000000000000000000000000000000000000000000000000087e96882",
-    "inputs": []
-  },
-  {
-    "type": "error",
-    "name": "CustomError_000000000000000000000000000000000000000000000000000000008ad63fca",
-    "inputs": []
-  },
-  {
-    "type": "error",
-    "name": "CustomError_000000000000000000000000000000000000000000000000000000008bbb69ae",
-    "inputs": []
-  },
-  {
-    "type": "error",
-    "name": "CustomError_00000000000000000000000000000000000000000000000000000000957855f1",
-    "inputs": []
-  },
-  {
-    "type": "error",
-    "name": "CustomError_0000000000000000000000000000000000000000000000000000000095a166fc",
-    "inputs": []
-  },
-  {
-    "type": "error",
-    "name": "CustomError_000000000000000000000000000000000000000000000000000000009e5bae8a",
-    "inputs": []
-  },
-  {
-    "type": "error",
-    "name": "CustomError_00000000000000000000000000000000000000000000000000000000a0bc7791",
-    "inputs": []
-  },
-  {
-    "type": "error",
-    "name": "CustomError_00000000000000000000000000000000000000000000000000000000a1c9083c",
-    "inputs": []
-  },
-  {
-    "type": "error",
-    "name": "CustomError_00000000000000000000000000000000000000000000000000000000a60eef06",
-    "inputs": []
-  },
-  {
-    "type": "error",
-    "name": "CustomError_00000000000000000000000000000000000000000000000000000000ae40b1fb",
-    "inputs": []
-  },
-  {
-    "type": "error",
-    "name": "CustomError_00000000000000000000000000000000000000000000000000000000b3bdd586",
-    "inputs": []
-  },
-  {
-    "type": "error",
-    "name": "CustomError_00000000000000000000000000000000000000000000000000000000b4b51d2a",
-    "inputs": []
-  },
-  {
-    "type": "error",
-    "name": "CustomError_00000000000000000000000000000000000000000000000000000000b5e3df47",
-    "inputs": []
-  },
-  {
-    "type": "error",
-    "name": "CustomError_00000000000000000000000000000000000000000000000000000000bead71b5",
-    "inputs": []
-  },
-  {
-    "type": "error",
-    "name": "CustomError_00000000000000000000000000000000000000000000000000000000bfdcad1b",
-    "inputs": []
-  },
-  {
-    "type": "error",
-    "name": "CustomError_00000000000000000000000000000000000000000000000000000000e2795254",
-    "inputs": []
-  },
-  {
-    "type": "error",
-    "name": "CustomError_00000000000000000000000000000000000000000000000000000000e6a03518",
-    "inputs": []
-  },
-  {
-    "type": "error",
-    "name": "CustomError_00000000000000000000000000000000000000000000000000000000e7ccf599",
-    "inputs": []
-  },
-  {
-    "type": "error",
-    "name": "CustomError_00000000000000000000000000000000000000000000000000000000ebea874f",
-    "inputs": []
-  },
-  {
-    "type": "error",
-    "name": "CustomError_00000000000000000000000000000000000000000000000000000000ebef71ec",
-    "inputs": []
-  },
-  {
-    "type": "error",
-    "name": "CustomError_00000000000000000000000000000000000000000000000000000000f3037245",
-    "inputs": []
-  },
-  {
-    "type": "error",
-    "name": "CustomError_00000000000000000000000000000000000000000000000000000000f54bf544",
+    "name": "ConfigurationImmutable",
     "inputs": []
   },
   {
@@ -1837,7 +2615,62 @@ export const beeAbi = [
   },
   {
     "type": "error",
+    "name": "EcdsaSignerMismatch",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "EquipmentAcquisitionRequired",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "ExceedsBeeIndexCap",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "ExceedsMaxProjectShare",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "ExceedsMonthlyIssuanceLimit",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "ExceedsPerMilestoneCap",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "ExceedsRemainingFunding",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "ExceedsScheduleLimit",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "ExceedsTrancheCap",
+    "inputs": []
+  },
+  {
+    "type": "error",
     "name": "FundingRequired",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "HoneyDistributionRequired",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "InsufficientLpToPropose",
     "inputs": []
   },
   {
@@ -1847,7 +2680,62 @@ export const beeAbi = [
   },
   {
     "type": "error",
+    "name": "InvalidEcdsaSignature",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "InvalidEcdsaSignatureLength",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "InvalidEcdsaSignatureV",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "InvalidMcuSigner",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "InvalidOtsChainLength",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "InvalidOtsChainTip",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "InvalidOtsPreimage",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "InvalidPqcMerkleRoot",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "InvalidPqcPublicKeyHash",
+    "inputs": []
+  },
+  {
+    "type": "error",
     "name": "InvalidRecipient",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "LandAcquisitionRequired",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "MalleableEcdsaSignature",
     "inputs": []
   },
   {
@@ -1858,6 +2746,56 @@ export const beeAbi = [
   {
     "type": "error",
     "name": "MilestonesIncomplete",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "MissionOutcomeNotMet",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "MissionRuleBatteryRequired",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "MissionRuleEquipmentRequired",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "MissionRuleEvidenceRequired",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "MissionRuleHivesRequired",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "MissionRuleHoneyRequired",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "MissionRuleLandRequired",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "MissionRuleOffGridRequired",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "MissionRuleSolarRequired",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "MissionRuleWaterRequired",
     "inputs": []
   },
   {
@@ -1892,12 +2830,89 @@ export const beeAbi = [
   },
   {
     "type": "error",
+    "name": "OtsChainExhausted",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "PqcOtsLeafAlreadyUsed",
+    "inputs": [
+      {
+        "name": "leafIndex",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ]
+  },
+  {
+    "type": "error",
+    "name": "PqcOtsSignatureInvalid",
+    "inputs": [
+      {
+        "name": "status",
+        "type": "uint8",
+        "internalType": "uint8"
+      }
+    ]
+  },
+  {
+    "type": "error",
+    "name": "PqcOtsVerificationFailed",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "PqcPublicKeyMismatch",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "PqcPublicKeyTooShort",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "PqcSignatureTooShort",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "PqcVerifierDisabled",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "PqcVerifierEnabled",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "PqcVerifierNotConfigured",
+    "inputs": []
+  },
+  {
+    "type": "error",
     "name": "ProjectAlreadyCompleted",
     "inputs": []
   },
   {
     "type": "error",
+    "name": "ProjectAlreadyExpired",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "ProjectDeadlineNotReached",
+    "inputs": []
+  },
+  {
+    "type": "error",
     "name": "ProjectDeadlinePassed",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "ProjectHasExpired",
     "inputs": []
   },
   {
@@ -1932,13 +2947,29 @@ export const beeAbi = [
   },
   {
     "type": "error",
+    "name": "RobotNotCommissioned",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "RobotNotProvisioned",
+    "inputs": []
+  },
+  {
+    "type": "error",
     "name": "SafeERC20FailedOperation",
     "inputs": [
       {
-        "name": "arg0",
-        "type": "address"
+        "name": "token",
+        "type": "address",
+        "internalType": "address"
       }
     ]
+  },
+  {
+    "type": "error",
+    "name": "SolarAndBatteryRequired",
+    "inputs": []
   },
   {
     "type": "error",
@@ -1947,7 +2978,17 @@ export const beeAbi = [
   },
   {
     "type": "error",
+    "name": "VaultAlreadyUnlocked",
+    "inputs": []
+  },
+  {
+    "type": "error",
     "name": "VaultLocked",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "VaultTooSmallForSchedule",
     "inputs": []
   },
   {
@@ -1962,81 +3003,6 @@ export const beeAbi = [
   }
 ] as const;
 
-export const beeSelectors: Record<string, `0x${string}`> = {
-  "Unresolved_01c6ebb5": "0x01c6ebb5",
-  "Unresolved_062d37d5": "0x062d37d5",
-  "Unresolved_07ff4d4d": "0x07ff4d4d",
-  "Unresolved_098d0049": "0x098d0049",
-  "Unresolved_0a39f528": "0x0a39f528",
-  "Unresolved_0a60c0ae": "0x0a60c0ae",
-  "Unresolved_17072295": "0x17072295",
-  "Unresolved_17f5a964": "0x17f5a964",
-  "Unresolved_17fdb84e": "0x17fdb84e",
-  "Unresolved_1a48d91d": "0x1a48d91d",
-  "Unresolved_1bbe682c": "0x1bbe682c",
-  "Unresolved_1e26a105": "0x1e26a105",
-  "Unresolved_1f12c98c": "0x1f12c98c",
-  "Unresolved_22634a53": "0x22634a53",
-  "Unresolved_28cbd8c4": "0x28cbd8c4",
-  "Unresolved_2b03c8b7": "0x2b03c8b7",
-  "Unresolved_2cce6f14": "0x2cce6f14",
-  "Unresolved_2df8652d": "0x2df8652d",
-  "Unresolved_353127ad": "0x353127ad",
-  "Unresolved_37919232": "0x37919232",
-  "Unresolved_391645af": "0x391645af",
-  "Unresolved_3ab2edc6": "0x3ab2edc6",
-  "Unresolved_3c18abeb": "0x3c18abeb",
-  "Unresolved_48942832": "0x48942832",
-  "Unresolved_5012fbb7": "0x5012fbb7",
-  "Unresolved_52d981bb": "0x52d981bb",
-  "Unresolved_569aec13": "0x569aec13",
-  "Unresolved_5bf1f9a8": "0x5bf1f9a8",
-  "Unresolved_60a60a25": "0x60a60a25",
-  "Unresolved_632e7c60": "0x632e7c60",
-  "Unresolved_662b41d2": "0x662b41d2",
-  "Unresolved_6bfb0ce9": "0x6bfb0ce9",
-  "Unresolved_74a2908f": "0x74a2908f",
-  "Unresolved_75951062": "0x75951062",
-  "Unresolved_79299bc1": "0x79299bc1",
-  "Unresolved_7a2d5e45": "0x7a2d5e45",
-  "Unresolved_7bc7188f": "0x7bc7188f",
-  "Unresolved_81212e38": "0x81212e38",
-  "Unresolved_81e60031": "0x81e60031",
-  "Unresolved_9332b48f": "0x9332b48f",
-  "Unresolved_94b0dfd9": "0x94b0dfd9",
-  "Unresolved_9883dfcd": "0x9883dfcd",
-  "Unresolved_a7552788": "0xa7552788",
-  "Unresolved_aefc3759": "0xaefc3759",
-  "Unresolved_b05fa172": "0xb05fa172",
-  "Unresolved_b4988a13": "0xb4988a13",
-  "Unresolved_b7e0d563": "0xb7e0d563",
-  "Unresolved_b7f83bd5": "0xb7f83bd5",
-  "Unresolved_baa7ee47": "0xbaa7ee47",
-  "Unresolved_c0b5e294": "0xc0b5e294",
-  "Unresolved_c113fae4": "0xc113fae4",
-  "Unresolved_c1b20072": "0xc1b20072",
-  "Unresolved_c228325f": "0xc228325f",
-  "Unresolved_c47b4fdb": "0xc47b4fdb",
-  "Unresolved_c72084dc": "0xc72084dc",
-  "Unresolved_c9d27afe": "0xc9d27afe",
-  "Unresolved_cf9f3663": "0xcf9f3663",
-  "Unresolved_d019bac9": "0xd019bac9",
-  "Unresolved_d7c551a0": "0xd7c551a0",
-  "Unresolved_d9033404": "0xd9033404",
-  "Unresolved_e08219ab": "0xe08219ab",
-  "Unresolved_e587c257": "0xe587c257",
-  "Unresolved_e7871043": "0xe7871043",
-  "Unresolved_ea9d250d": "0xea9d250d",
-  "Unresolved_eab7ef71": "0xeab7ef71",
-  "Unresolved_ebc156ce": "0xebc156ce",
-  "Unresolved_ec379e90": "0xec379e90"
-};
+export const beeSelectors: Record<string, `0x${string}`> = {};
 
-export const beeTopics: Record<string, `0x${string}`> = {
-  "Event_4a077c95328018b8f19a78b72a4c89a0783984e3390f5f3ceb4968cd149ebf4f": "0x4a077c95328018b8f19a78b72a4c89a0783984e3390f5f3ceb4968cd149ebf4f",
-  "Event_920952c058f86d424af3d7c813ca3ed2c6bb134254e82bbfb12abafdbea9be92": "0x920952c058f86d424af3d7c813ca3ed2c6bb134254e82bbfb12abafdbea9be92",
-  "Event_a1a76ff981049ea785e5ba852f4a586e2fc4634e442adb3bde2ca1cb4379e538": "0xa1a76ff981049ea785e5ba852f4a586e2fc4634e442adb3bde2ca1cb4379e538",
-  "Event_a88e370769c28170dc9f9530882f71903e9e142393acfdc5a97c2d0c19475bc5": "0xa88e370769c28170dc9f9530882f71903e9e142393acfdc5a97c2d0c19475bc5",
-  "Event_ac01bbf69fa81714205f754406a5a5d6e5fe65109c93add574db29f1a82790bb": "0xac01bbf69fa81714205f754406a5a5d6e5fe65109c93add574db29f1a82790bb",
-  "Event_c5872a200728c80d2958868dccfeefa18945cfe2dd85e4291a01703dea12afc4": "0xc5872a200728c80d2958868dccfeefa18945cfe2dd85e4291a01703dea12afc4"
-};
+export const beeTopics: Record<string, `0x${string}`> = {};

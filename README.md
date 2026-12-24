@@ -91,11 +91,11 @@ pnpm test:api    # another; FULL_SYNC=1 also runs POST /api/sync
 `reverse-engineering/chain-probe-report.json`.
 
 Latest probe (against the current redeployed set in `src/lib/contracts.ts`):
-**774 functions**, **628 successful**, **146 reverted under safe zero/dummy
+**786 functions**, **638 successful**, **148 reverted under safe zero/dummy
 inputs**, **0 unsupported**, and **16 selectors absent from runtime bytecode** —
 the 15 Iskon sponsor/master-transfer entries and 1 OBS placeholder that the
 redeploy dropped, allowlisted in `tests/chain.test.ts` (Arbitrum block
-`535556771`). Point the `NEXT_PUBLIC_*_ADDRESS` overrides at the earlier
+`536217143`). Point the `NEXT_PUBLIC_*_ADDRESS` overrides at the earlier
 deployment set to probe that instead.
 
 ## UI: proposal creation & PQC

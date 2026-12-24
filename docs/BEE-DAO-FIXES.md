@@ -1,63 +1,46 @@
-# Bee DAO — What Needs Fixing
+# Bee DAO — joinDAO update (resolved)
 
-**Contract (Arbitrum One):** `0x689d8c105bbD958a74dA485eFdd845D8b6345cFF`  
-**UI route:** `/daos/bee`  
-**Status (live-verified):** no `joinDAO()` in recovered ABI/bytecode; membership is voting-power based.
+- **Contract (Arbitrum One):** `0x139628533218Fedfa99e1e8B92a434f4EabBDb05`
+- **Deploy transaction:** `0x8238081f6a4ed059fd70b101eb8f87908540c5ea3403d926dee2398fa973380f`
+- **UI route:** `/daos/bee`
+- **Status (live-verified):** `joinDAO()` (`0xf63d13d7`), `member(address)`, and `MemberJoined(address)` are present in the new deployment's runtime bytecode and ABI.
 
 ## Summary
 
-Bee DAO is the only “join” gap among the 7 DAOs: the deployed contract does **not** expose a `joinDAO()` (or equivalent) function in the recovered ABI/bytecode, so the UI cannot send a real on-chain join transaction. All other joinable DAOs (`corral`, `grow`, `iskon`, `dac`, `forest`) have `joinDAO()` and work with the normal Join button.
+The earlier Bee DAO deployment did not expose `joinDAO()`, so the UI could not send a real on-chain join transaction. The updated deployment adds open membership joining:
 
-## What works now (live)
+- `joinDAO()` records `member[msg.sender] = true` and emits `MemberJoined(msg.sender)`.
+- Joining is open, costs no ETH, and grants no LP voting weight.
+- Proposals additionally require `getVotingPower(msg.sender) >= PROPOSAL_THRESHOLD` (50e18 unexpired monthly LP voting power).
 
-- **Eligibility / membership (read):** `getVotingPower(address) -> uint256` and `PROPOSAL_THRESHOLD()` are live.
-- **Join rule (current contract):** a wallet is eligible when `getVotingPower(wallet) >= PROPOSAL_THRESHOLD` (UI shows this as “50 OBS voting power” threshold).
-- **UI behavior:** shows explicit join requirement, auto-detects eligibility on-chain, and provides “Join DAO (check eligibility)” + “Get OBS to qualify” link. No fake tx is sent.
-- **Other live actions:** `depositToVault`, `completeProject`, `syncVault`, proposal/vote-related functions present in ABI (proposal creation is unresolved/complex; see below).
+## What changed
 
-## What needs fixing (contract-side)
+- Updated the canonical Bee address in `src/lib/contracts.ts` and `scripts/probe.ts`.
+- Updated the commented `NEXT_PUBLIC_BEE_ADDRESS` example in `.env.example`.
+- Replaced `reverse-engineering/bee-abi.json` with the new deployment's ABI and regenerated `src/lib/abis/bee.ts`.
+- Updated `src/components/dao-console.tsx`:
+  - Bee join reads `member(address)` and sends `joinDAO()`.
+  - Bee `vote` uses the named `vote(uint256,bool)` entry point.
+  - Bee proposal creation references `createOffGridBeeHabitatProposal(...)`.
+  - Bee join copy and proposal threshold text reflect the updated contract.
 
-To make Bee joinable with a real on-chain “Join DAO” transaction like the other DAOs:
+## Verified entry points
 
-1. **Add a join function to the Bee DAO contract**
-   - Implement `joinDAO()` (recommended, to match the UI) or an equivalent `join()`/`register()`.
-   - Suggested behavior: record the caller as a member (or mint/grant membership state) and emit a `MemberJoined(address)` event.
-   - Decide the rule: either keep the existing OBS voting-power gate (require `getVotingPower(msg.sender) >= PROPOSAL_THRESHOLD`) or make it open-join. The rule must be explicit.
-   - Keep it non-payable unless ETH is required (other DAOs reject unexpected ETH).
+- **Join (write):** `joinDAO()` (`0xf63d13d7`)
+- **Membership (read):** `member(address) -> bool`
+- **Proposal (write):** `createOffGridBeeHabitatProposal(string,uint256,uint256,uint256,address,bool,bool,bool,bool,bool)` (`0x9332b48f`)
+- **Vote (write):** `vote(uint256,bool)` (`0xc9d27afe`)
+- **Eligibility (read):** `getVotingPower(address) -> uint256` and `PROPOSAL_THRESHOLD() -> uint256`
+- **Events:** `MemberJoined(address)`, `OffGridBeeHabitatProposalCreated(...)`, `Voted(uint256,address,uint256,bool)`
 
-2. **Redeploy/upgrade the contract on Arbitrum One**
-   - Deploy the updated Bee DAO contract (or upgrade if using a proxy pattern).
-   - Verify the new deployment exposes `joinDAO()` in ABI and bytecode.
+## Verification
 
-3. **Update frontend config/ABI**
-   - Update Bee address in `src/lib/contracts.ts` (or set `NEXT_PUBLIC_BEE_ADDRESS`) if the address changes.
-   - Regenerate/update `src/lib/abis/bee.ts` and reverse-engineering artifacts so `joinDAO` is present.
-   - Update `src/components/dao-console.tsx` only if the join function name/args differ (current UI expects `joinDAO()` with no args).
-
-4. **Re-verify and deploy UI**
-   - Run: `npm run test:chain && npm run probe`
-   - Run: `npm run lint && npm run build:ipfs && npm run verify:gateway` (must be `failures: 0`)
-   - Deploy: `bash scripts/deploy-pages.sh`
-
-## Proposal creation note (separate issue)
-
-- Bee proposal creation is exposed as unresolved selector `0x9332b48f` (`Unresolved_9332b48f`) with a complex argument layout (10 args, payable) and is **not** fully verified for description-only submission.
-- The UI shows the warning and uses simulation before signing; a revert means the args/layout do not match.
-- To make proposals fully “textbox -> propose” reliable, publish a verified ABI/source for the proposal-create function (name + exact arg types) and update `PROPOSE_SPEC`/ABI.
-
-## On-chain evidence
-
-- `joinDAO` selector `0xf63d13d7`: **not present** in Bee deployed bytecode (probe + manual check).
-- `getVotingPower(address)` / `PROPOSAL_THRESHOLD()`: present and readable.
-- Live probe/tests (Arbitrum One): gates/tests pass; Bee has no joinDAO selector.
-
-## Recommended minimal contract interface
-
-```solidity
-function joinDAO() external; // or external payable only if required
-function getVotingPower(address account) external view returns (uint256);
-function PROPOSAL_THRESHOLD() external view returns (uint256);
-event MemberJoined(address indexed member);
+```bash
+pnpm test:chain
+pnpm probe
+pnpm lint
+pnpm build:ipfs
+pnpm verify:gateway
 ```
 
-This keeps the UI simple: the existing “Join DAO” button will work once `joinDAO()` exists in the ABI/addressed contract.
+The static export post-checks expect `failures: 0` from `verify:gateway`.

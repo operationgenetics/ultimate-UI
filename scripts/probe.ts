@@ -27,7 +27,7 @@ const contracts = {
   obs: "0x57f77AeD5605Be539C055A56fB267D38d794Ec4A",
   wots: "0x5158443984BC23AAEdcc920Ee39e3f2fEA1E4588",
   loan: "0x704E66Cd783F0C5892bC649876f470a04331cA9E",
-  bee: "0x689d8c105bbD958a74dA485eFdd845D8b6345cFF",
+  bee: "0x139628533218Fedfa99e1e8B92a434f4EabBDb05",
   pos: "0xaFeBD23Dc7b908bfB0C6eE411d6A6dBb7BBc364c",
   corral: "0xFc5314058D38E28291b6C97B2cdb6Ba462CCc54A",
   grow: "0x9d7561cC884b26630CBf16aCbba2A70C57C99171",
@@ -96,9 +96,27 @@ function sampleValue(input: { type: string; components?: unknown[] }): unknown {
   if (type === "string") return "";
   if (type === "bytes") return "0x";
   if (/^bytes\d+$/.test(type)) return `0x${"00".repeat(Number(type.slice(5)))}`;
-  if (type.startsWith("tuple")) return [];
+  if (type.startsWith("tuple")) {
+    const components = (input.components ?? []) as Array<{ type: string; components?: unknown[] }>;
+    return components.map((component) => sampleValue(component));
+  }
   if (/^(u?int)\d*$/.test(type)) return 0n;
   return 0n;
+}
+
+/**
+ * Whether a 4-byte selector appears in runtime bytecode. solc can encode a
+ * zero-prefixed selector as a shorter PUSH (e.g. 0x00947a13 -> PUSH3 947a13),
+ * so matching only the full 8 hex chars would report a false absence.
+ */
+function bytecodeHasSelector(bytecode: string, selectorHex: Hex): boolean {
+  const hex = bytecode.toLowerCase();
+  const sel = selectorHex.toLowerCase().replace(/^0x/, "");
+  if (hex.includes(sel)) return true;
+  const trimmed = sel.replace(/^0+/, "");
+  if (!trimmed || trimmed === sel) return false;
+  const pushOpcode = (0x5f + trimmed.length / 2).toString(16).padStart(2, "0");
+  return hex.includes(`${pushOpcode}${trimmed}`);
 }
 
 function encodeArgs(item: AbiItem): { data: Hex; args: unknown[] } {
@@ -140,7 +158,7 @@ async function probeOne(key: Key, item: AbiItem, code: string) {
       selector: selectorHex,
       mutability: item.stateMutability,
       status: "unsupported",
-      inferredPresent: code.includes(selectorHex.slice(2).toLowerCase()),
+      inferredPresent: bytecodeHasSelector(code, selectorHex),
       error: `Cannot encode recovered ABI inputs: ${errorText(error)}`,
     };
   }
@@ -167,7 +185,7 @@ async function probeOne(key: Key, item: AbiItem, code: string) {
       status: "ok",
       result: safeJson(decoded),
       raw: String(raw),
-      inferredPresent: code.includes(selectorHex.slice(2).toLowerCase()),
+      inferredPresent: bytecodeHasSelector(code, selectorHex),
     };
   } catch (error) {
     const text = errorText(error);
@@ -177,7 +195,7 @@ async function probeOne(key: Key, item: AbiItem, code: string) {
       mutability: item.stateMutability,
       status: "revert",
       revertReason: text,
-      inferredPresent: code.includes(selectorHex.slice(2).toLowerCase()),
+      inferredPresent: bytecodeHasSelector(code, selectorHex),
     };
   }
 }
@@ -247,4 +265,4 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   await main();
 }
 
-export { contracts, abi, rpc, selector, encodeArgs, decodeResult };
+export { contracts, abi, rpc, selector, bytecodeHasSelector, encodeArgs, decodeResult };

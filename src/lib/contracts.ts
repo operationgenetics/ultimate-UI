@@ -136,7 +136,7 @@ const CONTRACTS_BASE: Record<ContractKey, ContractMeta> = {
     key: "bee",
     name: "Bee DAO",
     short: "BEE",
-    address: "0x689d8c105bbD958a74dA485eFdd845D8b6345cFF",
+    address: "0x139628533218Fedfa99e1e8B92a434f4EabBDb05",
     role: "Funding DAO",
     blurb:
       "Proposal + project DAO with milestone-based payouts, quorum percentage, vault deposits and completion votes.",

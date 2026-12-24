@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-24T04:46:27.994Z",
+  "generatedAt": "2026-12-24T07:30:18.525Z",
   "rpc": "https://arb1.arbitrum.io/rpc",
   "chainId": 42161,
-  "blockNumber": 536183455,
+  "blockNumber": 536217143,
   "contracts": {
     "obs": {
       "address": "0x57f77AeD5605Be539C055A56fB267D38d794Ec4A",
@@ -103,8 +103,8 @@
           "selector": "0x1296ee62",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x99c9",
-          "raw": "0x99c9",
+          "result": "0x9988",
+          "raw": "0x9988",
           "inferredPresent": true
         },
         {
@@ -139,8 +139,8 @@
           "selector": "0x1f0bad97",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x74e8",
-          "raw": "0x74e8",
+          "result": "0x74bc",
+          "raw": "0x74bc",
           "inferredPresent": true
         },
         {
@@ -148,8 +148,8 @@
           "selector": "0x23b872dd",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x894c",
-          "raw": "0x894c",
+          "result": "0x8903",
+          "raw": "0x8903",
           "inferredPresent": true
         },
         {
@@ -262,8 +262,8 @@
           "selector": "0x4000aea0",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x9e6b",
-          "raw": "0x9e6b",
+          "result": "0x9e22",
+          "raw": "0x9e22",
           "inferredPresent": true
         },
         {
@@ -280,8 +280,8 @@
           "selector": "0x42966c68",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x1181e",
-          "raw": "0x1181e",
+          "result": "0x117e9",
+          "raw": "0x117e9",
           "inferredPresent": true
         },
         {
@@ -289,8 +289,8 @@
           "selector": "0x4302f887",
           "mutability": "payable",
           "status": "ok",
-          "result": "0xaf05",
-          "raw": "0xaf05",
+          "result": "0xaed9",
+          "raw": "0xaed9",
           "inferredPresent": true
         },
         {
@@ -447,8 +447,8 @@
           "selector": "0x6b73f4fb",
           "mutability": "payable",
           "status": "ok",
-          "result": "0xa28e",
-          "raw": "0xa28e",
+          "result": "0xa261",
+          "raw": "0xa261",
           "inferredPresent": true
         },
         {
@@ -508,8 +508,8 @@
           "selector": "0x79cc6790",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x126f0",
-          "raw": "0x126f0",
+          "result": "0x126af",
+          "raw": "0x126af",
           "inferredPresent": true
         },
         {
@@ -631,8 +631,8 @@
           "selector": "0xa9059cbb",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x84e1",
-          "raw": "0x84e1",
+          "result": "0x84a1",
+          "raw": "0x84a1",
           "inferredPresent": true
         },
         {
@@ -699,8 +699,8 @@
           "selector": "0xc1d34b89",
           "mutability": "payable",
           "status": "ok",
-          "result": "0xb016",
-          "raw": "0xb016",
+          "result": "0xafcc",
+          "raw": "0xafcc",
           "inferredPresent": true
         },
         {
@@ -752,8 +752,8 @@
           "selector": "0xcae9ca51",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x9145",
-          "raw": "0x9145",
+          "result": "0x90fc",
+          "raw": "0x90fc",
           "inferredPresent": true
         },
         {
@@ -787,8 +787,8 @@
           "selector": "0xd8fbe994",
           "mutability": "payable",
           "status": "ok",
-          "result": "0xaf2c",
-          "raw": "0xaf2c",
+          "result": "0xaee1",
+          "raw": "0xaee1",
           "inferredPresent": true
         },
         {
@@ -891,8 +891,8 @@
           "selector": "0x095ea7b3",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x67ae",
-          "raw": "0x67ae",
+          "result": "0x676e",
+          "raw": "0x676e",
           "inferredPresent": true
         },
         {
@@ -900,8 +900,8 @@
           "selector": "0x3177029f",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x872f",
-          "raw": "0x872f",
+          "result": "0x86ee",
+          "raw": "0x86ee",
           "inferredPresent": true
         },
         {
@@ -935,8 +935,8 @@
           "selector": "0x91ddadf4",
           "mutability": "view",
           "status": "ok",
-          "result": 1798087595,
-          "raw": "0x000000000000000000000000000000000000000000000000000000006b2ca3ab",
+          "result": 1798097426,
+          "raw": "0x000000000000000000000000000000000000000000000000000000006b2cca12",
           "inferredPresent": true
         },
         {
@@ -953,8 +953,8 @@
           "selector": "0xe2771ec8",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x74b7",
-          "raw": "0x74b7",
+          "result": "0x748b",
+          "raw": "0x748b",
           "inferredPresent": true
         },
         {
@@ -971,8 +971,8 @@
           "selector": "0x5c19a95c",
           "mutability": "payable",
           "status": "ok",
-          "result": "0xc25c",
-          "raw": "0xc25c",
+          "result": "0xc227",
+          "raw": "0xc227",
           "inferredPresent": true
         },
         {
@@ -1104,8 +1104,8 @@
           "selector": "0x2e31deba",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x6023",
-          "raw": "0x6023",
+          "result": "0x5fee",
+          "raw": "0x5fee",
           "inferredPresent": true
         },
         {
@@ -1963,40 +1963,193 @@
       ]
     },
     "bee": {
-      "address": "0x689d8c105bbD958a74dA485eFdd845D8b6345cFF",
-      "codeBytes": 15417,
+      "address": "0x139628533218Fedfa99e1e8B92a434f4EabBDb05",
+      "codeBytes": 15611,
       "functions": [
+        {
+          "name": "ADMIN_ORCHESTRATOR",
+          "selector": "0xc113fae4",
+          "mutability": "view",
+          "status": "ok",
+          "result": "0xaF570ce3b32D765b1236635B0f541a7487A1fB8e",
+          "raw": "0x000000000000000000000000af570ce3b32d765b1236635b0f541a7487a1fb8e",
+          "inferredPresent": true
+        },
+        {
+          "name": "BONDING_CURVE_DAI_UNLOCK_TARGET",
+          "selector": "0x662b41d2",
+          "mutability": "view",
+          "status": "ok",
+          "result": "5000000000000000000000000000n",
+          "raw": "0x00000000000000000000000000000000000000001027e72f1f12813088000000",
+          "inferredPresent": true
+        },
         {
           "name": "BPS_DENOMINATOR",
           "selector": "0xe1a45218",
-          "mutability": "pure",
+          "mutability": "view",
           "status": "ok",
           "result": "10000n",
           "raw": "0x0000000000000000000000000000000000000000000000000000000000002710",
           "inferredPresent": true
         },
         {
+          "name": "HABITAT_FOCUS_ZONE",
+          "selector": "0xa7552788",
+          "mutability": "view",
+          "status": "ok",
+          "result": "Nationwide United States Off-Grid Indoor & Regional Pollinator Corridors",
+          "raw": "0x000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000484e6174696f6e7769646520556e6974656420537461746573204f66662d4772696420496e646f6f72202620526567696f6e616c20506f6c6c696e61746f7220436f727269646f7273000000000000000000000000000000000000000000000000",
+          "inferredPresent": true
+        },
+        {
+          "name": "LP_EPOCH",
+          "selector": "0x17f5a964",
+          "mutability": "view",
+          "status": "ok",
+          "result": "2592000n",
+          "raw": "0x0000000000000000000000000000000000000000000000000000000000278d00",
+          "inferredPresent": true
+        },
+        {
+          "name": "MAX_PROJECT_BPS_OF_VAULT",
+          "selector": "0x1bbe682c",
+          "mutability": "view",
+          "status": "ok",
+          "result": "2000n",
+          "raw": "0x00000000000000000000000000000000000000000000000000000000000007d0",
+          "inferredPresent": true
+        },
+        {
+          "name": "MAX_PROJECT_MILESTONES",
+          "selector": "0x74a2908f",
+          "mutability": "view",
+          "status": "ok",
+          "result": 120,
+          "raw": "0x0000000000000000000000000000000000000000000000000000000000000078",
+          "inferredPresent": true
+        },
+        {
+          "name": "MAX_TRANCHE_BPS_OF_VAULT",
+          "selector": "0x37919232",
+          "mutability": "view",
+          "status": "ok",
+          "result": "250n",
+          "raw": "0x00000000000000000000000000000000000000000000000000000000000000fa",
+          "inferredPresent": true
+        },
+        {
+          "name": "MILESTONE_GATING_INTERVAL",
+          "selector": "0x391645af",
+          "mutability": "view",
+          "status": "ok",
+          "result": "5184000n",
+          "raw": "0x00000000000000000000000000000000000000000000000000000000004f1a00",
+          "inferredPresent": true
+        },
+        {
           "name": "MILESTONE_TYPEHASH",
           "selector": "0x63b1aea8",
-          "mutability": "pure",
+          "mutability": "view",
           "status": "ok",
-          "result": "89591065626435841900316707592698961730707986285413970940572666636153714148966n",
+          "result": "0xc612bf04aea2323d8db034d9a5ad0525feaff45a85c156e5eceda127c9808666",
           "raw": "0xc612bf04aea2323d8db034d9a5ad0525feaff45a85c156e5eceda127c9808666",
+          "inferredPresent": true
+        },
+        {
+          "name": "MIN_FLOWERING_ACRES_TARGET",
+          "selector": "0xcf9f3663",
+          "mutability": "view",
+          "status": "ok",
+          "result": "20n",
+          "raw": "0x0000000000000000000000000000000000000000000000000000000000000014",
+          "inferredPresent": true
+        },
+        {
+          "name": "MIN_PQC_PUBLIC_KEY_BYTES",
+          "selector": "0xd7c551a0",
+          "mutability": "view",
+          "status": "ok",
+          "result": "32n",
+          "raw": "0x0000000000000000000000000000000000000000000000000000000000000020",
+          "inferredPresent": true
+        },
+        {
+          "name": "MIN_PQC_SIGNATURE_BYTES",
+          "selector": "0x17072295",
+          "mutability": "view",
+          "status": "ok",
+          "result": "512n",
+          "raw": "0x0000000000000000000000000000000000000000000000000000000000000200",
+          "inferredPresent": true
+        },
+        {
+          "name": "MIN_PROJECT_MILESTONES",
+          "selector": "0x2cce6f14",
+          "mutability": "view",
+          "status": "ok",
+          "result": 6,
+          "raw": "0x0000000000000000000000000000000000000000000000000000000000000006",
+          "inferredPresent": true
+        },
+        {
+          "name": "MISSION_MANDATE",
+          "selector": "0x3c18abeb",
+          "mutability": "view",
+          "status": "ok",
+          "result": "Off-grid indoor bee habitats with atmospheric water generation, solar generation and battery storage; honey farmed and given away free; land and equipment acquired and maintained indefinitely until the optimal bee flourishing index is reached.",
+          "raw": "0x000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000f34f66662d6772696420696e646f6f722062656520686162697461747320776974682061746d6f737068657269632077617465722067656e65726174696f6e2c20736f6c61722067656e65726174696f6e20616e6420626174746572792073746f726167653b20686f6e6579206661726d656420616e6420676976656e206177617920667265653b206c616e6420616e642065717569706d656e7420616371756972656420616e64206d61696e7461696e656420696e646566696e6974656c7920756e74696c20746865206f7074696d616c2062656520666c6f7572697368696e6720696e64657820697320726561636865642e00000000000000000000000000",
+          "inferredPresent": true
+        },
+        {
+          "name": "MONTHLY_LP_ISSUANCE",
+          "selector": "0xc228325f",
+          "mutability": "view",
+          "status": "ok",
+          "result": "100000000000000000000n",
+          "raw": "0x0000000000000000000000000000000000000000000000056bc75e2d63100000",
           "inferredPresent": true
         },
         {
           "name": "OBS_TOKEN",
           "selector": "0xc0b3d927",
-          "mutability": "pure",
+          "mutability": "view",
           "status": "ok",
-          "result": "502201189585859166940593323205208995284420717642n",
+          "result": "0x57f77AeD5605Be539C055A56fB267D38d794Ec4A",
           "raw": "0x00000000000000000000000057f77aed5605be539c055a56fb267d38d794ec4a",
+          "inferredPresent": true
+        },
+        {
+          "name": "OPTIMAL_BEE_INDEX_CAP",
+          "selector": "0xc47b4fdb",
+          "mutability": "view",
+          "status": "ok",
+          "result": "500000n",
+          "raw": "0x000000000000000000000000000000000000000000000000000000000007a120",
+          "inferredPresent": true
+        },
+        {
+          "name": "PQC_OTS_VERIFIER",
+          "selector": "0xdfede112",
+          "mutability": "view",
+          "status": "ok",
+          "result": "0x5158443984BC23AAEdcc920Ee39e3f2fEA1E4588",
+          "raw": "0x0000000000000000000000005158443984bc23aaedcc920ee39e3f2fea1e4588",
+          "inferredPresent": true
+        },
+        {
+          "name": "PROJECT_GRACE_PERIOD",
+          "selector": "0xe587c257",
+          "mutability": "view",
+          "status": "ok",
+          "result": "7776000n",
+          "raw": "0x000000000000000000000000000000000000000000000000000000000076a700",
           "inferredPresent": true
         },
         {
           "name": "PROPOSAL_THRESHOLD",
           "selector": "0xa6c26603",
-          "mutability": "pure",
+          "mutability": "view",
           "status": "ok",
           "result": "50000000000000000000n",
           "raw": "0x000000000000000000000000000000000000000000000002b5e3af16b1880000",
@@ -2005,610 +2158,25 @@
         {
           "name": "QUORUM_PERCENTAGE",
           "selector": "0xee8a7c15",
-          "mutability": "pure",
+          "mutability": "view",
           "status": "ok",
           "result": "10n",
           "raw": "0x000000000000000000000000000000000000000000000000000000000000000a",
           "inferredPresent": true
         },
         {
-          "name": "Unresolved_01c6ebb5",
-          "selector": "0x01c6ebb5",
-          "mutability": "view",
-          "status": "ok",
-          "result": "0n",
-          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_062d37d5",
-          "selector": "0x062d37d5",
-          "mutability": "view",
-          "status": "ok",
-          "result": false,
-          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_07ff4d4d",
-          "selector": "0x07ff4d4d",
-          "mutability": "view",
-          "status": "ok",
-          "result": false,
-          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_098d0049",
-          "selector": "0x098d0049",
-          "mutability": "view",
-          "status": "ok",
-          "result": false,
-          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_0a39f528",
-          "selector": "0x0a39f528",
-          "mutability": "view",
-          "status": "ok",
-          "result": "0n",
-          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_0a60c0ae",
-          "selector": "0x0a60c0ae",
-          "mutability": "view",
-          "status": "ok",
-          "result": "0n",
-          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_17072295",
-          "selector": "0x17072295",
-          "mutability": "pure",
-          "status": "ok",
-          "result": "512n",
-          "raw": "0x0000000000000000000000000000000000000000000000000000000000000200",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_17f5a964",
-          "selector": "0x17f5a964",
-          "mutability": "pure",
-          "status": "ok",
-          "result": "2592000n",
-          "raw": "0x0000000000000000000000000000000000000000000000000000000000278d00",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_17fdb84e",
-          "selector": "0x17fdb84e",
-          "mutability": "view",
-          "status": "ok",
-          "result": "0n",
-          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_1a48d91d",
-          "selector": "0x1a48d91d",
-          "mutability": "view",
-          "status": "ok",
-          "result": "0x",
-          "raw": "0x00000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000000",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_1bbe682c",
-          "selector": "0x1bbe682c",
-          "mutability": "pure",
-          "status": "ok",
-          "result": "2000n",
-          "raw": "0x00000000000000000000000000000000000000000000000000000000000007d0",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_1e26a105",
-          "selector": "0x1e26a105",
-          "mutability": "payable",
-          "status": "revert",
-          "revertReason": "{\"code\":3,\"message\":\"execution reverted\",\"data\":\"0x82b42900\"}",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_1f12c98c",
-          "selector": "0x1f12c98c",
-          "mutability": "view",
-          "status": "ok",
-          "result": "0n",
-          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_22634a53",
-          "selector": "0x22634a53",
-          "mutability": "view",
-          "status": "ok",
-          "result": 0,
-          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_28cbd8c4",
-          "selector": "0x28cbd8c4",
-          "mutability": "view",
-          "status": "ok",
-          "result": "0n",
-          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_2b03c8b7",
-          "selector": "0x2b03c8b7",
-          "mutability": "payable",
-          "status": "revert",
-          "revertReason": "{\"code\":3,\"message\":\"execution reverted\",\"data\":\"0x4c4f68ca\"}",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_2cce6f14",
-          "selector": "0x2cce6f14",
-          "mutability": "pure",
-          "status": "ok",
-          "result": "6n",
-          "raw": "0x0000000000000000000000000000000000000000000000000000000000000006",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_2df8652d",
-          "selector": "0x2df8652d",
-          "mutability": "view",
-          "status": "ok",
-          "result": "0x0000000000000000000000000000000000000000",
-          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_353127ad",
-          "selector": "0x353127ad",
-          "mutability": "view",
-          "status": "ok",
-          "result": false,
-          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_37919232",
-          "selector": "0x37919232",
-          "mutability": "pure",
-          "status": "ok",
-          "result": "250n",
-          "raw": "0x00000000000000000000000000000000000000000000000000000000000000fa",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_391645af",
-          "selector": "0x391645af",
-          "mutability": "pure",
-          "status": "ok",
-          "result": "5184000n",
-          "raw": "0x00000000000000000000000000000000000000000000000000000000004f1a00",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_3ab2edc6",
-          "selector": "0x3ab2edc6",
-          "mutability": "view",
-          "status": "ok",
-          "result": "0n",
-          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_3c18abeb",
-          "selector": "0x3c18abeb",
-          "mutability": "pure",
-          "status": "ok",
-          "result": "0x4f66662d6772696420696e646f6f722062656520686162697461747320776974682061746d6f737068657269632077617465722067656e65726174696f6e2c20736f6c61722067656e65726174696f6e20616e6420626174746572792073746f726167653b20686f6e6579206661726d656420616e6420676976656e206177617920667265653b206c616e6420616e642065717569706d656e7420616371756972656420616e64206d61696e7461696e656420696e646566696e6974656c7920756e74696c20746865206f7074696d616c2062656520666c6f7572697368696e6720696e64657820697320726561636865642e",
-          "raw": "0x000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000f34f66662d6772696420696e646f6f722062656520686162697461747320776974682061746d6f737068657269632077617465722067656e65726174696f6e2c20736f6c61722067656e65726174696f6e20616e6420626174746572792073746f726167653b20686f6e6579206661726d656420616e6420676976656e206177617920667265653b206c616e6420616e642065717569706d656e7420616371756972656420616e64206d61696e7461696e656420696e646566696e6974656c7920756e74696c20746865206f7074696d616c2062656520666c6f7572697368696e6720696e64657820697320726561636865642e00000000000000000000000000",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_48942832",
-          "selector": "0x48942832",
-          "mutability": "view",
-          "status": "revert",
-          "revertReason": "{\"code\":3,\"message\":\"execution reverted\",\"data\":\"0x82b42900\"}",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_5012fbb7",
-          "selector": "0x5012fbb7",
-          "mutability": "payable",
-          "status": "revert",
-          "revertReason": "{\"code\":3,\"message\":\"execution reverted\",\"data\":\"0x82b42900\"}",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_52d981bb",
-          "selector": "0x52d981bb",
-          "mutability": "view",
-          "status": "ok",
-          "result": "0n",
-          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_569aec13",
-          "selector": "0x569aec13",
-          "mutability": "view",
-          "status": "ok",
-          "result": "0n",
-          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_5bf1f9a8",
-          "selector": "0x5bf1f9a8",
-          "mutability": "view",
-          "status": "ok",
-          "result": "0n",
-          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_60a60a25",
-          "selector": "0x60a60a25",
-          "mutability": "view",
-          "status": "ok",
-          "result": "0n",
-          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_632e7c60",
-          "selector": "0x632e7c60",
-          "mutability": "view",
-          "status": "ok",
-          "result": false,
-          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_662b41d2",
-          "selector": "0x662b41d2",
-          "mutability": "pure",
-          "status": "ok",
-          "result": "5000000000000000000000000000n",
-          "raw": "0x00000000000000000000000000000000000000001027e72f1f12813088000000",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_6bfb0ce9",
-          "selector": "0x6bfb0ce9",
-          "mutability": "view",
-          "status": "ok",
-          "result": "0n",
-          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_74a2908f",
-          "selector": "0x74a2908f",
-          "mutability": "pure",
-          "status": "ok",
-          "result": "120n",
-          "raw": "0x0000000000000000000000000000000000000000000000000000000000000078",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_75951062",
-          "selector": "0x75951062",
-          "mutability": "view",
-          "status": "ok",
-          "result": "0n",
-          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_79299bc1",
+          "name": "TARGET_BEE_FLOURISHING_INDEX",
           "selector": "0x79299bc1",
-          "mutability": "pure",
+          "mutability": "view",
           "status": "ok",
           "result": "500000n",
           "raw": "0x000000000000000000000000000000000000000000000000000000000007a120",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_7a2d5e45",
-          "selector": "0x7a2d5e45",
-          "mutability": "payable",
-          "status": "revert",
-          "revertReason": "{\"code\":3,\"message\":\"execution reverted\",\"data\":\"0x82b42900\"}",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_7bc7188f",
-          "selector": "0x7bc7188f",
-          "mutability": "view",
-          "status": "ok",
-          "result": "0n",
-          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_81212e38",
-          "selector": "0x81212e38",
-          "mutability": "view",
-          "status": "ok",
-          "result": "0n",
-          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_81e60031",
-          "selector": "0x81e60031",
-          "mutability": "view",
-          "status": "ok",
-          "result": "0x000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
-          "raw": "0x000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_9332b48f",
-          "selector": "0x9332b48f",
-          "mutability": "payable",
-          "status": "revert",
-          "revertReason": "{\"code\":3,\"message\":\"execution reverted\",\"data\":\"0x745a151e\"}",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_94b0dfd9",
-          "selector": "0x94b0dfd9",
-          "mutability": "view",
-          "status": "ok",
-          "result": "0n",
-          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_9883dfcd",
-          "selector": "0x9883dfcd",
-          "mutability": "payable",
-          "status": "ok",
-          "result": "0x87cc",
-          "raw": "0x87cc",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_a7552788",
-          "selector": "0xa7552788",
-          "mutability": "pure",
-          "status": "ok",
-          "result": "0x4e6174696f6e7769646520556e6974656420537461746573204f66662d4772696420496e646f6f72202620526567696f6e616c20506f6c6c696e61746f7220436f727269646f7273",
-          "raw": "0x000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000484e6174696f6e7769646520556e6974656420537461746573204f66662d4772696420496e646f6f72202620526567696f6e616c20506f6c6c696e61746f7220436f727269646f7273000000000000000000000000000000000000000000000000",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_aefc3759",
-          "selector": "0xaefc3759",
-          "mutability": "view",
-          "status": "ok",
-          "result": "0n",
-          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_b05fa172",
-          "selector": "0xb05fa172",
-          "mutability": "view",
-          "status": "ok",
-          "result": "0x0000000000000000000000000000000000000000",
-          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_b4988a13",
-          "selector": "0xb4988a13",
-          "mutability": "view",
-          "status": "ok",
-          "result": true,
-          "raw": "0x0000000000000000000000000000000000000000000000000000000000000001",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_b7e0d563",
-          "selector": "0xb7e0d563",
-          "mutability": "view",
-          "status": "ok",
-          "result": "0n",
-          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_b7f83bd5",
-          "selector": "0xb7f83bd5",
-          "mutability": "view",
-          "status": "ok",
-          "result": "0n",
-          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_baa7ee47",
-          "selector": "0xbaa7ee47",
-          "mutability": "view",
-          "status": "ok",
-          "result": "0n",
-          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_c0b5e294",
-          "selector": "0xc0b5e294",
-          "mutability": "view",
-          "status": "ok",
-          "result": false,
-          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_c113fae4",
-          "selector": "0xc113fae4",
-          "mutability": "pure",
-          "status": "ok",
-          "result": "1001014672556140418273971261330510456146752568206n",
-          "raw": "0x000000000000000000000000af570ce3b32d765b1236635b0f541a7487a1fb8e",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_c1b20072",
-          "selector": "0xc1b20072",
-          "mutability": "payable",
-          "status": "revert",
-          "revertReason": "{\"code\":3,\"message\":\"execution reverted\",\"data\":\"0x82b42900\"}",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_c228325f",
-          "selector": "0xc228325f",
-          "mutability": "pure",
-          "status": "ok",
-          "result": "100000000000000000000n",
-          "raw": "0x0000000000000000000000000000000000000000000000056bc75e2d63100000",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_c47b4fdb",
-          "selector": "0xc47b4fdb",
-          "mutability": "pure",
-          "status": "ok",
-          "result": "500000n",
-          "raw": "0x000000000000000000000000000000000000000000000000000000000007a120",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_c72084dc",
-          "selector": "0xc72084dc",
-          "mutability": "view",
-          "status": "ok",
-          "result": false,
-          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_c9d27afe",
-          "selector": "0xc9d27afe",
-          "mutability": "payable",
-          "status": "revert",
-          "revertReason": "{\"code\":3,\"message\":\"execution reverted\",\"data\":\"0x635e8737\"}",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_cf9f3663",
-          "selector": "0xcf9f3663",
-          "mutability": "pure",
-          "status": "ok",
-          "result": "20n",
-          "raw": "0x0000000000000000000000000000000000000000000000000000000000000014",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_d019bac9",
-          "selector": "0xd019bac9",
-          "mutability": "view",
-          "status": "ok",
-          "result": "0x",
-          "raw": "0x00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_d7c551a0",
-          "selector": "0xd7c551a0",
-          "mutability": "pure",
-          "status": "ok",
-          "result": "32n",
-          "raw": "0x0000000000000000000000000000000000000000000000000000000000000020",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_d9033404",
-          "selector": "0xd9033404",
-          "mutability": "view",
-          "status": "ok",
-          "result": "0n",
-          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_e08219ab",
-          "selector": "0xe08219ab",
-          "mutability": "view",
-          "status": "ok",
-          "result": true,
-          "raw": "0x0000000000000000000000000000000000000000000000000000000000000001",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_e587c257",
-          "selector": "0xe587c257",
-          "mutability": "pure",
-          "status": "ok",
-          "result": "7776000n",
-          "raw": "0x000000000000000000000000000000000000000000000000000000000076a700",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_e7871043",
-          "selector": "0xe7871043",
-          "mutability": "view",
-          "status": "ok",
-          "result": false,
-          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_ea9d250d",
-          "selector": "0xea9d250d",
-          "mutability": "view",
-          "status": "ok",
-          "result": false,
-          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_eab7ef71",
-          "selector": "0xeab7ef71",
-          "mutability": "view",
-          "status": "ok",
-          "result": "0x0000000000000000000000000000000000000000",
-          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_ebc156ce",
-          "selector": "0xebc156ce",
-          "mutability": "payable",
-          "status": "revert",
-          "revertReason": "{\"code\":3,\"message\":\"execution reverted\",\"data\":\"0x\"}",
-          "inferredPresent": true
-        },
-        {
-          "name": "Unresolved_ec379e90",
-          "selector": "0xec379e90",
-          "mutability": "view",
-          "status": "ok",
-          "result": "0n",
-          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
           "inferredPresent": true
         },
         {
           "name": "VOTING_PERIOD_DURATION",
           "selector": "0x82a3f98d",
-          "mutability": "pure",
+          "mutability": "view",
           "status": "ok",
           "result": "2592000n",
           "raw": "0x0000000000000000000000000000000000000000000000000000000000278d00",
@@ -2624,11 +2192,78 @@
           "inferredPresent": true
         },
         {
-          "name": "completeProject",
-          "selector": "0x2245f152",
-          "mutability": "payable",
+          "name": "beeFlourishingIndex",
+          "selector": "0x94b0dfd9",
+          "mutability": "view",
+          "status": "ok",
+          "result": "0n",
+          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "inferredPresent": true
+        },
+        {
+          "name": "bondingCurveDaiReserves",
+          "selector": "0x9883dfcd",
+          "mutability": "view",
+          "status": "ok",
+          "result": "0n",
+          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "inferredPresent": true
+        },
+        {
+          "name": "canUpdateRobotConfig",
+          "selector": "0xe08219ab",
+          "mutability": "view",
+          "status": "ok",
+          "result": true,
+          "raw": "0x0000000000000000000000000000000000000000000000000000000000000001",
+          "inferredPresent": true
+        },
+        {
+          "name": "checkAndUnlockVault",
+          "selector": "0x00947a13",
+          "mutability": "nonpayable",
+          "status": "revert",
+          "revertReason": "{\"code\":3,\"message\":\"execution reverted\",\"data\":\"0x05bd75ba\"}",
+          "inferredPresent": true
+        },
+        {
+          "name": "checkProjectTimeout",
+          "selector": "0x2b03c8b7",
+          "mutability": "nonpayable",
+          "status": "revert",
+          "revertReason": "{\"code\":3,\"message\":\"execution reverted\",\"data\":\"0x4c4f68ca\"}",
+          "inferredPresent": true
+        },
+        {
+          "name": "commissionRoomieRobot",
+          "selector": "0x5012fbb7",
+          "mutability": "nonpayable",
           "status": "revert",
           "revertReason": "{\"code\":3,\"message\":\"execution reverted\",\"data\":\"0x82b42900\"}",
+          "inferredPresent": true
+        },
+        {
+          "name": "commissionRoomieRobotWithVerifier",
+          "selector": "0xcbe6f50e",
+          "mutability": "nonpayable",
+          "status": "revert",
+          "revertReason": "{\"code\":3,\"message\":\"execution reverted\",\"data\":\"0x82b42900\"}",
+          "inferredPresent": true
+        },
+        {
+          "name": "completeProject",
+          "selector": "0x2245f152",
+          "mutability": "nonpayable",
+          "status": "revert",
+          "revertReason": "{\"code\":3,\"message\":\"execution reverted\",\"data\":\"0x82b42900\"}",
+          "inferredPresent": true
+        },
+        {
+          "name": "createOffGridBeeHabitatProposal",
+          "selector": "0x9332b48f",
+          "mutability": "nonpayable",
+          "status": "revert",
+          "revertReason": "{\"code\":3,\"message\":\"execution reverted\",\"data\":\"0x745a151e\"}",
           "inferredPresent": true
         },
         {
@@ -2643,7 +2278,7 @@
         {
           "name": "depositToVault",
           "selector": "0xb0462296",
-          "mutability": "payable",
+          "mutability": "nonpayable",
           "status": "revert",
           "revertReason": "{\"code\":3,\"message\":\"execution reverted\",\"data\":\"0x9a4f66bf\"}",
           "inferredPresent": true
@@ -2651,9 +2286,25 @@
         {
           "name": "executeProposal",
           "selector": "0x0d61b519",
-          "mutability": "view",
+          "mutability": "nonpayable",
           "status": "revert",
           "revertReason": "{\"code\":3,\"message\":\"execution reverted\",\"data\":\"0xe5713d2e\"}",
+          "inferredPresent": true
+        },
+        {
+          "name": "getMissionLedger",
+          "selector": "0x81e60031",
+          "mutability": "view",
+          "status": "ok",
+          "result": {
+            "acresSecured": "0n",
+            "hivesInstalled": "0n",
+            "honeyKgDistributedFree": "0n",
+            "atmosphericWaterLiters": "0n",
+            "solarKwhGenerated": "0n",
+            "batteryKwhStored": "0n"
+          },
+          "raw": "0x000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
           "inferredPresent": true
         },
         {
@@ -2693,8 +2344,44 @@
           "inferredPresent": true
         },
         {
+          "name": "getProjectExpired",
+          "selector": "0x353127ad",
+          "mutability": "view",
+          "status": "ok",
+          "result": false,
+          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "inferredPresent": true
+        },
+        {
+          "name": "getProjectFundingAmount",
+          "selector": "0x7bc7188f",
+          "mutability": "view",
+          "status": "ok",
+          "result": "0n",
+          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "inferredPresent": true
+        },
+        {
+          "name": "getProjectFundingRemaining",
+          "selector": "0xec379e90",
+          "mutability": "view",
+          "status": "ok",
+          "result": "0n",
+          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "inferredPresent": true
+        },
+        {
           "name": "getProjectId",
           "selector": "0x3d932dfb",
+          "mutability": "view",
+          "status": "ok",
+          "result": "0n",
+          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "inferredPresent": true
+        },
+        {
+          "name": "getProjectLastMilestoneTime",
+          "selector": "0x1f12c98c",
           "mutability": "view",
           "status": "ok",
           "result": "0n",
@@ -2711,6 +2398,51 @@
           "inferredPresent": true
         },
         {
+          "name": "getProjectMilestonesCompleted",
+          "selector": "0x22634a53",
+          "mutability": "view",
+          "status": "ok",
+          "result": 0,
+          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "inferredPresent": true
+        },
+        {
+          "name": "getProjectMissionDescription",
+          "selector": "0x1a48d91d",
+          "mutability": "view",
+          "status": "ok",
+          "result": "",
+          "raw": "0x00000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000000",
+          "inferredPresent": true
+        },
+        {
+          "name": "getProjectPayoutRecipient",
+          "selector": "0xeab7ef71",
+          "mutability": "view",
+          "status": "ok",
+          "result": "0x0000000000000000000000000000000000000000",
+          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "inferredPresent": true
+        },
+        {
+          "name": "getProjectPerMilestoneCap",
+          "selector": "0xaefc3759",
+          "mutability": "view",
+          "status": "ok",
+          "result": "0n",
+          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "inferredPresent": true
+        },
+        {
+          "name": "getProjectProposalId",
+          "selector": "0x81212e38",
+          "mutability": "view",
+          "status": "ok",
+          "result": "0n",
+          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "inferredPresent": true
+        },
+        {
           "name": "getProjectStartTime",
           "selector": "0xdcd33273",
           "mutability": "view",
@@ -2720,8 +2452,35 @@
           "inferredPresent": true
         },
         {
+          "name": "getProjectTrancheCeiling",
+          "selector": "0x01c6ebb5",
+          "mutability": "view",
+          "status": "ok",
+          "result": "0n",
+          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "inferredPresent": true
+        },
+        {
           "name": "getProposalAgainstVotes",
           "selector": "0xdfd9240d",
+          "mutability": "view",
+          "status": "ok",
+          "result": "0n",
+          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "inferredPresent": true
+        },
+        {
+          "name": "getProposalAwg",
+          "selector": "0xc72084dc",
+          "mutability": "view",
+          "status": "ok",
+          "result": false,
+          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "inferredPresent": true
+        },
+        {
+          "name": "getProposalBeeIndex",
+          "selector": "0xd9033404",
           "mutability": "view",
           "status": "ok",
           "result": "0n",
@@ -2742,7 +2501,7 @@
           "selector": "0x229acb17",
           "mutability": "view",
           "status": "ok",
-          "result": "0x",
+          "result": "",
           "raw": "0x00000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000000",
           "inferredPresent": true
         },
@@ -2756,8 +2515,35 @@
           "inferredPresent": true
         },
         {
+          "name": "getProposalEquipmentAcquisition",
+          "selector": "0xe7871043",
+          "mutability": "view",
+          "status": "ok",
+          "result": false,
+          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "inferredPresent": true
+        },
+        {
           "name": "getProposalExecuted",
           "selector": "0x1bd85e30",
+          "mutability": "view",
+          "status": "ok",
+          "result": false,
+          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "inferredPresent": true
+        },
+        {
+          "name": "getProposalForVotes",
+          "selector": "0x28cbd8c4",
+          "mutability": "view",
+          "status": "ok",
+          "result": "0n",
+          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "inferredPresent": true
+        },
+        {
+          "name": "getProposalHoneyProduction",
+          "selector": "0xc0b5e294",
           "mutability": "view",
           "status": "ok",
           "result": false,
@@ -2774,6 +2560,24 @@
           "inferredPresent": true
         },
         {
+          "name": "getProposalLandAcquisition",
+          "selector": "0x098d0049",
+          "mutability": "view",
+          "status": "ok",
+          "result": false,
+          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "inferredPresent": true
+        },
+        {
+          "name": "getProposalPayoutRecipient",
+          "selector": "0x2df8652d",
+          "mutability": "view",
+          "status": "ok",
+          "result": "0x0000000000000000000000000000000000000000",
+          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "inferredPresent": true
+        },
+        {
           "name": "getProposalProposer",
           "selector": "0x5f90af2a",
           "mutability": "view",
@@ -2783,12 +2587,111 @@
           "inferredPresent": true
         },
         {
+          "name": "getProposalRequestedFunding",
+          "selector": "0x569aec13",
+          "mutability": "view",
+          "status": "ok",
+          "result": "0n",
+          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "inferredPresent": true
+        },
+        {
+          "name": "getProposalSolarAndBattery",
+          "selector": "0xea9d250d",
+          "mutability": "view",
+          "status": "ok",
+          "result": false,
+          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "inferredPresent": true
+        },
+        {
+          "name": "getProposalStartEpoch",
+          "selector": "0x5bf1f9a8",
+          "mutability": "view",
+          "status": "ok",
+          "result": "0n",
+          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "inferredPresent": true
+        },
+        {
+          "name": "getProposalStartTime",
+          "selector": "0x17fdb84e",
+          "mutability": "view",
+          "status": "ok",
+          "result": "0n",
+          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "inferredPresent": true
+        },
+        {
+          "name": "getProposalTargetAcres",
+          "selector": "0xb7f83bd5",
+          "mutability": "view",
+          "status": "ok",
+          "result": "0n",
+          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "inferredPresent": true
+        },
+        {
+          "name": "getRobotMcuEcdsaSigner",
+          "selector": "0xb05fa172",
+          "mutability": "view",
+          "status": "ok",
+          "result": "0x0000000000000000000000000000000000000000",
+          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "inferredPresent": true
+        },
+        {
+          "name": "getRobotOtsChainTip",
+          "selector": "0x0a60c0ae",
+          "mutability": "view",
+          "status": "ok",
+          "result": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "inferredPresent": true
+        },
+        {
+          "name": "getRobotOtsRemaining",
+          "selector": "0x6bfb0ce9",
+          "mutability": "view",
+          "status": "ok",
+          "result": "0n",
+          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "inferredPresent": true
+        },
+        {
+          "name": "getRobotPqcMerkleRoot",
+          "selector": "0x918b059c",
+          "mutability": "view",
+          "status": "ok",
+          "result": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "inferredPresent": true
+        },
+        {
+          "name": "getRobotPqcPublicKeyHash",
+          "selector": "0x75951062",
+          "mutability": "view",
+          "status": "ok",
+          "result": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "inferredPresent": true
+        },
+        {
+          "name": "getTotalActiveLpSupply",
+          "selector": "0x3ab2edc6",
+          "mutability": "view",
+          "status": "ok",
+          "result": "0n",
+          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "inferredPresent": true
+        },
+        {
           "name": "getVaultBalance",
           "selector": "0xed12e8ef",
-          "mutability": "payable",
+          "mutability": "view",
           "status": "ok",
-          "result": "0x78fe",
-          "raw": "0x78fe",
+          "result": "0n",
+          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
           "inferredPresent": true
         },
         {
@@ -2810,6 +2713,51 @@
           "inferredPresent": true
         },
         {
+          "name": "isConfigUpdatable",
+          "selector": "0xb4988a13",
+          "mutability": "view",
+          "status": "ok",
+          "result": true,
+          "raw": "0x0000000000000000000000000000000000000000000000000000000000000001",
+          "inferredPresent": true
+        },
+        {
+          "name": "isPqcLeafUsed",
+          "selector": "0xa33e6134",
+          "mutability": "view",
+          "status": "ok",
+          "result": false,
+          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "inferredPresent": true
+        },
+        {
+          "name": "isPqcVerifierEnabled",
+          "selector": "0x0981153b",
+          "mutability": "view",
+          "status": "ok",
+          "result": true,
+          "raw": "0x0000000000000000000000000000000000000000000000000000000000000001",
+          "inferredPresent": true
+        },
+        {
+          "name": "isRobotCommissioned",
+          "selector": "0x062d37d5",
+          "mutability": "view",
+          "status": "ok",
+          "result": false,
+          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "inferredPresent": true
+        },
+        {
+          "name": "isRobotConfigured",
+          "selector": "0x632e7c60",
+          "mutability": "view",
+          "status": "ok",
+          "result": false,
+          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "inferredPresent": true
+        },
+        {
           "name": "isVaultUnlocked",
           "selector": "0x94655d0f",
           "mutability": "view",
@@ -2819,12 +2767,95 @@
           "inferredPresent": true
         },
         {
+          "name": "issueMonthlyLpTokens",
+          "selector": "0x48942832",
+          "mutability": "nonpayable",
+          "status": "revert",
+          "revertReason": "{\"code\":3,\"message\":\"execution reverted\",\"data\":\"0x82b42900\"}",
+          "inferredPresent": true
+        },
+        {
+          "name": "joinDAO",
+          "selector": "0xf63d13d7",
+          "mutability": "nonpayable",
+          "status": "ok",
+          "result": "0xd6dc",
+          "raw": "0xd6dc",
+          "inferredPresent": true
+        },
+        {
+          "name": "lpSupplyByEpoch",
+          "selector": "0xbaa7ee47",
+          "mutability": "view",
+          "status": "ok",
+          "result": "0n",
+          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "inferredPresent": true
+        },
+        {
+          "name": "member",
+          "selector": "0xe7d4539e",
+          "mutability": "view",
+          "status": "ok",
+          "result": false,
+          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "inferredPresent": true
+        },
+        {
+          "name": "monthlyLpBalances",
+          "selector": "0xd019bac9",
+          "mutability": "view",
+          "status": "ok",
+          "result": [
+            "0n",
+            "0n"
+          ],
+          "raw": "0x00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "inferredPresent": true
+        },
+        {
+          "name": "nextMilestoneUnlockTime",
+          "selector": "0x60a60a25",
+          "mutability": "view",
+          "status": "ok",
+          "result": "0n",
+          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "inferredPresent": true
+        },
+        {
           "name": "obsToken",
           "selector": "0x58d350ee",
           "mutability": "pure",
           "status": "ok",
-          "result": "502201189585859166940593323205208995284420717642n",
+          "result": "0x57f77AeD5605Be539C055A56fB267D38d794Ec4A",
           "raw": "0x00000000000000000000000057f77aed5605be539c055a56fb267d38d794ec4a",
+          "inferredPresent": true
+        },
+        {
+          "name": "optimalBeeFlourishingReached",
+          "selector": "0x07ff4d4d",
+          "mutability": "view",
+          "status": "ok",
+          "result": false,
+          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "inferredPresent": true
+        },
+        {
+          "name": "pqcLeafUsed",
+          "selector": "0x43663586",
+          "mutability": "view",
+          "status": "ok",
+          "result": false,
+          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "inferredPresent": true
+        },
+        {
+          "name": "pqcVerifierEnabled",
+          "selector": "0x7ff7d84f",
+          "mutability": "view",
+          "status": "ok",
+          "result": true,
+          "raw": "0x0000000000000000000000000000000000000000000000000000000000000001",
           "inferredPresent": true
         },
         {
@@ -2846,20 +2877,103 @@
           "inferredPresent": true
         },
         {
+          "name": "revokeAndUpdateImmutability",
+          "selector": "0xc1b20072",
+          "mutability": "nonpayable",
+          "status": "revert",
+          "revertReason": "{\"code\":3,\"message\":\"execution reverted\",\"data\":\"0x82b42900\"}",
+          "inferredPresent": true
+        },
+        {
           "name": "robot",
           "selector": "0x970a211e",
           "mutability": "view",
           "status": "ok",
-          "result": false,
+          "result": [
+            "0x0000000000000000000000000000000000000000000000000000000000000000",
+            "0x0000000000000000000000000000000000000000",
+            "0x0000000000000000000000000000000000000000000000000000000000000000",
+            "0n",
+            false,
+            false,
+            "0x0000000000000000000000000000000000000000000000000000000000000000"
+          ],
           "raw": "0x0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "inferredPresent": true
+        },
+        {
+          "name": "robotAuthorizeAndReleaseMilestone",
+          "selector": "0xebc156ce",
+          "mutability": "nonpayable",
+          "status": "revert",
+          "revertReason": "{\"code\":3,\"message\":\"execution reverted\",\"data\":\"0x82b42900\"}",
+          "inferredPresent": true
+        },
+        {
+          "name": "robotAuthorizeAndReleaseMilestoneWithVerifier",
+          "selector": "0x65bd35b3",
+          "mutability": "nonpayable",
+          "status": "revert",
+          "revertReason": "{\"code\":3,\"message\":\"execution reverted\",\"data\":\"0x82b42900\"}",
+          "inferredPresent": true
+        },
+        {
+          "name": "setPqcVerifierEnabled",
+          "selector": "0xdc5f6977",
+          "mutability": "nonpayable",
+          "status": "revert",
+          "revertReason": "{\"code\":3,\"message\":\"execution reverted\",\"data\":\"0x82b42900\"}",
+          "inferredPresent": true
+        },
+        {
+          "name": "setupRoomieRobotAndLock",
+          "selector": "0x1e26a105",
+          "mutability": "nonpayable",
+          "status": "revert",
+          "revertReason": "{\"code\":3,\"message\":\"execution reverted\",\"data\":\"0x82b42900\"}",
           "inferredPresent": true
         },
         {
           "name": "syncVault",
           "selector": "0xf9777956",
-          "mutability": "payable",
+          "mutability": "nonpayable",
           "status": "revert",
           "revertReason": "{\"code\":3,\"message\":\"execution reverted\",\"data\":\"0xcbf261db\"}",
+          "inferredPresent": true
+        },
+        {
+          "name": "totalObsReleased",
+          "selector": "0x0a39f528",
+          "mutability": "view",
+          "status": "ok",
+          "result": "0n",
+          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "inferredPresent": true
+        },
+        {
+          "name": "totalObsVaultBalance",
+          "selector": "0xb7e0d563",
+          "mutability": "view",
+          "status": "ok",
+          "result": "0n",
+          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "inferredPresent": true
+        },
+        {
+          "name": "totalReservedForProjects",
+          "selector": "0x52d981bb",
+          "mutability": "view",
+          "status": "ok",
+          "result": "0n",
+          "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "inferredPresent": true
+        },
+        {
+          "name": "updateRobotPqcPublicKey",
+          "selector": "0x7a2d5e45",
+          "mutability": "nonpayable",
+          "status": "revert",
+          "revertReason": "{\"code\":3,\"message\":\"execution reverted\",\"data\":\"0x82b42900\"}",
           "inferredPresent": true
         },
         {
@@ -2869,6 +2983,14 @@
           "status": "ok",
           "result": false,
           "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "inferredPresent": true
+        },
+        {
+          "name": "vote",
+          "selector": "0xc9d27afe",
+          "mutability": "nonpayable",
+          "status": "revert",
+          "revertReason": "{\"code\":3,\"message\":\"execution reverted\",\"data\":\"0x635e8737\"}",
           "inferredPresent": true
         }
       ]
@@ -3350,8 +3472,8 @@
           "selector": "0xa3cc2e90",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x7884",
-          "raw": "0x7884",
+          "result": "0x7858",
+          "raw": "0x7858",
           "inferredPresent": true
         },
         {
@@ -3610,8 +3732,8 @@
           "selector": "0xf63d13d7",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x1f15b",
-          "raw": "0x1f15b",
+          "result": "0x1f12f",
+          "raw": "0x1f12f",
           "inferredPresent": true
         },
         {
@@ -3763,8 +3885,8 @@
           "selector": "0x0bf6cc08",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x7025",
-          "raw": "0x7025",
+          "result": "0x6ff9",
+          "raw": "0x6ff9",
           "inferredPresent": true
         },
         {
@@ -4296,8 +4418,8 @@
           "selector": "0xcc3ab5c6",
           "mutability": "nonpayable",
           "status": "ok",
-          "result": "0x6ede",
-          "raw": "0x6ede",
+          "result": "0x6eb2",
+          "raw": "0x6eb2",
           "inferredPresent": true
         },
         {
@@ -4339,8 +4461,8 @@
           "selector": "0xdd146e77",
           "mutability": "nonpayable",
           "status": "ok",
-          "result": "0x74ed",
-          "raw": "0x74ed",
+          "result": "0x74c1",
+          "raw": "0x74c1",
           "inferredPresent": true
         },
         {
@@ -4391,8 +4513,8 @@
           "selector": "0xb0eb5dd4",
           "mutability": "nonpayable",
           "status": "ok",
-          "result": "0x6dea",
-          "raw": "0x6dea",
+          "result": "0x6dbe",
+          "raw": "0x6dbe",
           "inferredPresent": true
         },
         {
@@ -4418,8 +4540,8 @@
           "selector": "0xf63d13d7",
           "mutability": "nonpayable",
           "status": "ok",
-          "result": "0x16e7c",
-          "raw": "0x16e7c",
+          "result": "0x16e50",
+          "raw": "0x16e50",
           "inferredPresent": true
         },
         {
@@ -4514,8 +4636,8 @@
           "selector": "0x049872ca",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x7bb7",
-          "raw": "0x7bb7",
+          "result": "0x7b8b",
+          "raw": "0x7b8b",
           "inferredPresent": true
         },
         {
@@ -4688,8 +4810,8 @@
           "selector": "0x4d08e491",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x793e",
-          "raw": "0x793e",
+          "result": "0x7911",
+          "raw": "0x7911",
           "inferredPresent": true
         },
         {
@@ -4732,8 +4854,8 @@
           "selector": "0x6695fd8b",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x6d8f",
-          "raw": "0x6d8f",
+          "result": "0x6d63",
+          "raw": "0x6d63",
           "inferredPresent": true
         },
         {
@@ -4786,8 +4908,8 @@
           "selector": "0x7a4db2da",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x734d",
-          "raw": "0x734d",
+          "result": "0x7320",
+          "raw": "0x7320",
           "inferredPresent": true
         },
         {
@@ -4812,8 +4934,8 @@
           "selector": "0x934f4b31",
           "mutability": "payable",
           "status": "ok",
-          "result": "0xb707",
-          "raw": "0xb707",
+          "result": "0xb6d2",
+          "raw": "0xb6d2",
           "inferredPresent": true
         },
         {
@@ -4821,8 +4943,8 @@
           "selector": "0x93c94933",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x7257",
-          "raw": "0x7257",
+          "result": "0x722b",
+          "raw": "0x722b",
           "inferredPresent": true
         },
         {
@@ -4882,8 +5004,8 @@
           "selector": "0xa3cc2e90",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x7bab",
-          "raw": "0x7bab",
+          "result": "0x7b7f",
+          "raw": "0x7b7f",
           "inferredPresent": true
         },
         {
@@ -5115,8 +5237,8 @@
           "selector": "0xed12e8ef",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x7585",
-          "raw": "0x7585",
+          "result": "0x7559",
+          "raw": "0x7559",
           "inferredPresent": true
         },
         {
@@ -5142,8 +5264,8 @@
           "selector": "0xf63d13d7",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x1db96",
-          "raw": "0x1db96",
+          "result": "0x1db6a",
+          "raw": "0x1db6a",
           "inferredPresent": true
         },
         {
@@ -5429,8 +5551,8 @@
           "selector": "0x13ed8a22",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x8168",
-          "raw": "0x8168",
+          "result": "0x813c",
+          "raw": "0x813c",
           "inferredPresent": true
         },
         {
@@ -5659,8 +5781,8 @@
           "selector": "0xc6bf40f0",
           "mutability": "view",
           "status": "ok",
-          "result": "1798087639n",
-          "raw": "0x000000000000000000000000000000000000000000000000000000006b2ca3d7",
+          "result": "1798097473n",
+          "raw": "0x000000000000000000000000000000000000000000000000000000006b2cca41",
           "inferredPresent": true
         },
         {
@@ -5693,8 +5815,8 @@
           "selector": "0xd97f06ff",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x8588",
-          "raw": "0x8588",
+          "result": "0x855c",
+          "raw": "0x855c",
           "inferredPresent": true
         },
         {
@@ -5833,8 +5955,8 @@
           "selector": "0x7f4e4849",
           "mutability": "payable",
           "status": "ok",
-          "result": "0xd7fd",
-          "raw": "0xd7fd",
+          "result": "0xd7d1",
+          "raw": "0xd7d1",
           "inferredPresent": true
         },
         {
@@ -5851,8 +5973,8 @@
           "selector": "0x94655d0f",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x83f0",
-          "raw": "0x83f0",
+          "result": "0x83c4",
+          "raw": "0x83c4",
           "inferredPresent": true
         },
         {
@@ -5860,8 +5982,8 @@
           "selector": "0xf63d13d7",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x1878c",
-          "raw": "0x1878c",
+          "result": "0x18760",
+          "raw": "0x18760",
           "inferredPresent": true
         },
         {
@@ -6115,8 +6237,8 @@
           "selector": "0x6ca9804d",
           "mutability": "payable",
           "status": "ok",
-          "result": "0xb628",
-          "raw": "0xb628",
+          "result": "0xb5f3",
+          "raw": "0xb5f3",
           "inferredPresent": true
         },
         {
@@ -6151,8 +6273,8 @@
           "selector": "0x883587d3",
           "mutability": "payable",
           "status": "ok",
-          "result": "0xc772",
-          "raw": "0xc772",
+          "result": "0xc746",
+          "raw": "0xc746",
           "inferredPresent": true
         },
         {
@@ -6231,8 +6353,8 @@
           "selector": "0xc5612b1f",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x7991",
-          "raw": "0x7991",
+          "result": "0x7965",
+          "raw": "0x7965",
           "inferredPresent": true
         },
         {
@@ -6319,8 +6441,8 @@
           "selector": "0xed12e8ef",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x7c0b",
-          "raw": "0x7c0b",
+          "result": "0x7bdf",
+          "raw": "0x7bdf",
           "inferredPresent": true
         },
         {
@@ -6346,8 +6468,8 @@
           "selector": "0xf63d13d7",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x12188",
-          "raw": "0x12188",
+          "result": "0x1215b",
+          "raw": "0x1215b",
           "inferredPresent": true
         },
         {
@@ -6391,8 +6513,8 @@
           "selector": "0x19b21e58",
           "mutability": "payable",
           "status": "ok",
-          "result": "0xc275",
-          "raw": "0xc275",
+          "result": "0xc240",
+          "raw": "0xc240",
           "inferredPresent": true
         }
       ]
@@ -6486,8 +6608,8 @@
           "selector": "0x384f025b",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x7b31",
-          "raw": "0x7b31",
+          "result": "0x7b04",
+          "raw": "0x7b04",
           "inferredPresent": true
         },
         {
@@ -6661,8 +6783,8 @@
           "selector": "0x9a9e511a",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x6a64",
-          "raw": "0x6a64",
+          "result": "0x6a38",
+          "raw": "0x6a38",
           "inferredPresent": true
         },
         {
@@ -6679,8 +6801,8 @@
           "selector": "0xa40c4a74",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x6fe6",
-          "raw": "0x6fe6",
+          "result": "0x6fba",
+          "raw": "0x6fba",
           "inferredPresent": true
         },
         {
@@ -6822,8 +6944,8 @@
           "selector": "0x824ea8ed",
           "mutability": "payable",
           "status": "ok",
-          "result": "0x60df",
-          "raw": "0x60df",
+          "result": "0x60aa",
+          "raw": "0x60aa",
           "inferredPresent": true
         },
         {
@@ -6935,9 +7057,9 @@
     }
   },
   "summary": {
-    "functions": 774,
-    "ok": 630,
-    "reverted": 144,
+    "functions": 786,
+    "ok": 638,
+    "reverted": 148,
     "unsupported": 0,
     "selectorNotFoundInBytecode": 16,
     "contracts": 11

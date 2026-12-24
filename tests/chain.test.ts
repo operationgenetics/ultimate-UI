@@ -11,7 +11,7 @@
  */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { contracts, abi, rpc, selector, decodeResult } from "../scripts/probe.ts";
+import { contracts, abi, rpc, selector, bytecodeHasSelector, decodeResult } from "../scripts/probe.ts";
 
 type Key = keyof typeof contracts;
 const DUMMY = "0x0000000000000000000000000000000000000001";
@@ -104,16 +104,19 @@ test("every recovered ABI function has a selector in the live runtime bytecode",
     const bytecode = (await code(key)).toLowerCase();
     const absent = new Set(KNOWN_ABSENT[key] ?? []);
     for (const item of abi(key).filter((x) => x.type === "function")) {
-      const sel = selector(item).slice(2).toLowerCase();
-      if (!bytecode.includes(sel) && !absent.has(item.name)) failures.push(`${key}.${item.name} (${sel})`);
+      if (!bytecodeHasSelector(bytecode, selector(item)) && !absent.has(item.name)) {
+        failures.push(`${key}.${item.name} (${selector(item)})`);
+      }
     }
     // The allowlist itself must stay honest: every listed name must really
     // be absent, so a future redeploy that restores them fails loudly here.
     for (const name of absent) {
       const item = abi(key).find((x) => x.type === "function" && x.name === name);
       assert.ok(item, `${key}.${name} in KNOWN_ABSENT must exist in the recovered ABI`);
-      const sel = selector(item).slice(2).toLowerCase();
-      assert.ok(!bytecode.includes(sel), `${key}.${name} is allowlisted as absent but its selector is present`);
+      assert.ok(
+        !bytecodeHasSelector(bytecode, selector(item)),
+        `${key}.${name} is allowlisted as absent but its selector is present`,
+      );
     }
   }
   assert.deepEqual(failures, [], `selectors missing from runtime bytecode: ${failures.join(", ")}`);
@@ -203,6 +206,7 @@ test("DAO main counters and wallet-scoped getters are live", async () => {
     }
   }
   assert.equal(typeof await call("bee", "getVotingPower", [DUMMY]), "bigint");
+  assert.equal(typeof await call("bee", "member", [DUMMY]), "boolean");
   assert.equal(typeof await call("corral", "votingPower", [DUMMY]), "bigint");
   assert.equal(typeof await call("dac", "lpBalances", [DUMMY]), "bigint");
   assert.equal(typeof await call("forest", "isMember", [DUMMY]), "boolean");
