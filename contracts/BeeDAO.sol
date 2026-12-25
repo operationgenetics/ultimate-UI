@@ -355,45 +355,13 @@ contract BeeDAO {
 
     function authorizeProjectTranche(uint256 projectId, uint256 trancheIndex, address to, uint256 nonce, bytes calldata pqcSignature) external {
         require(msg.sender == roomieRobot, "Only robot");
-        require(roomieRobot != address(0), "Robot not set");
-        require(fundsUnlocked(), "Bonding curve not unlocked (5B DAI)");
-        Project storage pr = projects[projectId];
-        require(pr.exists && !pr.completed, "Project invalid/completed");
-        require(trancheIndex < pr.trancheCount && trancheIndex == pr.completedTranches, "Bad tranche order");
-        uint256 approved = projectApprovedProposalId[projectId];
-        require(approved != 0, "Project has no approved proposal");
-        Proposal storage prop = proposals[approved];
-        require(prop.executed && prop.yesVotes > prop.noVotes && prop.yesVotes > 0, "Linked proposal not passed");
-        Tranche storage tr = projectTranches[projectId][trancheIndex];
-        require(!tr.spent && tr.amount > 0, "Tranche spent/invalid");
-        require(pr.spentOBS + tr.amount <= pr.totalBudgetOBS, "Exceeds project budget");
-        require(to != address(0), "Bad recipient");
-        require(!usedSpendNonce[nonce], "Nonce used");
-        if (periodStart == 0 || block.timestamp >= periodStart + BIMONTHLY_INTERVAL) { periodStart = block.timestamp; periodSpent = 0; }
-        require(periodSpent == 0, "Already authorized this period");
-        require(block.timestamp >= lastAuthorizationTime + BIMONTHLY_INTERVAL || lastAuthorizationTime == 0, "60 day interval not met");
-        uint256 maxSpend = (obsVaultBalance * MAX_BIMONTHLY_BPS) / BPS_DENOMINATOR;
-        require(tr.amount <= maxSpend && tr.amount <= obsVaultBalance, "Exceeds cap/balance");
-        bytes32 digest = getProjectTrancheAuthDigest(projectId, trancheIndex, to, tr.amount, tr.milestone, nonce);
-        require(_verifyRobotPqc(digest, pqcSignature), "PQC verification failed");
-        usedSpendNonce[nonce] = true;
-        lastAuthorizationTime = block.timestamp;
-        periodSpent += tr.amount;
-        obsVaultBalance -= tr.amount;
-        pr.spentOBS += tr.amount;
-        pr.completedTranches += 1;
-        tr.spent = true; tr.spentAt = block.timestamp; tr.recipient = to;
-        if (pr.completedTranches == pr.trancheCount || pr.spentOBS == pr.totalBudgetOBS) { pr.completed = true; emit ProjectCompleted(projectId); }
-        require(IERC20(OBS_TOKEN).transfer(to, tr.amount), "OBS transfer failed");
-        emit RobotSpendAuthorized(msg.sender, to, tr.amount, tr.milestone, block.timestamp);
-        emit TrancheSpent(projectId, trancheIndex, to, tr.amount, tr.milestone);
+        _authorizeMatchedTranche(projectId, trancheIndex, to, nonce, pqcSignature);
     }
 
     /// @notice Legacy name kept for ABI; requires matching registered tranche and on-chain PQC proof.
     function authorizeBimonthlySpend(address to, uint256 amount, string calldata milestone, uint256 nonce, bytes calldata pqcSignature) external {
         require(msg.sender == roomieRobot, "Only robot");
         (uint256 projectId, uint256 trancheIndex) = _findMatchingNextTranche(to, amount, milestone);
-        // delegate by calling internal flow via this contract pattern: replicate minimal checks then call internal
         _authorizeMatchedTranche(projectId, trancheIndex, to, nonce, pqcSignature);
     }
 
