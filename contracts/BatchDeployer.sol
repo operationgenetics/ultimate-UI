@@ -14,8 +14,9 @@ contract BatchDeployer {
             bytes calldata code = initCodes[i];
             require(code.length > 0, "Empty init code");
             address addr;
+            bytes memory m = code; // copy calldata to memory
             assembly {
-                addr := create(0, code.offset, code.length)
+                addr := create(0, add(m, 0x20), mload(m))
             }
             require(addr != address(0), "CREATE failed");
             deployed[i] = addr;
