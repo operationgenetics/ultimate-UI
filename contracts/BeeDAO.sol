@@ -84,6 +84,28 @@ contract BeeDAO {
     mapping(uint256 => Proposal) public proposals;
     mapping(uint256 => mapping(address => bool)) public hasVoted;
 
+    // --- Project / tranche / milestone model (on-chain) ---
+    struct Project {
+        string name;
+        uint256 totalBudgetOBS;
+        uint256 spentOBS;
+        uint256 trancheCount;
+        uint256 completedTranches;
+        bool completed;
+        bool exists;
+    }
+    struct Tranche {
+        uint256 amount;
+        string milestone;
+        bool spent;
+        uint256 spentAt;
+        address recipient;
+    }
+    uint256 public projectCount;
+    mapping(uint256 => Project) public projects;
+    mapping(uint256 => mapping(uint256 => Tranche)) public projectTranches;
+    mapping(uint256 => uint256) public projectApprovedProposalId;
+
     // --- Events ---
     event MemberJoined(address indexed member, uint256 timestamp);
     event MonthlyLPIssued(address indexed member, uint256 indexed epoch, uint256 amount);
@@ -95,6 +117,12 @@ contract BeeDAO {
     event PermissionsRevoked(address indexed admin);
     event VaultDeposit(address indexed token, address indexed from, uint256 amount);
     event RobotSpendAuthorized(address indexed robot, address indexed to, uint256 amount, string milestone, uint256 when);
+    event ProposalExecuted(uint256 indexed proposalId, bool passed);
+    event ProjectRegistered(uint256 indexed projectId, string name, uint256 totalBudgetOBS, uint256 trancheCount);
+    event TrancheRegistered(uint256 indexed projectId, uint256 indexed trancheIndex, uint256 amount, string milestone);
+    event ProjectProposalLinked(uint256 indexed projectId, uint256 indexed proposalId);
+    event TrancheSpent(uint256 indexed projectId, uint256 indexed trancheIndex, address indexed recipient, uint256 amount, string milestone);
+    event ProjectCompleted(uint256 indexed projectId);
 
     constructor() {
         admin = ROBOT_ADMIN;
@@ -225,7 +253,7 @@ contract BeeDAO {
         robot = _robot;
     }
 
-    // --- Vault / bonding curve ---
+    // --- Vault / bonding curve (real OBS bonding curve API) ---
     function depositOBS(uint256 amount) external {
         require(amount > 0, "Amount=0");
         require(IERC20(OBS_TOKEN).transferFrom(msg.sender, address(this), amount), "OBS transfer failed");
@@ -233,38 +261,82 @@ contract BeeDAO {
         emit VaultDeposit(OBS_TOKEN, msg.sender, amount);
     }
 
-    function depositDAI(uint256 amount, address daiToken) external {
-        require(amount > 0, "Amount=0");
-        require(IERC20(daiToken).transferFrom(msg.sender, address(this), amount), "DAI transfer failed");
-        daiVaultBalance += amount;
-        emit VaultDeposit(daiToken, msg.sender, amount);
+    /// @notice Disabled: do not fake unlock via arbitrary DAI deposit. Unlock is read from OBS bonding curve.
+    function depositDAI(uint256, address) external pure {
+        revert("Disabled: unlock uses OBS bonding curve totalDaiCollected/daiReserve");
+    }
+
+    /// @notice Reads DAI raised from OBS bonding curve: totalDaiCollected() then daiReserve().
+    function getBondingCurveDaiRaised() public view returns (uint256) {
+        (bool ok, bytes memory ret) = OBS_TOKEN.staticcall(abi.encodeWithSignature("totalDaiCollected()"));
+        if (ok && ret.length >= 32) return abi.decode(ret, (uint256));
+        (ok, ret) = OBS_TOKEN.staticcall(abi.encodeWithSignature("daiReserve()"));
+        if (ok && ret.length >= 32) return abi.decode(ret, (uint256));
+        return 0;
     }
 
     function fundsUnlocked() public view returns (bool) {
-        return daiVaultBalance >= BONDING_CURVE_THRESHOLD_DAI;
+        return getBondingCurveDaiRaised() >= BONDING_CURVE_THRESHOLD_DAI;
     }
 
-    // --- Hybrid PQC robot spend (1 per 60 days, 10% cap) ---
+    // --- Project / tranche / proposal enforcement ---
+    function registerProject(string calldata name, uint256 totalBudgetOBS, uint256[] calldata trancheAmounts, string[] calldata trancheMilestones) external onlyRobotAdmin notImmutable returns (uint256 projectId) {
+        require(bytes(name).length > 0, "Empty name");
+        require(totalBudgetOBS > 0, "Zero budget");
+        require(trancheAmounts.length == trancheMilestones.length && trancheAmounts.length > 0, "Bad tranches");
+        uint256 sum;
+        projectId = ++projectCount;
+        Project storage pr = projects[projectId];
+        pr.name = name; pr.totalBudgetOBS = totalBudgetOBS; pr.trancheCount = trancheAmounts.length; pr.exists = true;
+        for (uint256 i = 0; i < trancheAmounts.length; i++) {
+            require(trancheAmounts[i] > 0 && bytes(trancheMilestones[i]).length > 0, "Bad tranche");
+            sum += trancheAmounts[i];
+            projectTranches[projectId][i] = Tranche({amount: trancheAmounts[i], milestone: trancheMilestones[i], spent: false, spentAt: 0, recipient: address(0)});
+            emit TrancheRegistered(projectId, i, trancheAmounts[i], trancheMilestones[i]);
+        }
+        require(sum == totalBudgetOBS, "Tranche sum != budget");
+        emit ProjectRegistered(projectId, name, totalBudgetOBS, trancheAmounts.length);
+    }
+
+    function executeProposal(uint256 proposalId) external {
+        Proposal storage prop = proposals[proposalId];
+        require(prop.proposer != address(0), "No proposal");
+        require(block.timestamp > prop.deadline, "Voting not ended");
+        require(!prop.executed, "Already executed");
+        prop.executed = true;
+        bool passed = prop.yesVotes > prop.noVotes && prop.yesVotes > 0;
+        emit ProposalExecuted(proposalId, passed);
+        require(passed, "Proposal did not pass");
+    }
+
+    function linkProjectProposal(uint256 projectId, uint256 proposalId) external {
+        require(msg.sender == ROBOT_ADMIN || msg.sender == roomieRobot, "Only admin or robot");
+        Project storage pr = projects[projectId];
+        require(pr.exists, "Project not found");
+        Proposal storage prop = proposals[proposalId];
+        require(prop.proposer != address(0) && prop.executed, "Proposal not executed");
+        require(prop.yesVotes > prop.noVotes && prop.yesVotes > 0, "Proposal not passed");
+        projectApprovedProposalId[projectId] = proposalId;
+        emit ProjectProposalLinked(projectId, proposalId);
+    }
+
+    // --- Hybrid PQC robot spend (1 per 60 days, 10% cap, project/tranche/budget/proposal enforced) ---
     function _verifyRobotPqc(bytes32 digest, bytes calldata pqcSignature) internal view returns (bool) {
         bytes32 pkHash = daoPqcPublicKey;
         if (pkHash == bytes32(0) || pqcSignature.length == 0) return false;
 
-        // (a) External PQC verifier staticcall (configured PqcHotsVerifier).
         (bool ok, bytes memory ret) = PQC_VERIFIER.staticcall(
             abi.encodeWithSignature("verify(bytes32,bytes,bytes32)", digest, pqcSignature, pkHash)
         );
         if (ok && ret.length >= 32) {
             if (abi.decode(ret, (bool))) return true;
         }
-        // Also try with stored public key bytes if available.
         if (roomiePqcKey.length > 0) {
             (ok, ret) = PQC_VERIFIER.staticcall(
                 abi.encodeWithSignature("verify(bytes32,bytes,bytes)", digest, pqcSignature, roomiePqcKey)
             );
             if (ok && ret.length >= 32 && abi.decode(ret, (bool))) return true;
         }
-
-        // (b) On-chain native WOTS+ verification fallback (no insecure hash-commitment fallback).
         if (pqcSignature.length == 67 * 32 + 32) {
             (bytes32[67] memory sig, bytes32 seed) = abi.decode(pqcSignature, (bytes32[67], bytes32));
             return ObscuraPQC.verify(digest, sig, seed, pkHash);
@@ -277,25 +349,100 @@ contract BeeDAO {
         return false;
     }
 
-    function authorizeBimonthlySpend(address to, uint256 amount, string calldata milestone, uint256 nonce, bytes calldata pqcSignature) external {
+    function getProjectTrancheAuthDigest(uint256 projectId, uint256 trancheIndex, address to, uint256 amount, string memory milestone, uint256 nonce) public view returns (bytes32) {
+        return keccak256(abi.encode(address(this), block.chainid, projectId, trancheIndex, to, amount, keccak256(bytes(milestone)), nonce, daoPqcPublicKey, periodStart, periodSpent));
+    }
+
+    function authorizeProjectTranche(uint256 projectId, uint256 trancheIndex, address to, uint256 nonce, bytes calldata pqcSignature) external {
         require(msg.sender == roomieRobot, "Only robot");
         require(roomieRobot != address(0), "Robot not set");
         require(fundsUnlocked(), "Bonding curve not unlocked (5B DAI)");
-        require(to != address(0) && amount > 0, "Bad params");
-        require(bytes(milestone).length > 0, "Milestone required");
+        Project storage pr = projects[projectId];
+        require(pr.exists && !pr.completed, "Project invalid/completed");
+        require(trancheIndex < pr.trancheCount && trancheIndex == pr.completedTranches, "Bad tranche order");
+        uint256 approved = projectApprovedProposalId[projectId];
+        require(approved != 0, "Project has no approved proposal");
+        Proposal storage prop = proposals[approved];
+        require(prop.executed && prop.yesVotes > prop.noVotes && prop.yesVotes > 0, "Linked proposal not passed");
+        Tranche storage tr = projectTranches[projectId][trancheIndex];
+        require(!tr.spent && tr.amount > 0, "Tranche spent/invalid");
+        require(pr.spentOBS + tr.amount <= pr.totalBudgetOBS, "Exceeds project budget");
+        require(to != address(0), "Bad recipient");
         require(!usedSpendNonce[nonce], "Nonce used");
         if (periodStart == 0 || block.timestamp >= periodStart + BIMONTHLY_INTERVAL) { periodStart = block.timestamp; periodSpent = 0; }
         require(periodSpent == 0, "Already authorized this period");
+        require(block.timestamp >= lastAuthorizationTime + BIMONTHLY_INTERVAL || lastAuthorizationTime == 0, "60 day interval not met");
         uint256 maxSpend = (obsVaultBalance * MAX_BIMONTHLY_BPS) / BPS_DENOMINATOR;
-        require(amount <= maxSpend && amount <= obsVaultBalance, "Exceeds cap/balance");
-        bytes32 digest = keccak256(abi.encode(address(this), block.chainid, to, amount, keccak256(bytes(milestone)), nonce, daoPqcPublicKey));
+        require(tr.amount <= maxSpend && tr.amount <= obsVaultBalance, "Exceeds cap/balance");
+        bytes32 digest = getProjectTrancheAuthDigest(projectId, trancheIndex, to, tr.amount, tr.milestone, nonce);
         require(_verifyRobotPqc(digest, pqcSignature), "PQC verification failed");
         usedSpendNonce[nonce] = true;
         lastAuthorizationTime = block.timestamp;
-        periodSpent += amount;
-        obsVaultBalance -= amount;
-        require(IERC20(OBS_TOKEN).transfer(to, amount), "OBS transfer failed");
-        emit RobotSpendAuthorized(msg.sender, to, amount, milestone, block.timestamp);
+        periodSpent += tr.amount;
+        obsVaultBalance -= tr.amount;
+        pr.spentOBS += tr.amount;
+        pr.completedTranches += 1;
+        tr.spent = true; tr.spentAt = block.timestamp; tr.recipient = to;
+        if (pr.completedTranches == pr.trancheCount || pr.spentOBS == pr.totalBudgetOBS) { pr.completed = true; emit ProjectCompleted(projectId); }
+        require(IERC20(OBS_TOKEN).transfer(to, tr.amount), "OBS transfer failed");
+        emit RobotSpendAuthorized(msg.sender, to, tr.amount, tr.milestone, block.timestamp);
+        emit TrancheSpent(projectId, trancheIndex, to, tr.amount, tr.milestone);
+    }
+
+    /// @notice Legacy name kept for ABI; requires matching registered tranche and on-chain PQC proof.
+    function authorizeBimonthlySpend(address to, uint256 amount, string calldata milestone, uint256 nonce, bytes calldata pqcSignature) external {
+        require(msg.sender == roomieRobot, "Only robot");
+        (uint256 projectId, uint256 trancheIndex) = _findMatchingNextTranche(to, amount, milestone);
+        // delegate by calling internal flow via this contract pattern: replicate minimal checks then call internal
+        _authorizeMatchedTranche(projectId, trancheIndex, to, nonce, pqcSignature);
+    }
+
+    function _authorizeMatchedTranche(uint256 projectId, uint256 trancheIndex, address to, uint256 nonce, bytes calldata pqcSignature) internal {
+        require(roomieRobot != address(0), "Robot not set");
+        require(fundsUnlocked(), "Bonding curve not unlocked (5B DAI)");
+        Project storage pr = projects[projectId];
+        require(pr.exists && !pr.completed, "Project invalid/completed");
+        require(trancheIndex < pr.trancheCount && trancheIndex == pr.completedTranches, "Bad tranche order");
+        uint256 approved = projectApprovedProposalId[projectId];
+        require(approved != 0, "Project has no approved proposal");
+        Proposal storage prop = proposals[approved];
+        require(prop.executed && prop.yesVotes > prop.noVotes && prop.yesVotes > 0, "Linked proposal not passed");
+        Tranche storage tr = projectTranches[projectId][trancheIndex];
+        require(!tr.spent && tr.amount > 0, "Tranche spent/invalid");
+        require(pr.spentOBS + tr.amount <= pr.totalBudgetOBS, "Exceeds project budget");
+        require(to != address(0), "Bad recipient");
+        require(!usedSpendNonce[nonce], "Nonce used");
+        if (periodStart == 0 || block.timestamp >= periodStart + BIMONTHLY_INTERVAL) { periodStart = block.timestamp; periodSpent = 0; }
+        require(periodSpent == 0, "Already authorized this period");
+        require(block.timestamp >= lastAuthorizationTime + BIMONTHLY_INTERVAL || lastAuthorizationTime == 0, "60 day interval not met");
+        uint256 maxSpend = (obsVaultBalance * MAX_BIMONTHLY_BPS) / BPS_DENOMINATOR;
+        require(tr.amount <= maxSpend && tr.amount <= obsVaultBalance, "Exceeds cap/balance");
+        bytes32 digest = getProjectTrancheAuthDigest(projectId, trancheIndex, to, tr.amount, tr.milestone, nonce);
+        require(_verifyRobotPqc(digest, pqcSignature), "PQC verification failed");
+        usedSpendNonce[nonce] = true;
+        lastAuthorizationTime = block.timestamp;
+        periodSpent += tr.amount;
+        obsVaultBalance -= tr.amount;
+        pr.spentOBS += tr.amount;
+        pr.completedTranches += 1;
+        tr.spent = true; tr.spentAt = block.timestamp; tr.recipient = to;
+        if (pr.completedTranches == pr.trancheCount || pr.spentOBS == pr.totalBudgetOBS) { pr.completed = true; emit ProjectCompleted(projectId); }
+        require(IERC20(OBS_TOKEN).transfer(to, tr.amount), "OBS transfer failed");
+        emit RobotSpendAuthorized(msg.sender, to, tr.amount, tr.milestone, block.timestamp);
+        emit TrancheSpent(projectId, trancheIndex, to, tr.amount, tr.milestone);
+    }
+
+    function _findMatchingNextTranche(address, uint256 amount, string calldata milestone) internal view returns (uint256 projectId, uint256 trancheIndex) {
+        bytes32 mHash = keccak256(bytes(milestone));
+        for (uint256 pid = 1; pid <= projectCount; pid++) {
+            Project storage pr = projects[pid];
+            if (!pr.exists || pr.completed) continue;
+            uint256 ti = pr.completedTranches;
+            if (ti >= pr.trancheCount) continue;
+            Tranche storage tr = projectTranches[pid][ti];
+            if (!tr.spent && tr.amount == amount && keccak256(bytes(tr.milestone)) == mHash) return (pid, ti);
+        }
+        revert("No matching active tranche");
     }
 
     function members(address account) external view returns (bool) { return isMember[account]; }
