@@ -18,7 +18,7 @@ const THEMES: Record<string, string> = {
   ecobrick: "from-amber-400/20 to-orange-500/5",
   hemp: "from-lime-400/20 to-emerald-500/5",
   leyline: "from-violet-400/20 to-indigo-500/5",
-  mexico: "from-red-400/20 to-emerald-500/5",
+  mexico: "from-lime-400/25 via-emerald-500/10 to-green-600/5",
   vault: "from-slate-300/20 to-emerald-500/5",
 };
 

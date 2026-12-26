@@ -273,12 +273,12 @@ const CONTRACTS_BASE: Record<ContractKey, ContractMeta> = {
   },
   mexico: {
     key: "mexico",
-    name: "Mexico Off-Grid DAO",
-    short: "MEXICO",
+    name: "Mexico Off Grid Vertical Grows",
+    short: "Mexico",
     address: "0x1c04a729edeba37d027a6f2efe6b1178c41b2bd2",
-    role: "Off-grid DAO",
+    role: "Off-grid vertical grows",
     blurb:
-      "Mexico off-grid DAO for funding and governing off-grid community projects on-chain.",
+      "Mexico off-grid vertical grows DAO — funding solar-powered, atmospheric-water, food-sovereignty grow sites with on-chain member governance and milestone-based vault releases.",
     accent: "orange",
     href: "/daos/mexico",
   },
