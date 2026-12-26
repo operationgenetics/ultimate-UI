@@ -1836,7 +1836,7 @@ function ActionPanel({ dao }: { dao: ContractKey }) {
   const approveAction = useAction();
   const finalizeAction = useAction();
   const claimAction = useAction();
-  const [claimAmount, setClaimAmount] = useState("0");
+  const [claimAmount, setClaimAmount] = useState("100");
   const claimFn = (["claimMonthlyLP", "claimMonthlyLpTokens"] as const).find((n) => hasFn(dao, n));
   const voteSpec = (() => {
     const s = VOTE_SPEC[dao];
@@ -1960,13 +1960,16 @@ function ActionPanel({ dao }: { dao: ContractKey }) {
                 </div>
                 <div className="flex items-center gap-2">
                   {claimFn === "claimMonthlyLpTokens" && (
-                    <input className="input w-28" value={claimAmount} onChange={(e) => setClaimAmount(e.target.value.replace(/\D/g, ""))} placeholder="amount" inputMode="numeric" aria-label="Claim amount" />
+                    <label className="text-xs text-ink-400">
+                      <span className="mb-1 block">LP amount (whole tokens)</span>
+                      <input className="input w-28" value={claimAmount} onChange={(e) => setClaimAmount(e.target.value.replace(/\D/g, ""))} placeholder="100" inputMode="numeric" aria-label="Claim amount (LP)" />
+                    </label>
                   )}
                   <button
                     className="btn btn-primary btn-sm"
                     disabled={!address || claimAction.isPending}
                     aria-busy={claimAction.isPending}
-                    onClick={() => void claimAction.write({ contract: dao, fn: claimFn, args: claimFn === "claimMonthlyLpTokens" ? [BigInt(claimAmount || "0")] : [] })}
+                    onClick={() => void claimAction.write({ contract: dao, fn: claimFn, args: claimFn === "claimMonthlyLpTokens" ? [BigInt(claimAmount || "0") * 10n**18n] : [] })}
                   >
                     {claimAction.isPending ? "Claiming…" : "Claim Monthly LP"}
                   </button>
