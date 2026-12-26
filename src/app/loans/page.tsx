@@ -936,10 +936,9 @@ function RiskCard() {
       <p className="mt-3 text-xs leading-5 text-ink-500">
         Interest accrues automatically on open loans; <span className="mono">debtOf(address)</span> includes
         unaccrued interest and updates live, and interest is credited to stakers as it is paid or loans are
-        settled — no manual accrue step. Borrowers get a 7-day grace period after maturity. Overdue or unhealthy
-        positions are liquidated automatically by the protocol (permissionless liquidators settle the default and
-        earn a 5% bounty from seized collateral; any surplus collateral is returned to the borrower) — no manual
-        liquidate button is needed.
+        settled. Borrowers get a 7-day grace period after maturity. Overdue or unhealthy positions can be
+        liquidated by anyone (permissionless) — liquidators earn a 5% bounty from seized collateral; any surplus
+        collateral is returned to the borrower.
       </p>
       {error && (
         <p className="mt-2 text-xs text-red-300">
@@ -1153,7 +1152,7 @@ export default function LoansPage() {
             <span className="chip chip-ok">Live pool</span>
           </span>
         }
-        subtitle="Stake OBS to earn automatically accruing borrower interest, or lock OBS collateral and borrow against your credit-score LTV ceiling. Interest accrues and overdue loans are liquidated automatically — no manual accrue or liquidate step. Every value-moving action is WOTS+ signed in your browser and gas-simulated before your wallet signs."
+        subtitle="Stake OBS to earn automatically accruing borrower interest, or lock OBS collateral and borrow against your credit-score LTV ceiling. Interest accrues automatically. Overdue/undercollateralized loans can be liquidated permissionlessly — liquidators earn a 5% bounty. Every value-moving action is WOTS+ signed in your browser and gas-simulated before your wallet signs."
         right={<LinkPill href="/console?contract=loan">Raw loan console</LinkPill>}
       />
 
@@ -1165,7 +1164,7 @@ export default function LoansPage() {
             <p className="mt-2 max-w-2xl text-sm leading-6 text-ink-300">
               Stakers earn the net APR automatically as borrower interest accrues and is settled; borrowers pay
               a score-based rate (50% at genesis score 500, down to 2% at 850) and build credit with each full
-              repayment. Unpaid loans past maturity plus the 7-day grace period are liquidated automatically.
+              repayment. Unpaid loans past maturity plus the 7-day grace period can be liquidated by anyone (permissionless) — liquidators earn a 5% bounty.
             </p>
           </div>
           <span className="chip mono shrink-0">loan {shortAddr(LOAN, 6)}</span>
