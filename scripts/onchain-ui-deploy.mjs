@@ -14,7 +14,7 @@
  *   --max-chunk 15000 --exclude-deploy-html --start 0 --limit 50
  */
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { join, relative, extname } from 'node:path';
 import { keccak256, toHex, createPublicClient, createWalletClient, http, getAddress } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
