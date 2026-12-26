@@ -1010,8 +1010,8 @@ export const antAbi = [
   // --- real named signatures (source-verified) ---
   { "type": "function", "name": "joinDAO", "stateMutability": "nonpayable", "inputs": [], "outputs": []},
   { "type": "function", "name": "claimMonthlyLP", "stateMutability": "nonpayable", "inputs": [], "outputs": []},
-  { "type": "function", "name": "createProposal", "stateMutability": "nonpayable", "inputs": [{"name": "projectId", "type": "uint256"}, {"name": "obsAmount", "type": "uint256"}, {"name": "recipient", "type": "address"}, {"name": "description", "type": "string"}, {"name": "durationDays", "type": "uint256"}], "outputs": [{"name": "", "type": "uint256"}]},
-  { "type": "function", "name": "vote", "stateMutability": "nonpayable", "inputs": [{"name": "proposalId", "type": "uint256"}, {"name": "support", "type": "bool"}], "outputs": []},
+  { "type": "function", "name": "createProposal", "stateMutability": "nonpayable", "inputs": [{"name": "projectId", "type": "uint256"}, {"name": "obsAmount", "type": "uint256"}, {"name": "recipient", "type": "address"}, {"name": "description", "type": "string"}], "outputs": [{"name": "", "type": "uint256"}]},
+  { "type": "function", "name": "vote", "stateMutability": "nonpayable", "inputs": [{"name": "proposalId", "type": "uint256"}, {"name": "support", "type": "bool"}, {"name": "weight", "type": "uint256"}], "outputs": []},
   { "type": "function", "name": "getCurrentEpoch", "stateMutability": "view", "inputs": [], "outputs": [{"name": "", "type": "uint256"}]},
   { "type": "function", "name": "obsBondingCurveDaiRaised", "stateMutability": "view", "inputs": [], "outputs": [{"name": "raised", "type": "uint256"}]},
   { "type": "function", "name": "fundsUnlocked", "stateMutability": "view", "inputs": [], "outputs": [{"name": "", "type": "bool"}]},
