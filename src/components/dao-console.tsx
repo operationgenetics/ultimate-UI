@@ -1950,16 +1950,27 @@ function ActionPanel({ dao }: { dao: ContractKey }) {
 
         <Card>
           <SectionTitle>Vote / finalize</SectionTitle>
-          {claimFn && (
+          {claimFn && (() => {
+            const isBee = dao === "bee";
+            const powerWei = typeof power === "bigint" ? power : 0n;
+            const monthlyCap = 100n * 10n**18n;
+            const remainingWei = isBee ? (powerWei >= monthlyCap ? 0n : (monthlyCap - powerWei)) : null;
+            const alreadyClaimed = isBee && remainingWei === 0n && typeof power === "bigint";
+            const claimArgs = claimFn === "claimMonthlyLpTokens"
+              ? [ (remainingWei !== null ? remainingWei : BigInt(claimAmount || "0") * 10n**18n) ]
+              : [];
+            return (
             <div className="mb-3 rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <div className="text-sm font-semibold">Claim monthly LP</div>
                   <div className="mono mt-1 text-xs text-ink-400">{claimFn}({claimFn === "claimMonthlyLpTokens" ? "uint256 amount" : ""})</div>
-                  <p className="mt-1 text-xs text-ink-500">Claim your monthly LP allocation for this DAO (no admin action).</p>
+                  <p className="mt-1 text-xs text-ink-500">Claim your monthly LP allocation for this DAO (no admin action). 100 LP/month, expires at epoch end.</p>
+                  {isBee && typeof power === "bigint" && <p className="mt-1 text-xs text-ink-400">Your Bee LP this epoch: <span className="mono">{fmt(powerWei, 18, 2)}</span> / 100. Remaining: <span className="mono">{fmt(remainingWei ?? 0n, 18, 2)}</span></p>}
+                  {alreadyClaimed && <p className="mt-1 text-xs text-amber-300">Already claimed max for this epoch. Next claim available next epoch.</p>}
                 </div>
                 <div className="flex items-center gap-2">
-                  {claimFn === "claimMonthlyLpTokens" && (
+                  {claimFn === "claimMonthlyLpTokens" && !isBee && (
                     <label className="text-xs text-ink-400">
                       <span className="mb-1 block">LP amount (whole tokens)</span>
                       <input className="input w-28" value={claimAmount} onChange={(e) => setClaimAmount(e.target.value.replace(/\D/g, ""))} placeholder="100" inputMode="numeric" aria-label="Claim amount (LP)" />
@@ -1967,17 +1978,18 @@ function ActionPanel({ dao }: { dao: ContractKey }) {
                   )}
                   <button
                     className="btn btn-primary btn-sm"
-                    disabled={!address || claimAction.isPending}
+                    disabled={!address || claimAction.isPending || alreadyClaimed}
                     aria-busy={claimAction.isPending}
-                    onClick={() => void claimAction.write({ contract: dao, fn: claimFn, args: claimFn === "claimMonthlyLpTokens" ? [BigInt(claimAmount || "0") * 10n**18n] : [] })}
+                    onClick={() => void claimAction.write({ contract: dao, fn: claimFn, args: claimArgs })}
                   >
-                    {claimAction.isPending ? "Claiming…" : "Claim Monthly LP"}
+                    {claimAction.isPending ? "Claiming…" : (isBee ? "Claim Remaining LP" : "Claim Monthly LP")}
                   </button>
                 </div>
               </div>
               <ActionBanner {...claimAction} onReset={claimAction.reset} successText="Monthly LP claimed" />
             </div>
-          )}
+            );
+          })()}
           {voteAvailable ? (
             <VoteBox dao={dao} proposalId={proposalId} setProposalId={setProposalId} support={support} setSupport={setSupport} />
           ) : (
