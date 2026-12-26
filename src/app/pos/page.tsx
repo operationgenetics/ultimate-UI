@@ -572,6 +572,7 @@ function Storefront() {
   const [ipfsStatus, setIpfsStatus] = useState<string>("");
   const [catalogContract, setCatalogContract] = useState("");
   const [chainStatus, setChainStatus] = useState("");
+  const [receiveTo, setReceiveTo] = useState("");
 
   useEffect(() => {
     try {
@@ -590,6 +591,7 @@ function Storefront() {
   useEffect(() => { try { localStorage.setItem(storageKey, JSON.stringify(store)); } catch {} }, [store, storageKey]);
   useEffect(() => { try { localStorage.setItem("obs-ipfs-token", ipfsToken); } catch {} }, [ipfsToken]);
   useEffect(() => { try { localStorage.setItem("obs-pos-catalog-contract", catalogContract); } catch {} }, [catalogContract]);
+  useEffect(() => { if (address && !receiveTo) setReceiveTo(address); }, [address, receiveTo]);
 
   const products = store.products;
   const cats = store.categories;
@@ -877,7 +879,51 @@ function Storefront() {
               <button className="btn btn-primary" style={{background: accent, color:"#04120c"}} onClick={copyTotal}>{copied ? "Copied!" : "Copy total (OBS)"}</button>
               <button className="btn btn-ghost" onClick={clear}>Clear order</button>
             </div>
-            <p className={`mt-3 text-xs ${sub}`}>Copy the total and paste it into checkout amount below. Connect wallet and use on-chain POS tools to settle payments.</p>
+
+            <div className={`mt-4 rounded-xl border p-3 ${light?"border-slate-200 bg-slate-50":"border-ink-800 bg-ink-950/40"}`}>
+              <div className="label mb-2">Checkout (OBS to shop owner)</div>
+              <p className={`text-xs mb-2 ${sub}`}>Customer pays OBS directly to the shop owner wallet. Owner shows QR; customer scans/pays.</p>
+              <Field label="Receive to (owner wallet)">
+                <input className="input mono" value={receiveTo} onChange={(e)=>setReceiveTo(e.target.value.trim())} placeholder={address || "0x... owner wallet"} />
+              </Field>
+              <p className={`text-xs mt-1 ${sub}`}>Defaults to connected wallet. Funds go to this address.</p>
+              {/^0x[0-9a-fA-F]{40}$/.test(receiveTo) && total > 0 && (() => {
+                const amountWei = (BigInt(Math.round(total * 1000000)) * 10n**12n).toString();
+                const payUrl = `ethereum:0x57f77AeD5605Be539C055A56fB267D38d794Ec4A@42161/transfer?address=${receiveTo}&uint256=${amountWei}`;
+                return (
+                <div className="flex flex-col items-center gap-2 py-3">
+                  <img
+                    src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(payUrl)}`}
+                    alt="OBS payment QR"
+                    className="rounded-xl bg-white p-2"
+                    width={200}
+                    height={200}
+                  />
+                  <div className={`text-xs text-center ${sub}`}>Scan to pay <span className="font-semibold" style={{color:accent}}>{total.toFixed(2)} OBS</span><br/><span className="mono">{shortAddr(receiveTo,6)}</span></div>
+                </div>
+              ); })()}
+              <button
+                className="btn btn-primary w-full mt-2"
+                style={{background: accent, color:"#04120c"}}
+                disabled={!/^0x[0-9a-fA-F]{40}$/.test(receiveTo) || total <= 0}
+                onClick={async () => {
+                  try {
+                    if(!/^0x[0-9a-fA-F]{40}$/.test(receiveTo)) return;
+                    const amountWei = BigInt(Math.round(total * 1000000)) * 10n**12n;
+                    await writeContractAsync({
+                      address: "0x57f77AeD5605Be539C055A56fB267D38d794Ec4A" as `0x${string}`,
+                      abi: [{type:"function",name:"transfer",stateMutability:"nonpayable",inputs:[{name:"to",type:"address"},{name:"amount",type:"uint256"}],outputs:[{type:"bool"}]}] as const,
+                      functionName: "transfer",
+                      args: [receiveTo as `0x${string}`, amountWei],
+                    });
+                    setChainStatus("Payment sent!");
+                  } catch (e:any) {
+                    setChainStatus(e?.shortMessage || e?.message || "Payment failed");
+                  }
+                }}
+              >Pay {total.toFixed(2)} OBS to owner</button>
+              <p className={`mt-2 text-xs ${sub}`}>Customer clicks “Pay OBS” from their connected wallet, or scans QR with a wallet app. Funds go directly to the owner address.</p>
+            </div>
           </div>
         </div>
       </div>
