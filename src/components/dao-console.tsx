@@ -1784,10 +1784,10 @@ function JoinCard({ dao }: { dao: ContractKey }) {
           ) : dao === "ant" ? (
             <div className="mt-2 space-y-2">
               <p className="max-w-2xl text-sm leading-6 text-ink-300">
-                <b className="text-ink-100">How to join Ant DAO:</b> contribute DAI each epoch using <span className="mono">contributeDAI(uint256)</span>. There is no <span className="mono">joinDAO()</span> in the recovered ABI — contributing DAI is the join/membership action.
+                <b className="text-ink-100">How to join Ant DAO:</b> press <span className="mono">Join DAO</span> (permissionless <span className="mono">joinDAO()</span>). Optional: contribute DAI via <span className="mono">contributeDAI(uint256)</span>.
               </p>
               <label className="block max-w-sm">
-                <span className="label">DAI amount to contribute (18 decimals)</span>
+                <span className="label">Optional DAI contribution (18 decimals)</span>
                 <input className="input mt-1.5" value={antAmount} onChange={(e) => setAntAmount(normalizeAmountInput(e.target.value))} placeholder="0.0" inputMode="decimal" />
               </label>
               {address && antAmountWei > 0n && !antApproved && (

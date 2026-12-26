@@ -817,7 +817,7 @@ function Storefront() {
           </div>
           <div className="mt-4 rounded-xl border border-ink-800 bg-ink-950/40 p-3">
             <div className="label mb-2">On-chain backend (POSCatalog)</div>
-            <p className="text-xs text-ink-500 mb-2">Saves your catalog IPFS URI on-chain for your connected wallet. Deploy POSCatalog, paste address, then save/load.</p>
+            <p className="text-xs text-ink-500 mb-2">Saves your catalog IPFS URI on-chain for your connected wallet. POSCatalog: <span className="mono">0xd9551346d75fcaa4c4623817c244adebb3a23f2f</span></p>
             <div className="grid gap-2 sm:grid-cols-[1fr_auto_auto]">
               <input className="input" value={catalogContract} onChange={(e)=>setCatalogContract(e.target.value.trim())} placeholder="POSCatalog contract address (0x...)" />
               <button className="btn btn-primary btn-sm w-full sm:w-auto" onClick={saveOnChain}>Save on-chain</button>
