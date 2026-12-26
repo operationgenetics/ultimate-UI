@@ -17,6 +17,9 @@
  *      reach, so client-side navigation would escape the prefix without it.
  *      The shim is an external same-origin file (strict-CSP gateways block
  *      inline scripts) and is a no-op at the origin root.
+ *   4. externalizes inline scripts to files under _next/static/inline/ so the
+ *      app can hydrate under strict gateway CSPs (e.g. Filebase's
+ *      default-src 'self' blocks inline scripts).
  *
  * What is NOT rewritten: JavaScript string constants baked into chunks
  * ("/artwork/...") and URLs built at runtime. Those are covered by the shim's
@@ -25,7 +28,8 @@
  * Run after `STATIC_EXPORT=1 pnpm build:static`:
  *   node scripts/relativize-static.mjs
  */
-import { readdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { join, relative, dirname, sep } from "node:path";
 
 const OUT = join(process.cwd(), "out");
@@ -49,6 +53,35 @@ if (basePath) {
 
 const SHIM_SOURCE = readFileSync(join(import.meta.dirname, "path-gateway-shim.js"), "utf8");
 writeFileSync(join(OUT, "gateway-prefix.js"), SHIM_SOURCE);
+
+const INLINE_DIR = join(OUT, "_next", "static", "inline");
+mkdirSync(INLINE_DIR, { recursive: true });
+
+function hashContent(content) {
+  return createHash("sha256").update(content).digest("hex").slice(0, 16);
+}
+
+/**
+ * Externalize inline executable scripts so the app hydrates under strict-CSP
+ * gateways (e.g. Filebase sets default-src 'self' with no 'unsafe-inline').
+ * Preserves attributes (id, async, nonce, data-*, etc.) and execution order.
+ */
+function externalizeInlineScripts(html) {
+  return html.replace(/<script(\b[^>]*)>([\s\S]*?)<\/script>/g, (full, attrs, content) => {
+    if (/\bsrc\s*=/.test(attrs)) return full; // already external
+    const type = attrs.match(/\btype\s*=\s*["']([^"']*)["']/i)?.[1]?.toLowerCase();
+    // Only externalize executable JS; leave JSON/importmap/speculationrules etc. alone.
+    if (type && type !== "text/javascript" && type !== "application/javascript" && type !== "module") {
+      return full;
+    }
+    if (!content) return full;
+    const name = `inline-${hashContent(content)}.js`;
+    const outPath = join(INLINE_DIR, name);
+    if (!existsSync(outPath)) writeFileSync(outPath, content);
+    // Root-absolute path is rewritten to relative by the URL pass below.
+    return `<script${attrs} src="/_next/static/inline/${name}"></script>`;
+  });
+}
 
 function walk(dir) {
   const files = [];
@@ -104,6 +137,12 @@ for (const file of files) {
   const prefix = "../".repeat(depth) || "./";
   let text = readFileSync(file, "utf8");
   const before = text;
+
+  // 0. Externalize inline scripts (strict-CSP gateways block them). Must run
+  //    before URL rewriting so the injected /_next/ src is relativized below.
+  if (isHtml) {
+    text = externalizeInlineScripts(text);
+  }
 
   // 1. Root-absolute Next assets. The quote in front of the slash is present
   //    in markup, plain flight JSON and escaped inline flight JSON alike.
