@@ -635,6 +635,42 @@ function Storefront() {
   }, [receiveTo, total]);
 
   const { writeContractAsync } = useWriteContract();
+  const [pqcPayStatus, setPqcPayStatus] = useState("");
+  const [pqcPayBusy, setPqcPayBusy] = useState(false);
+  const payWithPqc = async () => {
+    try {
+      if (!address) { setPqcPayStatus("Connect wallet first."); return; }
+      if (!/^0x[0-9a-fA-F]{40}$/.test(receiveTo)) { setPqcPayStatus("Set owner/merchant receive address."); return; }
+      if (total <= 0) { setPqcPayStatus("Add items to set an amount."); return; }
+      setPqcPayBusy(true);
+      setPqcPayStatus("Signing PQC consent...");
+      const amountWei = BigInt(Math.round(total * 1000000)) * 10n**12n;
+      const proof = await new Promise<any>((resolve, reject) => {
+        setTimeout(() => {
+          try {
+            resolve(signPqcConsent({
+              user: address,
+              contract: CONTRACTS.pos.address,
+              action: "consent-checkout",
+              arg1: amountWei,
+              arg2: BigInt(receiveTo),
+            }));
+          } catch (e) { reject(e); }
+        }, 30);
+      });
+      if (!proof?.verified) throw new Error("PQC consent self-verification failed.");
+      const consentHex = encodeConsentProof(proof);
+      const head = encodeCall("pos", CHECKOUT_FN, [receiveTo, amountWei]);
+      const data = `${head}${consentHex.slice(2)}` as Hex;
+      setPqcPayStatus("Confirm PQC checkout in wallet...");
+      const eth = (window as any).ethereum;
+      if (!eth) throw new Error("No wallet provider found.");
+      const tx = await eth.request({ method: "eth_sendTransaction", params: [{ from: address, to: CONTRACTS.pos.address, data, value: "0x0" }] });
+      setPqcPayStatus(`PQC checkout submitted: ${tx}`);
+    } catch (e:any) {
+      setPqcPayStatus(e?.shortMessage || e?.message || "PQC checkout failed");
+    } finally { setPqcPayBusy(false); }
+  };
   const saveOnChain = async () => {
     try {
       if (!address) { setChainStatus("Connect wallet first."); return; }
@@ -916,25 +952,12 @@ function Storefront() {
               <button
                 className="btn btn-primary w-full mt-2"
                 style={{background: accent, color:"#04120c"}}
-                disabled={!/^0x[0-9a-fA-F]{40}$/.test(receiveTo) || total <= 0}
-                onClick={async () => {
-                  try {
-                    if(!/^0x[0-9a-fA-F]{40}$/.test(receiveTo)) return;
-                    const amountWei = BigInt(Math.round(total * 1000000)) * 10n**12n;
-                    await writeContractAsync({
-                      address: "0x57f77AeD5605Be539C055A56fB267D38d794Ec4A" as `0x${string}`,
-                      abi: [{type:"function",name:"transfer",stateMutability:"nonpayable",inputs:[{name:"to",type:"address"},{name:"amount",type:"uint256"}],outputs:[{type:"bool"}]}] as const,
-                      functionName: "transfer",
-                      args: [receiveTo as `0x${string}`, amountWei],
-                    });
-                    setChainStatus("Payment sent!");
-                  } catch (e:any) {
-                    setChainStatus(e?.shortMessage || e?.message || "Payment failed");
-                  }
-                }}
-              >Pay {total.toFixed(2)} OBS to owner</button>
+                disabled={pqcPayBusy || !address || !/^0x[0-9a-fA-F]{40}$/.test(receiveTo) || total <= 0}
+                onClick={payWithPqc}
+              >{pqcPayBusy ? "Processing PQC checkout…" : `Pay ${total.toFixed(2)} OBS (PQC Checkout)`}</button>
+              {pqcPayStatus && <p className={`mt-2 text-xs ${pqcPayStatus.toLowerCase().includes("fail") || pqcPayStatus.toLowerCase().includes("error") ? "text-red-300" : "text-emerald-300"}`}>{pqcPayStatus}</p>}
               {chainStatus && <p className={`mt-2 text-xs ${chainStatus.toLowerCase().includes("fail") || chainStatus.toLowerCase().includes("error") ? "text-red-300" : "text-emerald-300"}`}>{chainStatus}</p>}
-              <p className={`mt-2 text-xs ${sub}`}>Customer clicks “Pay OBS” from their connected wallet, or scans QR with a wallet app. Funds go directly to the owner address.</p>
+              <p className={`mt-2 text-xs ${sub}`}>One button: signs PQC consent and submits the POS contract checkout on-chain (Arbitrum One). Owner wallet must be connected.</p>
             </div>
           </div>
         </div>
