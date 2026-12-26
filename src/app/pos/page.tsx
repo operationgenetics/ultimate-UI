@@ -532,37 +532,57 @@ function ReplayInspector() {
   );
 }
 
-type Product = { id: string; name: string; price: string; emoji: string; };
+type Product = { id: string; name: string; price: string; emoji: string; category: string; image?: string; note?: string };
+type StoreTheme = { accent: string; font: string; mode: "dark"|"light"; cardStyle: "glass"|"solid" };
+type StoreState = { name: string; tagline: string; products: Product[]; categories: string[]; theme: StoreTheme };
+
 const DEFAULT_PRODUCTS: Product[] = [
-  { id: "p1", name: "Coffee", price: "2.50", emoji: "☕" },
-  { id: "p2", name: "Fresh Bread", price: "4.00", emoji: "🥖" },
-  { id: "p3", name: "House Special", price: "12.00", emoji: "🍽️" },
-  { id: "p4", name: "Handmade Good", price: "18.00", emoji: "🎁" },
+  { id: "p1", name: "Coffee", price: "2.50", emoji: "☕", category: "Drinks", note: "Fresh brewed" },
+  { id: "p2", name: "Fresh Bread", price: "4.00", emoji: "🥖", category: "Food", note: "Baked daily" },
+  { id: "p3", name: "House Special", price: "12.00", emoji: "🍽️", category: "Food", note: "Best seller" },
+  { id: "p4", name: "Handmade Good", price: "18.00", emoji: "🎁", category: "Shop", note: "Local craft" },
 ];
+const DEFAULT_STATE: StoreState = {
+  name: "My OBS Shop",
+  tagline: "Fast, friendly checkout powered by OBS on Arbitrum.",
+  products: DEFAULT_PRODUCTS,
+  categories: ["All", "Drinks", "Food", "Shop"],
+  theme: { accent: "#34d399", font: "modern", mode: "dark", cardStyle: "glass" },
+};
+
+const FONTS: Record<string, string> = {
+  modern: 'ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif',
+  serif: 'ui-serif, Georgia, Cambria, "Times New Roman", Times, serif',
+  mono: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+  rounded: '"Trebuchet MS", "Segoe UI", ui-rounded, system-ui, sans-serif',
+};
 
 function Storefront() {
-  const [name, setName] = useState("My OBS Shop");
-  const [products, setProducts] = useState<Product[]>(DEFAULT_PRODUCTS);
+  const [store, setStore] = useState<StoreState>(DEFAULT_STATE);
   const [cart, setCart] = useState<Record<string, number>>({});
-  const [newName, setNewName] = useState("");
-  const [newPrice, setNewPrice] = useState("");
-  const [newEmoji, setNewEmoji] = useState("🛍️");
+  const [activeCat, setActiveCat] = useState("All");
   const [copied, setCopied] = useState(false);
+  const [newP, setNewP] = useState({ name: "", price: "", emoji: "🛍️", category: "Shop", image: "", note: "" });
+  const [newCat, setNewCat] = useState("");
+  const [showCustomize, setShowCustomize] = useState(false);
 
   useEffect(() => {
     try {
-      const raw = localStorage.getItem("obs-storefront");
+      const raw = localStorage.getItem("obs-storefront-v2");
       if (raw) {
         const p = JSON.parse(raw);
-        if (p?.name) setName(p.name);
-        if (Array.isArray(p?.products) && p.products.length) setProducts(p.products);
+        setStore((s) => ({ ...s, ...p, theme: { ...s.theme, ...(p.theme||{}) }, products: Array.isArray(p.products)&&p.products.length?p.products:s.products, categories: Array.isArray(p.categories)&&p.categories.length?p.categories:s.categories }));
+      } else {
+        const old = localStorage.getItem("obs-storefront");
+        if (old) { const o = JSON.parse(old); setStore((s)=>({...s, name:o.name||s.name, products: Array.isArray(o.products)?o.products.map((x:any)=>({...x, category:x.category||"Shop"})):s.products})); }
       }
     } catch {}
   }, []);
-  useEffect(() => {
-    try { localStorage.setItem("obs-storefront", JSON.stringify({ name, products })); } catch {}
-  }, [name, products]);
+  useEffect(() => { try { localStorage.setItem("obs-storefront-v2", JSON.stringify(store)); } catch {} }, [store]);
 
+  const products = store.products;
+  const cats = store.categories;
+  const filtered = activeCat === "All" ? products : products.filter(p => p.category === activeCat);
   const addToCart = (id: string) => setCart((c) => ({ ...c, [id]: (c[id] || 0) + 1 }));
   const dec = (id: string) => setCart((c) => { const n = { ...c }; if ((n[id]||0) <= 1) delete n[id]; else n[id] = (n[id]||0)-1; return n; });
   const clear = () => setCart({});
@@ -570,78 +590,159 @@ function Storefront() {
   const count = Object.values(cart).reduce((a,b)=>a+b,0);
 
   const addProduct = () => {
-    if (!newName.trim() || !newPrice.trim()) return;
-    setProducts((ps) => [...ps, { id: `p${Date.now()}`, name: newName.trim(), price: newPrice.trim(), emoji: newEmoji || "🛍️" }]);
-    setNewName(""); setNewPrice(""); setNewEmoji("🛍️");
+    if (!newP.name.trim() || !newP.price.trim()) return;
+    const cat = newP.category.trim() || "Shop";
+    setStore((s) => ({
+      ...s,
+      categories: s.categories.includes(cat) ? s.categories : [...s.categories, cat],
+      products: [...s.products, { id: `p${Date.now()}`, name: newP.name.trim(), price: newP.price.trim().replace(/[^0-9.]/g,''), emoji: newP.emoji || "🛍️", category: cat, image: newP.image.trim() || undefined, note: newP.note.trim() || undefined }],
+    }));
+    setNewP({ name: "", price: "", emoji: "🛍️", category: cat, image: "", note: "" });
   };
-  const removeProduct = (id: string) => { setProducts((ps)=>ps.filter(p=>p.id!==id)); setCart((c)=>{const n={...c}; delete n[id]; return n;}); };
+  const removeProduct = (id: string) => { setStore((s)=>({...s, products: s.products.filter(p=>p.id!==id)})); setCart((c)=>{const n={...c}; delete n[id]; return n;}); };
+  const addCategory = () => { const c = newCat.trim(); if(!c) return; setStore(s=> s.categories.includes(c)?s:{...s,categories:[...s.categories,c]}); setNewCat(""); };
+  const removeCategory = (c: string) => { if(c==="All") return; setStore(s=>({...s,categories:s.categories.filter(x=>x!==c), products:s.products.map(p=>p.category===c?{...p,category:"Shop"}:p)})); if(activeCat===c) setActiveCat("All"); };
 
-  const summary = Object.entries(cart).map(([id,qty]) => {
-    const p = products.find(x=>x.id===id); return p ? `${qty}x ${p.name}` : null;
-  }).filter(Boolean).join(", ");
+  const summary = Object.entries(cart).map(([id,qty]) => { const p = products.find(x=>x.id===id); return p ? `${qty}x ${p.name}` : null; }).filter(Boolean).join(", ");
+  const copyTotal = async () => { try { await navigator.clipboard.writeText(total.toFixed(2)); setCopied(true); setTimeout(()=>setCopied(false), 1500);} catch {} };
 
-  const copyTotal = async () => {
-    try { await navigator.clipboard.writeText(total.toFixed(2)); setCopied(true); setTimeout(()=>setCopied(false), 1500);} catch {}
+  const onImage = (file?: File) => {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => setNewP(p => ({...p, image: String(reader.result || "")}));
+    reader.readAsDataURL(file);
   };
+
+  const accent = store.theme.accent || "#34d399";
+  const font = FONTS[store.theme.font] || FONTS.modern;
+  const light = store.theme.mode === "light";
+  const panel = light ? "bg-white/90 border-slate-200 text-slate-900" : "bg-ink-900/50 border-ink-800 text-ink-100";
+  const sub = light ? "text-slate-600" : "text-ink-400";
+  const cardBg = light ? "bg-white border-slate-200" : (store.theme.cardStyle === "solid" ? "bg-ink-950 border-ink-800" : "bg-ink-900/60 border-ink-800");
 
   return (
     <Card className="lg:col-span-2">
-      <SectionTitle right={<span className="chip chip-emerald">your store</span>}>Shop setup</SectionTitle>
-      <p className="mb-4 text-sm leading-6 text-ink-400">Set up your shop name and products, build an order, and charge in OBS. Product list is saved on this device.</p>
-      <div className="grid gap-5 lg:grid-cols-[1.1fr_0.9fr]">
-        <div>
-          <Field label="Shop name" hint="shown to you">
-            <input className="input" value={name} onChange={(e)=>setName(e.target.value)} placeholder="My OBS Shop" />
-          </Field>
-          <div className="mt-4">
-            <div className="label mb-2">Products</div>
-            <div className="grid gap-2 sm:grid-cols-2">
-              {products.map((p) => (
-                <div key={p.id} className="flex items-center justify-between gap-3 rounded-xl border border-ink-800 bg-ink-900/50 p-3">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-ink-950 text-xl">{p.emoji}</div>
-                    <div className="min-w-0">
-                      <div className="truncate text-sm font-medium text-ink-100">{p.name}</div>
-                      <div className="mono text-xs text-emerald-300">{p.price} OBS</div>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button className="btn btn-ghost btn-sm" onClick={()=>addToCart(p.id)}>Add</button>
-                    <button className="text-xs text-ink-500 hover:text-red-300" onClick={()=>removeProduct(p.id)} aria-label={`Remove ${p.name}`}>✕</button>
-                  </div>
-                </div>
-              ))}
-            </div>
+      <SectionTitle right={<button className="btn btn-ghost btn-sm" onClick={()=>setShowCustomize(v=>!v)}>{showCustomize ? "Hide customize" : "Customize shop"}</button>}>Shop builder</SectionTitle>
+      <p className={`mb-4 text-sm leading-6 ${sub}`}>Build your own shop: categories, product photos, names, prices, colors, and font. Saved locally on this device.</p>
+
+      <div className="rounded-2xl border p-4 mb-5" style={{ borderColor: accent+"55", background: light ? `linear-gradient(180deg, ${accent}18, #ffffff)` : `linear-gradient(180deg, ${accent}22, rgba(2,6,23,0.2))`, fontFamily: font }}>
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <div className="text-xs font-semibold uppercase tracking-[0.18em]" style={{color: accent}}>Your storefront</div>
+            <h3 className={`mt-2 text-2xl font-bold ${light?"text-slate-900":"text-white"}`}>{store.name || "My OBS Shop"}</h3>
+            <p className={`mt-1 text-sm ${sub}`}>{store.tagline}</p>
           </div>
-          <div className="mt-4 rounded-xl border border-dashed border-ink-700 bg-ink-900/30 p-3">
-            <div className="label mb-2">Add a product</div>
-            <div className="grid gap-2 sm:grid-cols-[80px_1fr_140px_auto]">
-              <input className="input" value={newEmoji} onChange={(e)=>setNewEmoji(e.target.value)} placeholder="🛍️" aria-label="Emoji" />
-              <input className="input" value={newName} onChange={(e)=>setNewName(e.target.value)} placeholder="Product name" aria-label="Product name" />
-              <input className="input" value={newPrice} onChange={(e)=>setNewPrice(e.target.value.replace(/[^0-9.]/g,''))} placeholder="Price (OBS)" aria-label="Price in OBS" />
-              <button className="btn btn-primary btn-sm" onClick={addProduct}>Add product</button>
+          <div className="rounded-xl px-3 py-2 text-sm font-medium" style={{background: accent+"22", color: accent}}>Accepting OBS</div>
+        </div>
+        <div className="mt-4 flex flex-wrap gap-2">
+          {cats.map((c) => (
+            <button key={c} onClick={()=>setActiveCat(c)} className="rounded-full px-3 py-1.5 text-xs font-medium border transition" style={activeCat===c ? {background: accent, color: "#04120c", borderColor: accent} : {borderColor: light?"#cbd5e1":"#334155", color: light?"#334155":"#cbd5e1"}}>
+              {c}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {showCustomize && (
+        <div className={`mb-5 rounded-2xl border p-4 ${panel}`}>
+          <div className="label mb-3">Customize</div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <Field label="Shop name"><input className="input" value={store.name} onChange={(e)=>setStore(s=>({...s,name:e.target.value}))} /></Field>
+            <Field label="Tagline"><input className="input" value={store.tagline} onChange={(e)=>setStore(s=>({...s,tagline:e.target.value}))} /></Field>
+            <Field label="Accent color"><div className="flex gap-2"><input type="color" className="h-10 w-12 rounded border border-ink-700 bg-transparent" value={store.theme.accent} onChange={(e)=>setStore(s=>({...s,theme:{...s.theme,accent:e.target.value}}))} /><input className="input" value={store.theme.accent} onChange={(e)=>setStore(s=>({...s,theme:{...s.theme,accent:e.target.value}}))} /></div></Field>
+            <Field label="Font">
+              <select className="input" value={store.theme.font} onChange={(e)=>setStore(s=>({...s,theme:{...s.theme,font:e.target.value}}))}>
+                <option value="modern">Modern</option><option value="serif">Serif</option><option value="mono">Mono</option><option value="rounded">Rounded</option>
+              </select>
+            </Field>
+            <Field label="Style">
+              <select className="input" value={store.theme.mode} onChange={(e)=>setStore(s=>({...s,theme:{...s.theme,mode:e.target.value as any}}))}>
+                <option value="dark">Dark</option><option value="light">Light</option>
+              </select>
+            </Field>
+            <Field label="Cards">
+              <select className="input" value={store.theme.cardStyle} onChange={(e)=>setStore(s=>({...s,theme:{...s.theme,cardStyle:e.target.value as any}}))}>
+                <option value="glass">Glass</option><option value="solid">Solid</option>
+              </select>
+            </Field>
+            <Field label="New category"><div className="flex gap-2"><input className="input" value={newCat} onChange={(e)=>setNewCat(e.target.value)} placeholder="e.g. Drinks" /><button className="btn btn-ghost btn-sm" onClick={addCategory}>Add</button></div></Field>
+            <div>
+              <div className="label mb-2">Categories</div>
+              <div className="flex flex-wrap gap-2">{cats.filter(c=>c!=="All").map(c=>(<span key={c} className="chip">{c} <button className="ml-1 text-ink-500 hover:text-red-300" onClick={()=>removeCategory(c)}>×</button></span>))}</div>
             </div>
           </div>
         </div>
+      )}
 
-        <div className="rounded-2xl border border-emerald-500/20 bg-gradient-to-b from-emerald-500/10 to-ink-900/40 p-4">
+      <div className="grid gap-5 lg:grid-cols-[1.1fr_0.9fr]" style={{fontFamily: font}}>
+        <div>
+          <div className="label mb-2">Products</div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {filtered.map((p) => (
+              <div key={p.id} className={`overflow-hidden rounded-2xl border ${cardBg}`}>
+                {p.image ? (
+                  <img src={p.image} alt={p.name} className="h-36 w-full object-cover" />
+                ) : (
+                  <div className="flex h-36 w-full items-center justify-center text-4xl" style={{background: accent+"18"}}>{p.emoji}</div>
+                )}
+                <div className="p-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className={`truncate text-sm font-semibold ${light?"text-slate-900":"text-ink-100"}`}>{p.name}</div>
+                      <div className={`text-xs ${sub}`}>{p.category}{p.note ? ` · ${p.note}` : ""}</div>
+                    </div>
+                    <div className="mono text-sm font-medium" style={{color: accent}}>{p.price}</div>
+                  </div>
+                  <div className="mt-3 flex items-center justify-between gap-2">
+                    <button className="btn btn-primary btn-sm" style={{background: accent, color:"#04120c"}} onClick={()=>addToCart(p.id)}>Add to order</button>
+                    <button className="text-xs text-ink-500 hover:text-red-300" onClick={()=>removeProduct(p.id)}>Remove</button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className={`mt-4 rounded-2xl border border-dashed p-4 ${light?"border-slate-300 bg-slate-50":"border-ink-700 bg-ink-900/30"}`}>
+            <div className="label mb-3">Add a product</div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <Field label="Name"><input className="input" value={newP.name} onChange={(e)=>setNewP(v=>({...v,name:e.target.value}))} placeholder="Product name" /></Field>
+              <Field label="Price (OBS)"><input className="input" value={newP.price} onChange={(e)=>setNewP(v=>({...v,price:e.target.value.replace(/[^0-9.]/g,'')}))} placeholder="0.00" /></Field>
+              <Field label="Category">
+                <select className="input" value={newP.category} onChange={(e)=>setNewP(v=>({...v,category:e.target.value}))}>
+                  {cats.filter(c=>c!=="All").map(c=><option key={c} value={c}>{c}</option>)}
+                </select>
+              </Field>
+              <Field label="Emoji/icon"><input className="input" value={newP.emoji} onChange={(e)=>setNewP(v=>({...v,emoji:e.target.value}))} placeholder="🛍️" /></Field>
+              <Field label="Image URL (optional)"><input className="input" value={newP.image} onChange={(e)=>setNewP(v=>({...v,image:e.target.value}))} placeholder="https://... or upload" /></Field>
+              <Field label="Upload image"><input className="input" type="file" accept="image/*" onChange={(e)=>onImage(e.target.files?.[0])} /></Field>
+              <div className="sm:col-span-2"><Field label="Short note (optional)"><input className="input" value={newP.note} onChange={(e)=>setNewP(v=>({...v,note:e.target.value}))} placeholder="Size, flavor, details..." /></Field></div>
+            </div>
+            {newP.image && <img src={newP.image} alt="Preview" className="mt-3 h-24 w-24 rounded-xl object-cover border border-ink-700" />}
+            <button className="btn btn-primary mt-3" style={{background: accent, color:"#04120c"}} onClick={addProduct}>Add product</button>
+          </div>
+        </div>
+
+        <div className={`rounded-2xl border p-4 ${light?"bg-white border-slate-200":"border-emerald-500/20 bg-gradient-to-b from-emerald-500/10 to-ink-900/40"}`}>
           <div className="flex items-center justify-between gap-3">
             <div>
               <div className="label">Current order</div>
-              <div className="mt-1 text-lg font-semibold text-ink-100">{name}</div>
+              <div className={`mt-1 text-lg font-semibold ${light?"text-slate-900":"text-ink-100"}`}>{store.name}</div>
             </div>
-            <span className="chip chip-emerald">{count} item{count===1?"":"s"}</span>
+            <span className="chip" style={{borderColor: accent+"55", color: accent}}>{count} item{count===1?"":"s"}</span>
           </div>
           <div className="mt-4 space-y-2">
             {Object.keys(cart).length === 0 ? (
-              <div className="rounded-xl border border-ink-800 bg-ink-950/40 p-4 text-sm text-ink-400">Add products to build an order.</div>
+              <div className={`rounded-xl border p-4 text-sm ${light?"border-slate-200 bg-slate-50 text-slate-500":"border-ink-800 bg-ink-950/40 text-ink-400"}`}>Add products to build an order.</div>
             ) : Object.entries(cart).map(([id, qty]) => {
               const p = products.find(x=>x.id===id); if(!p) return null;
               return (
-                <div key={id} className="flex items-center justify-between gap-3 rounded-xl border border-ink-800 bg-ink-950/40 p-3">
-                  <div className="text-sm text-ink-200">{p.emoji} {p.name} <span className="text-ink-500">× {qty}</span></div>
+                <div key={id} className={`flex items-center justify-between gap-3 rounded-xl border p-3 ${light?"border-slate-200 bg-slate-50":"border-ink-800 bg-ink-950/40"}`}>
+                  <div className="flex items-center gap-3">
+                    {p.image ? <img src={p.image} alt="" className="h-10 w-10 rounded-lg object-cover" /> : <div className="text-xl">{p.emoji}</div>}
+                    <div className={`text-sm ${light?"text-slate-800":"text-ink-200"}`}>{p.name} <span className={sub}>× {qty}</span></div>
+                  </div>
                   <div className="flex items-center gap-2">
-                    <span className="mono text-xs text-emerald-300">{(Number(p.price||0)*qty).toFixed(2)} OBS</span>
+                    <span className="mono text-xs" style={{color: accent}}>{(Number(p.price||0)*qty).toFixed(2)} OBS</span>
                     <button className="btn btn-ghost btn-xs" onClick={()=>dec(id)}>−</button>
                     <button className="btn btn-ghost btn-xs" onClick={()=>addToCart(id)}>+</button>
                   </div>
@@ -649,28 +750,27 @@ function Storefront() {
               );
             })}
           </div>
-          <div className="mt-4 border-t border-ink-800 pt-4">
+          <div className={`mt-4 border-t pt-4 ${light?"border-slate-200":"border-ink-800"}`}>
             <div className="flex items-end justify-between gap-3">
               <div>
                 <div className="label">Total</div>
-                {summary && <div className="mt-1 text-xs text-ink-500">{summary}</div>}
+                {summary && <div className={`mt-1 text-xs ${sub}`}>{summary}</div>}
               </div>
               <div className="text-right">
-                <div className="text-3xl font-semibold text-ink-50">{total.toFixed(2)} <span className="text-base text-emerald-300">OBS</span></div>
+                <div className={`text-3xl font-semibold ${light?"text-slate-900":"text-ink-50"}`}>{total.toFixed(2)} <span className="text-base" style={{color: accent}}>OBS</span></div>
               </div>
             </div>
             <div className="mt-4 flex flex-wrap gap-2">
-              <button className="btn btn-primary" onClick={copyTotal}>{copied ? "Copied!" : "Copy total (OBS)"}</button>
+              <button className="btn btn-primary" style={{background: accent, color:"#04120c"}} onClick={copyTotal}>{copied ? "Copied!" : "Copy total (OBS)"}</button>
               <button className="btn btn-ghost" onClick={clear}>Clear order</button>
             </div>
-            <p className="mt-3 text-xs text-ink-500">Copy the total and paste it into the checkout amount below. Connect your wallet and use the on-chain POS tools to settle payments.</p>
+            <p className={`mt-3 text-xs ${sub}`}>Copy the total and paste it into checkout amount below. Connect wallet and use on-chain POS tools to settle payments.</p>
           </div>
         </div>
       </div>
     </Card>
   );
 }
-
 export default function PosPage() {
   const { data } = useReadMany("pos", [{ fn: "owner" }, { fn: "paused" }, { fn: "isMerchantRegistered", args: [NO_WALLET] }]);
   const owner = asAddress(data?.owner);
