@@ -666,7 +666,7 @@ function VoteBox({
             : dacMember === false
               ? "weight · join DAC DAO first"
               : "weight · claim this epoch to activate LP"
-        : `weight · blank = full balance (${fmt(power, 18, 4)})`;
+        : `weight · blank = full balance (${fmt(power, (dao==='forest'||dao==='ant')?0:18, 4)})`;
 
   return (
     <div className="rounded-xl border border-ink-800 bg-ink-900/50 p-3">
@@ -738,7 +738,7 @@ function VoteBox({
                       : "Not a member"
               }
             />
-            <Row k="Your LP balance" v={address ? fmt(power, 18, 4) : "Connect a wallet"} />
+            <Row k="Your LP balance" v={address ? fmt(power, (dao==='forest'||dao==='ant')?0:18, 4) : "Connect a wallet"} />
             <Row
               k="Current epoch / last claim"
               v={
@@ -760,7 +760,7 @@ function VoteBox({
                   ? "Join DAC DAO first — voting requires membership and an LP claim in the current epoch."
                   : dacLastClaim !== undefined && dacEpoch !== undefined && dacLastClaim < dacEpoch
                     ? `Your LP was last claimed in epoch ${dacLastClaim.toString()}; claim epoch ${dacEpoch.toString()} on the LP dashboard to activate voting weight.`
-                    : `Current epoch ${dacEpoch?.toString() ?? "—"} is claimed; up to ${fmt(power, 18, 4)} LP is spendable.`}
+                    : `Current epoch ${dacEpoch?.toString() ?? "—"} is claimed; up to ${fmt(power, (dao==='forest'||dao==='ant')?0:18, 4)} LP is spendable.`}
             </p>
           )}
         </>
@@ -1068,8 +1068,8 @@ function ProposeCard({ dao }: { dao: ContractKey }) {
       const threshold = beeReads.data?.PROPOSAL_THRESHOLD;
       member = typeof power === "bigint" && typeof threshold === "bigint" && power >= threshold;
       memberReason = member
-        ? `Bee LP voting power (${fmt(power, 18, 4)}) meets the proposal threshold (${fmt(threshold, 18, 4)}).`
-        : `Bee voting power is ${typeof power === "bigint" ? fmt(power, 18, 4) : "—"} / ≥${typeof threshold === "bigint" ? fmt(threshold, 18, 4) : "50"} LP. Claim monthly LP yourself (max 100 LP/epoch, expires each 30-day epoch; no admin issuance). joinDAO() grants membership only.`;
+        ? `Bee LP voting power (${fmt(power, (dao==='forest'||dao==='ant')?0:18, 4)}) meets the proposal threshold (${fmt(threshold, (dao==='forest'||dao==='ant')?0:18, 4)}).`
+        : `Bee voting power is ${typeof power === "bigint" ? fmt(power, (dao==='forest'||dao==='ant')?0:18, 4) : "—"} / ≥${typeof threshold === "bigint" ? fmt(threshold, (dao==='forest'||dao==='ant')?0:18, 4) : "50"} LP. Claim monthly LP yourself (max 100 LP/epoch, expires each 30-day epoch; no admin issuance). joinDAO() grants membership only.`;
     } else if (dao === "dac") {
       member = memReads.data?.isMember === true && vaultRead.data?.isVaultUnlocked === true;
       memberReason = member
@@ -1213,7 +1213,7 @@ function ProposeCard({ dao }: { dao: ContractKey }) {
               )}
             </span>
             <span className="mono text-ink-100">
-              {!address ? "Connect a wallet" : powerSpec ? fmt(powerValue, 18, 4) : "not exposed in the recovered ABI"}
+              {!address ? "Connect a wallet" : powerSpec ? fmt(powerValue, (dao==='forest'||dao==='ant')?0:18, 4) : "not exposed in the recovered ABI"}
             </span>
           </div>
           {!address ? (
