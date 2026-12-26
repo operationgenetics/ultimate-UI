@@ -784,8 +784,8 @@ function Storefront() {
             <p className="text-xs text-ink-500 mb-2">Saves your catalog IPFS URI on-chain for your connected wallet. Deploy POSCatalog, paste address, then save/load.</p>
             <div className="grid gap-2 sm:grid-cols-[1fr_auto_auto]">
               <input className="input" value={catalogContract} onChange={(e)=>setCatalogContract(e.target.value.trim())} placeholder="POSCatalog contract address (0x...)" />
-              <button className="btn btn-primary btn-sm" onClick={saveOnChain}>Save on-chain</button>
-              <button className="btn btn-ghost btn-sm" onClick={loadOnChain}>Load from chain</button>
+              <button className="btn btn-primary btn-sm w-full sm:w-auto" onClick={saveOnChain}>Save on-chain</button>
+              <button className="btn btn-ghost btn-sm w-full sm:w-auto" onClick={loadOnChain}>Load from chain</button>
             </div>
             {chainStatus && <p className="mt-2 text-xs text-ink-300">{chainStatus}</p>}
           </div>
@@ -813,7 +813,7 @@ function Storefront() {
                   </div>
                   <div className="mt-3 flex items-center justify-between gap-2">
                     <button className="btn btn-primary btn-sm" style={{background: accent, color:"#04120c"}} onClick={()=>addToCart(p.id)}>Add to order</button>
-                    <button className="text-xs text-ink-500 hover:text-red-300" onClick={()=>removeProduct(p.id)}>Remove</button>
+                    <button className="btn btn-ghost btn-sm px-2 text-ink-400 hover:text-red-300" onClick={()=>removeProduct(p.id)}>Remove</button>
                   </div>
                 </div>
               </div>
@@ -840,7 +840,7 @@ function Storefront() {
               <p className="mb-2 text-xs text-ink-500">For permanent product images, add a free Pinata JWT (stored locally) and upload. Or just paste an IPFS gateway URL above.</p>
               <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
                 <input className="input" value={ipfsToken} onChange={(e)=>setIpfsToken(e.target.value)} placeholder="Pinata JWT (optional, saved locally)" type="password" />
-                <button className="btn btn-ghost btn-sm" onClick={()=>uploadToIpfs((window as any).__obsPosFile)}>Upload to IPFS</button>
+                <button className="btn btn-ghost btn-sm w-full sm:w-auto" onClick={()=>uploadToIpfs((window as any).__obsPosFile)}>Upload to IPFS</button>
               </div>
               {ipfsStatus && <p className="mt-2 text-xs text-ink-400">{ipfsStatus}</p>}
             </div>
@@ -873,8 +873,8 @@ function Storefront() {
                   </div>
                   <div className="flex items-center gap-2">
                     <span className="mono text-xs" style={{color: accent}}>{(Number(p.price||0)*qty).toFixed(2)} OBS</span>
-                    <button className="btn btn-ghost btn-xs" onClick={()=>dec(id)}>−</button>
-                    <button className="btn btn-ghost btn-xs" onClick={()=>addToCart(id)}>+</button>
+                    <button className="btn btn-ghost btn-sm px-2" aria-label={`Remove one ${p.name}`} onClick={()=>dec(id)}>−</button>
+                    <button className="btn btn-ghost btn-sm px-2" aria-label={`Add one ${p.name}`} onClick={()=>addToCart(id)}>+</button>
                   </div>
                 </div>
               );
@@ -933,6 +933,7 @@ function Storefront() {
                   }
                 }}
               >Pay {total.toFixed(2)} OBS to owner</button>
+              {chainStatus && <p className={`mt-2 text-xs ${chainStatus.toLowerCase().includes("fail") || chainStatus.toLowerCase().includes("error") ? "text-red-300" : "text-emerald-300"}`}>{chainStatus}</p>}
               <p className={`mt-2 text-xs ${sub}`}>Customer clicks “Pay OBS” from their connected wallet, or scans QR with a wallet app. Funds go directly to the owner address.</p>
             </div>
           </div>
