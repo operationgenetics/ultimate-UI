@@ -71,14 +71,21 @@ export function waitForInjectedProvider(
 
 /**
  * Runtime CSP state. HTTP headers cannot be read by JS, so we detect blocked
- * external connections from the browser's `securitypolicyviolation` events and
- * from failed HTTP transport requests. Once detected, every viem client using
- * these transports skips the doomed fetch and goes straight to the injected
- * wallet provider — no repeated CSP console errors and no stuck loading.
+ * external connections from the browser's `securitypolicyviolation` events.
+ * Once detected, every viem client using these transports skips the doomed
+ * fetch and goes straight to the injected wallet provider — no repeated CSP
+ * console errors and no stuck loading.
+ *
+ * IMPORTANT: never infer "CSP blocked" from generic fetch/network errors or
+ * from a failure count. Public RPCs rate-limit, return JSON-RPC errors, and
+ * transiently fail; misclassifying those as CSP would permanently poison the
+ * transport and strand every read (the observed "some parts of page not
+ * loading" symptom). The only definitive signal is a CSP violation event; when
+ * one is not available, the per-request fallback (http -> injected provider)
+ * still handles a real CSP block without any global state.
  */
 let externalConnectBlocked = false;
 let cspMonitorInstalled = false;
-let consecutiveHttpFailures = 0;
 
 function installCspMonitor() {
   if (cspMonitorInstalled || typeof document === "undefined") return;
@@ -102,13 +109,14 @@ export function isExternalConnectBlocked(): boolean {
   return externalConnectBlocked;
 }
 
-/** Some browsers/webviews do not dispatch securitypolicyviolation; catch the
- *  tell-tale error text in the viem/wrapped fetch error chain too. */
-function isCspFetchError(error: unknown): boolean {
+/** Match only explicit CSP wording. Generic "Failed to fetch"/NetworkError are
+ *  intentionally excluded: they happen for rate limits, outages and CORS-less
+ *  network faults and must NOT flip the global "CSP blocked" latch. */
+function isCspErrorMessage(error: unknown): boolean {
   let current: unknown = error;
   for (let depth = 0; depth < 5 && current != null; depth++) {
     const text = current instanceof Error ? current.message : String(current);
-    if (/content security policy|csp|blocked by|Failed to fetch|fetch failed|NetworkError|Load failed/i.test(text)) {
+    if (/content security policy|violates the following|blocked by your content security policy/i.test(text)) {
       return true;
     }
     current = (current as { cause?: unknown }).cause;
@@ -167,10 +175,11 @@ export function injectedRpcTransport(): Transport {
 }
 
 /**
- * `http()` wrapper that stays completely inert once CSP is known to block
- * external connect-src. Before detection it behaves exactly like `http()` on
- * Cloudflare/production; a failed fetch flips the flag (or viem's fallback
- * still routes that request to the injected provider).
+ * `http()` wrapper that stays inert once a CSP violation has been observed.
+ * Before that it behaves exactly like `http()` (Cloudflare/production path).
+ * On error it rethrows so viem's `fallback` can try the injected provider for
+ * this request — the per-request fallback is what makes strict-CSP IPFS
+ * gateways work even when the violation event is not observed in time.
  */
 export function cspAwareHttp(url: string, config: HttpTransportConfig = {}): Transport {
   const base = http(url, { ...config, retryCount: 0 });
@@ -190,16 +199,18 @@ export function cspAwareHttp(url: string, config: HttpTransportConfig = {}): Tra
     const mutable = instance as { request: (...args: unknown[]) => Promise<unknown> };
     const request = mutable.request;
     mutable.request = async (...args) => {
+      // Re-check: a violation event may have fired since transport creation.
+      if (isExternalConnectBlocked()) {
+        throw new Error(`External RPC ${url} is blocked by CSP; using injected wallet provider.`);
+      }
       try {
-        const result = await request(...args);
-        consecutiveHttpFailures = 0;
-        return result;
+        return await request(...args);
       } catch (error) {
-        if (!isExternalConnectBlocked()) {
-          consecutiveHttpFailures += 1;
-          if (isCspFetchError(error) || consecutiveHttpFailures >= 2) {
-            externalConnectBlocked = true;
-          }
+        // A definitive CSP wording in the error is a safe extra signal (some
+        // environments surface it without a violation event). Generic network
+        // failures are NOT treated as CSP — see module comment above.
+        if (!externalConnectBlocked && isCspErrorMessage(error)) {
+          externalConnectBlocked = true;
         }
         throw error;
       }
