@@ -576,12 +576,8 @@ export const forestAbi = [
     "name": "getVotingWeight",
     "inputs": [
       {
-        "name": "arg0",
+        "name": "member",
         "type": "address"
-      },
-      {
-        "name": "arg1",
-        "type": "uint256"
       }
     ],
     "outputs": [
@@ -597,8 +593,12 @@ export const forestAbi = [
     "name": "getVotingWeight",
     "inputs": [
       {
-        "name": "member",
+        "name": "arg0",
         "type": "address"
+      },
+      {
+        "name": "arg1",
+        "type": "uint256"
       }
     ],
     "outputs": [
