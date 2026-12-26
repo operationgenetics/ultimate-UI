@@ -67,9 +67,10 @@ Measured from `out/` (Next.js static export, 365 files, 13,677,475 bytes total):
 
 - Total: **13.68 MB** (365 files)
 - Without `deploy.html` / `deploy-batch.html` / `deploy-all.html`: **11.73 MB** (363 files)
-- Largest items: `artwork/obs.png` (2.14 MB), `deploy.html` (974 KB), `deploy-batch.html` (971 KB), `artwork/lp.jpg` (630 KB), Next.js JS chunks (~7.2 MB total under `_next/static/chunks/`).
+- Optimized on-chain dist (`onchain-ui/dist`, deploy htmls removed + images compressed, same app): **9,941,502 bytes, 362 files, 887 chunks @15KB** (deploy-plan dry run). This is the full UI app bundle.
+- Largest remaining items: Next.js JS chunks (~7.2 MB total under `_next/static/chunks/`) and compressed `artwork/obs.png` (499 KB).
 
-Manifest estimate (`--exclude-deploy-html --max-chunk 15000`): **11,731,799 bytes, 1027 chunks, 363 files**.
+For lowest Arbitrum gas: deploy script uses `writeBatch` (default 10 chunks/tx) + `maxPriorityFeePerGas=0` (base-fee only). Chunks = SSTORE2 contract creations (data stored as runtime bytecode).
 
 ### Practicality / size issue
 
@@ -84,24 +85,28 @@ Recommendations (no framework switch required):
 
 ## Deploy workflow (NO automatic broadcast)
 
-`node scripts/onchain-ui-deploy.mjs` is **dry-run by default**.
+`node scripts/onchain-ui-deploy.mjs` is **dry-run by default**. Uses batched chunk writes (`CHUNK_BATCH_SIZE`, default 10) and `maxPriorityFeePerGas=0` for lowest Arbitrum gas.
 
 Dry run (no funds, no txs):
 
 ```bash
 cd ultimate-UI
-node scripts/onchain-ui-deploy.mjs --out out --max-chunk 15000 --exclude-deploy-html
+node scripts/onchain-ui-deploy.mjs --out onchain-ui/dist --max-chunk 15000
 # writes onchain-ui/deploy-plan.json
 ```
 
 Live execution (requires explicit env + confirmation; spends funds):
 
 ```bash
-# 1) Deploy contracts (example with Foundry; user supplies RPC/private key)
-#    forge script ... --rpc-url $RPC_URL --broadcast   (ONLY with explicit user confirmation)
-# 2) Publish assets
-RPC_URL=... PRIVATE_KEY=... REGISTRY_ADDRESS=0x... CHUNK_WRITER_ADDRESS=0x... \
-  node scripts/onchain-ui-deploy.mjs --execute --confirm-live --exclude-deploy-html
+# 1) Deploy contracts (user supplies RPC/private key; review gas first)
+cd onchain-ui
+OWNER=0xYOUR_OWNER_ADDRESS forge script script/DeployOnchainUI.s.sol:DeployOnchainUI --rpc-url $RPC_URL --broadcast
+# note REGISTRY_ADDRESS and SSTORE2Writer address from output
+
+# 2) Publish assets (dry-run first, then execute)
+cd ..
+node scripts/onchain-ui-deploy.mjs --out onchain-ui/dist --max-chunk 15000   # dry run
+RPC_URL=https://arb1.arbitrum.io/rpc PRIVATE_KEY=0x... REGISTRY_ADDRESS=0x... CHUNK_WRITER_ADDRESS=0x...   node scripts/onchain-ui-deploy.mjs --out onchain-ui/dist --max-chunk 15000 --execute --confirm-live
 ```
 
 Safety controls in script: requires `--execute --confirm-live` + `RPC_URL` + `PRIVATE_KEY` + `REGISTRY_ADDRESS`; prints plan and waits 5 seconds before first tx; does not auto-deploy contracts.

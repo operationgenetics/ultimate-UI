@@ -86,7 +86,11 @@ const registryAbi = [
   {type:'function',name:'finalizeVersion',stateMutability:'nonpayable',inputs:[{name:'version',type:'uint256'}],outputs:[]},
   {type:'function',name:'latestVersion',stateMutability:'view',inputs:[],outputs:[{type:'uint256'}]},
 ];
-const writerAbi = [{type:'function',name:'write',stateMutability:'nonpayable',inputs:[{name:'data',type:'bytes'}],outputs:[{name:'pointer',type:'address'}]},{type:'event',name:'ChunkWritten',inputs:[{name:'pointer',type:'address',indexed:true},{name:'size',type:'uint256',indexed:false},{name:'dataHash',type:'bytes32',indexed:false}]}];
+const writerAbi = [
+  {type:'function',name:'write',stateMutability:'nonpayable',inputs:[{name:'data',type:'bytes'}],outputs:[{name:'pointer',type:'address'}]},
+  {type:'function',name:'writeBatch',stateMutability:'nonpayable',inputs:[{name:'data',type:'bytes[]'}],outputs:[{name:'pointers',type:'address[]'}]},
+  {type:'event',name:'ChunkWritten',inputs:[{name:'pointer',type:'address',indexed:true},{name:'size',type:'uint256',indexed:false},{name:'dataHash',type:'bytes32',indexed:false}]}
+];
 
 let writerAddress = process.env.CHUNK_WRITER_ADDRESS;
 if (!writerAddress) {
@@ -105,21 +109,22 @@ const version = await publicClient.readContract({ address: registry, abi: regist
 console.log(`version=${version} beginTx=${beginHash}`);
 
 const results = [];
+const BATCH_SIZE = Number(process.env.CHUNK_BATCH_SIZE || '10'); // chunks per tx (lower overhead)
 for (const asset of selected) {
   const body = readFileSync(asset.file);
   const chunkAddrs = [];
-  for (let i=0;i<body.length;i+=maxChunk) {
-    const chunk = body.subarray(i, Math.min(i+maxChunk, body.length));
-    const tx = await wallet.writeContract({ address: writerAddress, abi: writerAbi, functionName: 'write', args: [toHex(chunk)] });
+  const chunkDatas = [];
+  for (let i=0;i<body.length;i+=maxChunk) chunkDatas.push(body.subarray(i, Math.min(i+maxChunk, body.length)));
+  for (let i=0;i<chunkDatas.length;i+=BATCH_SIZE) {
+    const batch = chunkDatas.slice(i,i+BATCH_SIZE).map(c=>toHex(c));
+    const tx = await wallet.writeContract({ address: writerAddress, abi: writerAbi, functionName: 'writeBatch', args: [batch], maxPriorityFeePerGas: 0n });
     const rcpt = await publicClient.waitForTransactionReceipt({ hash: tx });
-    // parse ChunkWritten log
-    const log = rcpt.logs.find(l => l.address.toLowerCase() === writerAddress.toLowerCase());
-    if (!log || !log.topics[1]) throw new Error(`No ChunkWritten log for ${asset.path} chunk ${chunkAddrs.length}`);
-    const pointer = getAddress('0x' + log.topics[1].slice(26));
-    chunkAddrs.push(pointer);
-    console.log(`  chunk ${chunkAddrs.length}/${asset.chunkCount} ${asset.path} -> ${pointer}`);
+    const pointers = rcpt.logs.filter(l => l.address.toLowerCase() === writerAddress.toLowerCase() && l.topics[1]).map(l => getAddress('0x' + l.topics[1].slice(26)));
+    if (pointers.length !== batch.length) throw new Error(`ChunkWritten count mismatch for ${asset.path}: got ${pointers.length} expected ${batch.length}`);
+    chunkAddrs.push(...pointers);
+    console.log(`  chunks ${chunkAddrs.length}/${asset.chunkCount} ${asset.path}`);
   }
-  const pubTx = await wallet.writeContract({ address: registry, abi: registryAbi, functionName: 'publishAssetUnchecked', args: [version, asset.path, asset.contentType, chunkAddrs, BigInt(body.length), asset.contentHash] });
+  const pubTx = await wallet.writeContract({ address: registry, abi: registryAbi, functionName: 'publishAssetUnchecked', args: [version, asset.path, asset.contentType, chunkAddrs, BigInt(body.length), asset.contentHash], maxPriorityFeePerGas: 0n });
   await publicClient.waitForTransactionReceipt({ hash: pubTx });
   console.log(`published ${asset.path} (${body.length} bytes, ${chunkAddrs.length} chunks)`);
   results.push({ path: asset.path, contentHash: asset.contentHash, chunks: chunkAddrs, publishTx: pubTx });
