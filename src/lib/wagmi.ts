@@ -5,10 +5,20 @@ import {
   rainbowWallet,
   walletConnectWallet,
 } from "@rainbow-me/rainbowkit/wallets";
-import { createConnector, createStorage, fallback, http, injected } from "wagmi";
+import { createConnector, createStorage, injected } from "wagmi";
 import { arbitrum } from "wagmi/chains";
-import type { EIP1193Provider } from "viem";
 import { CHAIN_ID, OBS_IMAGE_URL, RPC_URL } from "./contracts";
+import {
+  cspResilientRpcTransport,
+  getInjectedProvider,
+  waitForInjectedProvider,
+  type InjectedProvider,
+} from "./rpc-transport";
+
+// Keep the existing public provider-helper exports for callers importing from
+// `@/lib/wagmi`; the implementations live next to the CSP-resilient transport.
+export { getInjectedProvider, waitForInjectedProvider };
+export type { InjectedProvider };
 
 // WalletConnect Cloud requires a real project ID for mobile/QR wallets.
 // A malformed ID is worse than none: the relay rejects init and QR pairing
@@ -157,10 +167,13 @@ export const config = getDefaultConfig({
   ],
   transports: {
     // Dedupe when NEXT_PUBLIC_RPC_URL is already the public Arbitrum endpoint.
-    [arbitrum.id]: fallback([
-      http(RPC_URL),
-      ...(RPC_URL === FALLBACK_RPC_URL ? [] : [http(FALLBACK_RPC_URL)]),
-    ]),
+    // Public HTTP RPC stays first (unchanged where CSP allows external fetch);
+    // strict-CSP gateways (Filebase `default-src 'self'`) route reads through
+    // the injected EIP-1193 wallet provider instead.
+    [arbitrum.id]: cspResilientRpcTransport(
+      RPC_URL,
+      ...(RPC_URL === FALLBACK_RPC_URL ? [] : [FALLBACK_RPC_URL]),
+    ),
   },
   // Persistence: localStorage, so the connection survives reloads. It used to
   // be wagmi's cookieStorage (survives reloads, readable server-side via
@@ -176,65 +189,6 @@ export const config = getDefaultConfig({
 
 export const appChain = arbitrum;
 export const isSupportedChain = (id: number) => id === CHAIN_ID;
-
-/** EIP-1193 provider injected by the wallet's in-app browser. */
-export type InjectedProvider = EIP1193Provider & {
-  isMetaMask?: true;
-  providers?: InjectedProvider[];
-};
-
-export function getInjectedProvider(): InjectedProvider | undefined {
-  if (typeof window === "undefined") return undefined;
-  const ethereum = (window as unknown as { ethereum?: InjectedProvider }).ethereum;
-  // EIP-6963 aggregators expose multiple providers under `providers[]`;
-  // prefer MetaMask when it is one of them, otherwise keep window.ethereum.
-  return ethereum?.providers?.find((p) => p.isMetaMask) ?? ethereum;
-}
-
-/**
- * Resolve the injected provider, waiting briefly for late injection.
- * MetaMask mobile fires `ethereum#initialized` when it injects after load,
- * and EIP-6963 announcements carry the provider directly in event.detail.
- */
-export function waitForInjectedProvider(
-  timeoutMs = 10_000,
-): Promise<InjectedProvider | undefined> {
-  const existing = getInjectedProvider();
-  if (existing) return Promise.resolve(existing);
-  if (typeof window === "undefined") return Promise.resolve(undefined);
-  return new Promise((resolve) => {
-    let settled = false;
-    // Ignore the event if no provider can be resolved yet; keep waiting until
-    // the timeout instead of resolving undefined too early.
-    const onInitialized = () => {
-      const provider = getInjectedProvider();
-      if (provider) finish(provider);
-    };
-    const onAnnounceProvider = (event: Event) => {
-      const { provider: announced } = (
-        event as CustomEvent<{ provider?: InjectedProvider }>
-      ).detail;
-      if (announced) finish(announced);
-      else onInitialized();
-    };
-    const timer = window.setTimeout(() => finish(undefined), timeoutMs);
-    function finish(provider?: InjectedProvider) {
-      if (settled) return;
-      settled = true;
-      window.clearTimeout(timer);
-      window.removeEventListener("ethereum#initialized", onInitialized);
-      window.removeEventListener("eip6963:announceProvider", onAnnounceProvider);
-      resolve(provider);
-    }
-    window.addEventListener("ethereum#initialized", onInitialized);
-    // Some wallets only announce via EIP-6963; prefer the announced provider
-    // itself rather than re-reading window.ethereum, which can be an empty
-    // aggregator at this point.
-    window.addEventListener("eip6963:announceProvider", onAnnounceProvider);
-    window.dispatchEvent(new Event("eip6963:requestProvider"));
-    onInitialized();
-  });
-}
 
 /**
  * Injected connector tuned for wallet in-app browsers:

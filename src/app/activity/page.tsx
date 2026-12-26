@@ -2,14 +2,18 @@
 
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { createPublicClient, http, parseAbiItem, formatUnits, type Address } from "viem";
+import { createPublicClient, parseAbiItem, formatUnits, type Address } from "viem";
 import { arbitrum } from "viem/chains";
 import { Card, Empty, PageHeader, SectionTitle, Stat, StatGrid, Tabs } from "@/components/ui";
 import { TokenPair } from "@/components/token-images";
 import { CHAIN_ID, CONTRACTS, DAO_KEYS, DAOS, RPC_URL } from "@/lib/contracts";
 import { fmt, shortAddr } from "@/lib/format";
+import { cspResilientRpcTransport } from "@/lib/rpc-transport";
 
-const client = createPublicClient({ chain: arbitrum, transport: http(RPC_URL) });
+const client = createPublicClient({
+  chain: arbitrum,
+  transport: cspResilientRpcTransport(RPC_URL),
+});
 
 type EventItem = {
   contract: string;

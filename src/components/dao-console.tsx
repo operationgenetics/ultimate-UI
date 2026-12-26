@@ -350,10 +350,14 @@ function Proposals({ dao }: { dao: ContractKey }) {
   const { data, isLoading, error } = useQuery({
     queryKey: ["proposals-rpc", dao],
     queryFn: async () => {
-      const { createPublicClient, http } = await import("viem");
+      const { createPublicClient } = await import("viem");
       const { arbitrum } = await import("viem/chains");
       const { RPC_URL } = await import("@/lib/contracts");
-      const client = createPublicClient({ chain: arbitrum, transport: http(RPC_URL) });
+      const { cspResilientRpcTransport } = await import("@/lib/rpc-transport");
+      const client = createPublicClient({
+        chain: arbitrum,
+        transport: cspResilientRpcTransport(RPC_URL),
+      });
       const addr = CONTRACTS[dao].address as `0x${string}`;
       const abi = (CONTRACTS[dao] as any).abi as any;
       const countFn = ["proposalCount","getProposalCount"].find((n) => (abi as any[]).some((f:any)=>f?.type==="function" && f?.name===n));

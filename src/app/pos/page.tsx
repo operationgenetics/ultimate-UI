@@ -704,10 +704,14 @@ function Storefront() {
       if (!catalogContract || !/^0x[0-9a-fA-F]{40}$/.test(catalogContract) || catalogContract === "0x0000000000000000000000000000000000000000") { setChainStatus("Set a deployed POSCatalog contract address first."); return; }
       if (!address) { setChainStatus("Connect wallet first."); return; }
       setChainStatus("Loading on-chain catalog...");
-      const { createPublicClient, http } = await import("viem");
+      const { createPublicClient } = await import("viem");
       const { arbitrum } = await import("viem/chains");
       const { RPC_URL } = await import("@/lib/contracts");
-      const client = createPublicClient({ chain: arbitrum, transport: http(RPC_URL) });
+      const { cspResilientRpcTransport } = await import("@/lib/rpc-transport");
+      const client = createPublicClient({
+        chain: arbitrum,
+        transport: cspResilientRpcTransport(RPC_URL),
+      });
       const res = await client.readContract({
         address: catalogContract as `0x${string}`,
         abi: [{ type:"function", name:"getShop", stateMutability:"view", inputs:[{name:"merchant",type:"address"}], outputs:[{name:"catalogURI",type:"string"},{name:"name",type:"string"},{name:"updatedAt",type:"uint64"},{name:"exists",type:"bool"}]}] as const,
