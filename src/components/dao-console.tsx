@@ -101,51 +101,73 @@ function readConfig(key: ContractKey, address?: string) {
     ],
     ant: [
       { fn: "proposalCount" },
-      { fn: "currentEpoch" },
-      { fn: "totalDaiRaised" },
+      { fn: "memberCount" },
+      { fn: "getCurrentEpoch" },
+      { fn: "obsBondingCurveDaiRaised" },
+      { fn: "fundsUnlocked" },
+      { fn: "getVotingWeight", args: [who] },
       { fn: "proposalPassed", args: [0n] },
     ],
     art: [
       { fn: "proposalCount" },
-      { fn: "memberCount" },
-      { fn: "getCurrentMonth" },
-      { fn: "totalDaiRaised" },
+      { fn: "activeMemberCount" },
+      { fn: "getCurrentEpoch" },
+      { fn: "getBondingCurveDaiRaised" },
+      { fn: "isFundsUnlocked" },
+      { fn: "getVaultBalance" },
+      { fn: "getVotingPower", args: [who] },
     ],
     water: [
       { fn: "proposalCount" },
       { fn: "memberCount" },
-      { fn: "getCurrentMonth" },
-      { fn: "totalDaiRaised" },
+      { fn: "_getCurrentMonth" },
+      { fn: "getBondingCurveDaiRaised" },
+      { fn: "isFundsUnlocked" },
+      { fn: "vaultOBSBalance" },
+      { fn: "getEffectiveLPBalance", args: [who] },
     ],
     ecobrick: [
       { fn: "proposalCount" },
       { fn: "memberCount" },
-      { fn: "getCurrentMonth" },
-      { fn: "totalDaiRaised" },
+      { fn: "_getCurrentMonth" },
+      { fn: "getBondingCurveDaiRaised" },
+      { fn: "isFundsUnlocked" },
+      { fn: "vaultOBSBalance" },
+      { fn: "getEffectiveLPBalance", args: [who] },
     ],
     hemp: [
       { fn: "proposalCount" },
       { fn: "memberCount" },
-      { fn: "getCurrentMonth" },
-      { fn: "totalDaiRaised" },
+      { fn: "currentPeriod" },
+      { fn: "bondingCurveUnlocked" },
+      { fn: "bondingCurveReserveDAI" },
+      { fn: "totalDeposited" },
+      { fn: "votingPower", args: [who] },
     ],
     leyline: [
       { fn: "proposalCount" },
       { fn: "memberCount" },
-      { fn: "getCurrentMonth" },
-      { fn: "totalDaiRaised" },
+      { fn: "currentPeriod" },
+      { fn: "bondingCurveUnlocked" },
+      { fn: "bondingCurveReserveDAI" },
+      { fn: "vaultObsBalance" },
+      { fn: "getEffectiveLPBalance", args: [who] },
     ],
     mexico: [
       { fn: "proposalCount" },
-      { fn: "memberCount" },
-      { fn: "getCurrentMonth" },
-      { fn: "totalDaiRaised" },
+      { fn: "_getCurrentMonth" },
+      { fn: "bondingCurveDaiCollected" },
+      { fn: "checkFundsUnlocked" },
+      { fn: "getVaultObsBalance" },
+      { fn: "getEffectiveLPBalance", args: [who] },
     ],
     vault: [
       { fn: "proposalCount" },
-      { fn: "memberCount" },
-      { fn: "getCurrentMonth" },
-      { fn: "totalDaiRaised" },
+      { fn: "_getCurrentMonth" },
+      { fn: "bondingCurveDaiCollected" },
+      { fn: "fundsUnlocked" },
+      { fn: "getVaultBalance" },
+      { fn: "getVotingPower", args: [who] },
     ],
     obs: [],
     wots: [],
@@ -189,17 +211,32 @@ const READ_LABELS: Record<string, string> = {
   projectCount: "Projects",
   getVaultBalance: "Vault",
   vaultBalance: "Vault",
+  vaultOBSBalance: "OBS vault",
+  getVaultOBSBalance: "OBS vault",
   getVaultDAIBalance: "DAI vault",
+  getVaultDaiBalance: "DAI vault",
   totalDaiRaised: "DAI raised",
+  getBondingCurveDaiRaised: "DAI raised",
+  obsBondingCurveDaiRaised: "DAI raised",
+  bondingCurveRaised: "DAI raised",
+  bondingCurveDaiCollected: "DAI raised",
+  bondingCurveReserveDAI: "Curve reserve (DAI)",
+  totalDeposited: "Total deposited",
   currentEpoch: "Epoch",
+  getCurrentEpoch: "Epoch",
   currentMonth: "Month",
   getCurrentMonth: "Month",
+  _getCurrentMonth: "Month",
   getCurrentMonthId: "Month",
+  currentPeriod: "Period",
   memberCount: "Members",
+  activeMemberCount: "Members",
   getMemberCount: "Members",
   quorumRequired: "Quorum",
   votingPower: "Your power",
   getVotingPower: "Your power",
+  getVotingWeight: "Your weight",
+  getEffectiveLPBalance: "Your LP",
   lpBalances: "Your LP",
   lastClaimEpoch: "Last claim",
   windowSpent: "Spent",
@@ -209,11 +246,17 @@ const READ_LABELS: Record<string, string> = {
   getTotalActiveLpSupply: "Active LP supply",
   monthlyLpBalances: "LP ledger (bal, epoch)",
   fundsUnlocked: "Funds unlocked",
+  isFundsUnlocked: "Funds unlocked",
+  isTreasuryUnlocked: "Treasury unlocked",
+  isBondingCurveUnlocked: "Curve unlocked",
+  bondingCurveUnlocked: "Curve unlocked",
+  checkFundsUnlocked: "Funds unlocked",
   obsToken: "Vault token",
   isVaultUnlocked: "Vault unlocked",
   isImmutable: "Immutable",
   members: "Member",
   isMember: "Member",
+  isMemberAddress: "Member",
   adminAddress: "Admin",
   masterController: "Controller",
 };
@@ -388,17 +431,17 @@ function Proposals({ dao }: { dao: ContractKey }) {
  */
 const VOTE_SPEC: Partial<Record<ContractKey, { fn: string; weightFn?: string; boolDirection?: boolean }>> = {
   bee: { fn: "vote", boolDirection: true },
-  grow: { fn: "Unresolved_c9d27afe" },
-  iskon: { fn: "Unresolved_c9d27afe" },
-  forest: { fn: "Unresolved_c9d27afe" },
-  corral: { fn: "Unresolved_d46a5d7e", weightFn: "votingPower" },
+  grow: { fn: "vote", boolDirection: true },
+  iskon: { fn: "vote", boolDirection: true },
+  forest: { fn: "vote", boolDirection: true },
+  corral: { fn: "vote", weightFn: "votingPower", boolDirection: true },
   dac: { fn: "Unresolved_d46a5d7e", weightFn: "lpBalances" },
-  ant: { fn: "Unresolved_8e3abd59" },
+  ant: { fn: "vote", boolDirection: true },
   art: { fn: "vote", boolDirection: true },
   water: { fn: "vote", boolDirection: true },
   ecobrick: { fn: "vote", boolDirection: true },
-  hemp: { fn: "vote", boolDirection: true },
-  leyline: { fn: "vote", boolDirection: true },
+  hemp: { fn: "vote", weightFn: "votingPower", boolDirection: true },
+  leyline: { fn: "vote", weightFn: "getEffectiveLPBalance", boolDirection: true },
   mexico: { fn: "vote", boolDirection: true },
   vault: { fn: "vote", boolDirection: true },
 };
@@ -412,11 +455,18 @@ const VOTE_SPEC: Partial<Record<ContractKey, { fn: string; weightFn?: string; bo
 const VOTE_POWER: Partial<Record<ContractKey, { fn: string; args?: (who: `0x${string}`) => readonly unknown[] }>> = {
   bee: { fn: "getVotingPower" },
   corral: { fn: "votingPower" },
-  iskon: { fn: "getVotingPower" },
+  iskon: { fn: "getVotingWeight" },
   dac: { fn: "lpBalances" },
   forest: { fn: "getVotingWeight", args: (who) => [who, 0n] },
-  // grow and ant expose no wallet-scoped voting-power getter. Never show a
-  // global constant (obsToken / totalDaiRaised) as "your voting power".
+  ant: { fn: "getVotingWeight" },
+  grow: { fn: "getEffectiveLPBalance" },
+  art: { fn: "getVotingPower" },
+  water: { fn: "getEffectiveLPBalance" },
+  ecobrick: { fn: "getEffectiveLPBalance" },
+  hemp: { fn: "votingPower" },
+  leyline: { fn: "getEffectiveLPBalance" },
+  mexico: { fn: "getEffectiveLPBalance" },
+  vault: { fn: "getVotingPower" },
 };
 
 interface DaoOp {
@@ -448,28 +498,40 @@ const DAO_OPS: Partial<Record<ContractKey, DaoOp[]>> = {
  */
 const PROPOSE_SPEC: Partial<Record<ContractKey, { fn: string; note?: string }>> = {
   bee: { fn: "createOffGridBeeHabitatProposal", note: "Requires ≥50 unexpired Bee LP voting power (getVotingPower ≥ PROPOSAL_THRESHOLD). Bee's 100 LP/month is admin/robot-issued via issueMonthlyLpTokens and expires every 30-day epoch; joinDAO() grants membership only. Use the 10-argument form below (all five habitat booleans must be true, target acres ≥20, bee index ≤500000, requested funding > 0)." },
-  corral: { fn: "Unresolved_7de7cbc1", note: "Members only; burns 50 monthly LP (joining grants 100)." },
-  grow: { fn: "Unresolved_35facf78", note: "Members only; burns 50 monthly LP (joining grants 100)." },
-  iskon: { fn: "Unresolved_22e2e12d", note: "Members only (needs sponsor approval); burns 50 monthly LP." },
+  corral: { fn: "createProposal", note: "Members only; burns 50 monthly LP (joining grants 100). Real signature: createProposal(string, uint8 category, address payee, uint32 siteId, uint32 headcount, uint256 budgetOBS, uint8 milestones, uint256 votingDays)." },
+  grow: { fn: "createProposal", note: "Members only; burns 50 monthly LP. Real signature: createProposal(string description, uint256 durationDays)." },
+  iskon: { fn: "createProposal", note: "Members only; burns 50 monthly LP. Real signature: createProposal(string description, uint256 durationDays)." },
   dac: { fn: "Unresolved_f092fe55", note: "Members only; burns 50 LP; the vault must be unlocked. LP comes from joinDAO() and the monthly epoch claim — depositing OBS into the vault never grants LP. The recovered argument layout could not be validated by live simulation; use the console with exact selectors." },
-  forest: { fn: "Unresolved_f6d47661", note: "A hidden create entry point exists in bytecode; requires ≥50 monthly LP weight. The console cannot call it until it is added to the ABI." },
-  ant: { fn: "Unresolved_75cc4328", note: "Proposal records are admin-only (0x75cc4328 / 0x05b57c34 callable by the admin wallet)."},
+  forest: { fn: "createProposal", note: "Members only; burns 50 monthly LP weight. Real signature (simple): createProposal(string description, uint256 lpAmount). An overloaded 5-arg createProposal also exists (description,address,uint256,uint8,uint256) for funded projects." },
+  ant: { fn: "createProposal", note: "Members only; costs 50 LP (monthly). Real signature: createProposal(uint256 projectId, uint256 obsAmount, address recipient, string description, uint256 durationDays)." },
+  art: { fn: "createArtProposal", note: "Active members only; burns 50 LP. Real signature: createArtProposal(string description, uint256 requiredBudgetDAI, uint256 durationDays)." },
+  water: { fn: "createProposal", note: "Members only; burns 50 LP. Real signature: createProposal(string description, uint256 requestedFunds, address recipient, uint8 category, uint256 durationDays). Category: 0=LocalFarmProduce 1=OffGridInfrastructure 2=AtmosphericWaterSystem 3=FoodBankDelivery." },
+  ecobrick: { fn: "createProposal", note: "Members only; burns 50 LP. Real signature: createProposal(string description, uint256 durationDays)." },
+  leyline: { fn: "createProposal", note: "Members only; burns 50 LP. Real signature: createProposal(string description, uint256 amount, address beneficiary, uint16 milestoneCount, uint256 durationDays)." },
+  mexico: { fn: "createProposal", note: "Members only; burns 50 LP. Real signature: createProposal(string description, uint256 durationDays)." },
+  vault: { fn: "createProposal", note: "Active members only; burns 50 LP. Real signature: createProposal(string description, string projectScope, uint256 requestedAmount, uint256 durationDays)." },
 };
 
 const PROPOSE_FALLBACK: Partial<Record<ContractKey, string>> = {
-  forest:
-    "A hidden create entry point (0xf6d47661) exists in the bytecode but is missing from the recovered ABI; it requires ≥50 monthly LP weight. The console cannot call it until it is added to the ABI.",
-  ant: "Proposal records are admin-only (0x75cc4328 / 0x05b57c34 callable by the admin wallet).",
+  dac: "DAC proposal creation uses a recovered selector layout that could not be safely validated by live simulation; use the Contract Console with exact selectors.",
+  hemp: "Hemp proposal creation takes a ProposalInput struct (10 fields including 3 covenant booleans that must be true). Use the Contract Console to call createProposal with the full tuple.",
 };
 
 const JOIN_NOTES: Partial<Record<ContractKey, string>> = {
   bee: "Normal join: press Join DAO to call joinDAO() on-chain (open join, records membership; grants no LP weight). No ETH value required.",
-  ant: "To join Ant DAO: contribute DAI each epoch. There is no joinDAO() transaction in the recovered ABI — use contributeDAI(amount) to join/contribute for the epoch.",
+  ant: "Normal join: press Join DAO to call joinDAO() on-chain. You can also contribute DAI via contributeDAI(amount) (approve DAI first).",
   corral: "Normal join: press Join DAO to call joinDAO() on-chain (open join, grants 100 monthly LP). No ETH value required.",
   grow: "Normal join: press Join DAO to call joinDAO() on-chain (open join, grants 100 voting weight).",
   dac: "Normal join: press Join DAO to call joinDAO() on-chain (open join, grants 100 LP for the current epoch). No ETH value required.",
   forest: "Normal join: press Join DAO to call joinDAO() on-chain (registers member; grants no LP weight). No ETH value required.",
   iskon: "Normal join: press Join DAO to call joinDAO() on-chain (open join on this deployment).",
+  art: "Normal join: press Join DAO to call joinDAO() on-chain (open join). Then claim monthly LP to gain voting power.",
+  water: "Normal join: press Join DAO to call joinDAO() on-chain (open join). Then claim monthly LP to gain voting power.",
+  ecobrick: "Normal join: press Join DAO to call joinDAO() on-chain (open join). Then claim monthly LP to gain voting power.",
+  hemp: "Hemp has no self-serve join: members are admitted by the registry admin (admitFoundingMember). If you were admitted, you can claim monthly LP and vote.",
+  leyline: "Normal join: press Join DAO to call joinDAO() on-chain (open join). Then claim monthly LP to gain voting power.",
+  mexico: "Normal join: press Join DAO to call joinDAO() on-chain (open join). Then claim monthly LP to gain voting power.",
+  vault: "Normal join: press Join DAO to call joinDAO() on-chain (open join). Then claim monthly LP to gain voting power.",
 };
 
 function VoteBox({
@@ -855,7 +917,6 @@ type ProposeArgSpec = { key: string; label: string; kind: "uint" | "uint32" | "a
  * simulation shows the real revert reason if an encoding is wrong.
  */
 const PROPOSE_ARGS: Partial<Record<ContractKey, ProposeArgSpec[]>> = {
-  // Verified against obs-arbitrum-bee-dao/contracts/BeeHabitatDAO.sol:942-993.
   bee: [
     { key: "desc", label: "description (string)", kind: "string", def: "Off-grid bee habitat proposal", hint: "non-empty" },
     { key: "acres", label: "targetAcresForBees (uint256)", kind: "uint", def: "20", hint: "≥ 20" },
@@ -869,26 +930,68 @@ const PROPOSE_ARGS: Partial<Record<ContractKey, ProposeArgSpec[]>> = {
     { key: "honey", label: "honeyProductionAndDistribution (bool)", kind: "bool", def: "true", hint: "must be true" },
   ],
   corral: [
-    { key: "a0", label: "arg0 (uint256)", kind: "uint", def: "0" },
-    { key: "a1", label: "arg1 (uint256)", kind: "uint", def: "6", hint: "must be ≥ 6" },
-    { key: "a2", label: "arg2 (address)", kind: "address", def: DUMMY, hint: "recipient must not be zero" },
-    { key: "a3", label: "arg3 (uint32)", kind: "uint32", def: "0" },
-    { key: "a4", label: "arg4 (uint32)", kind: "uint32", def: "251", hint: "must be > 250" },
-    { key: "a5", label: "arg5 (uint256)", kind: "uint", def: "0" },
-    { key: "a6", label: "arg6 (bool)", kind: "bool", def: "true" },
-    { key: "a7", label: "arg7 (uint256)", kind: "uint", def: "7", hint: "must be 3–30 (days)" },
+    { key: "desc", label: "description (string)", kind: "string", def: "Corral farm proposal" },
+    { key: "category", label: "category (uint8)", kind: "uint", def: "0", hint: "enum Category (0-based)" },
+    { key: "payee", label: "payee (address)", kind: "address", def: DUMMY, hint: "recipient must not be zero" },
+    { key: "siteId", label: "siteId (uint32)", kind: "uint32", def: "0" },
+    { key: "headcount", label: "headcount (uint32)", kind: "uint32", def: "251", hint: "must be > 250" },
+    { key: "budgetOBS", label: "budgetOBS (uint256, wei)", kind: "uint", def: "0" },
+    { key: "milestones", label: "milestones (uint8)", kind: "uint", def: "1", hint: "1-255" },
+    { key: "votingDays", label: "votingDays (uint256)", kind: "uint", def: "7", hint: "3–30 days" },
   ],
   grow: [
     { key: "desc", label: "description (string)", kind: "string", def: "Proposal description" },
-    { key: "a1", label: "durationDays (uint256)", kind: "uint", def: "7", hint: "1–30 days" },
+    { key: "days", label: "durationDays (uint256)", kind: "uint", def: "7", hint: "1–30 days" },
   ],
   iskon: [
-    { key: "a0", label: "arg0 (uint256)", kind: "uint", def: "0" },
-    { key: "a1", label: "arg1 (uint256)", kind: "uint", def: "1", hint: "direction (0/1)" },
-    { key: "a2", label: "arg2 (uint256)", kind: "uint", def: "7", hint: "duration in days, > 0" },
+    { key: "desc", label: "description (string)", kind: "string", def: "Proposal description" },
+    { key: "days", label: "durationDays (uint256)", kind: "uint", def: "7", hint: "> 0 days" },
   ],
-  // dac: no form. Live simulation with the recovered 5-word layout reverts
-  // with empty data for every candidate encoding (console only).
+  forest: [
+    { key: "desc", label: "description (string)", kind: "string", def: "Reforestation proposal" },
+    { key: "lp", label: "lpAmount (uint256, wei)", kind: "uint", def: "50000000000000000000", hint: "LP amount (e.g. 50 LP = 50000000000000000000)" },
+  ],
+  ant: [
+    { key: "projectId", label: "projectId (uint256)", kind: "uint", def: "0" },
+    { key: "obsAmount", label: "obsAmount (uint256, wei)", kind: "uint", def: "0" },
+    { key: "recipient", label: "recipient (address)", kind: "address", def: DUMMY },
+    { key: "desc", label: "description (string)", kind: "string", def: "Antarctica research proposal" },
+    { key: "days", label: "durationDays (uint256)", kind: "uint", def: "7", hint: "> 0 days" },
+  ],
+  art: [
+    { key: "desc", label: "description (string)", kind: "string", def: "Arizona art proposal" },
+    { key: "budget", label: "requiredBudgetDAI (uint256, wei)", kind: "uint", def: "0" },
+    { key: "days", label: "durationDays (uint256)", kind: "uint", def: "7", hint: "> 0 days" },
+  ],
+  water: [
+    { key: "desc", label: "description (string)", kind: "string", def: "Water generation proposal" },
+    { key: "funds", label: "requestedFunds (uint256, wei)", kind: "uint", def: "0" },
+    { key: "recipient", label: "recipient (address)", kind: "address", def: DUMMY },
+    { key: "category", label: "category (uint8)", kind: "uint", def: "0", hint: "0=LocalFarmProduce 1=OffGridInfrastructure 2=AtmosphericWaterSystem 3=FoodBankDelivery" },
+    { key: "days", label: "durationDays (uint256)", kind: "uint", def: "7", hint: "> 0 days" },
+  ],
+  ecobrick: [
+    { key: "desc", label: "description (string)", kind: "string", def: "EcoBrick proposal" },
+    { key: "days", label: "durationDays (uint256)", kind: "uint", def: "7", hint: "1-365 days" },
+  ],
+  leyline: [
+    { key: "desc", label: "description (string)", kind: "string", def: "Ley line / ziggurat proposal" },
+    { key: "amount", label: "amount (uint256, wei)", kind: "uint", def: "0" },
+    { key: "beneficiary", label: "beneficiary (address)", kind: "address", def: DUMMY },
+    { key: "milestones", label: "milestoneCount (uint16)", kind: "uint32", def: "1", hint: "1-24" },
+    { key: "days", label: "durationDays (uint256)", kind: "uint", def: "7", hint: "> 0 days" },
+  ],
+  mexico: [
+    { key: "desc", label: "description (string)", kind: "string", def: "Mexico off-grid proposal" },
+    { key: "days", label: "durationDays (uint256)", kind: "uint", def: "7", hint: "1-365 days" },
+  ],
+  vault: [
+    { key: "desc", label: "description (string)", kind: "string", def: "World vault proposal" },
+    { key: "scope", label: "projectScope (string)", kind: "string", def: "General" },
+    { key: "amount", label: "requestedAmount (uint256, wei)", kind: "uint", def: "0" },
+    { key: "days", label: "durationDays (uint256)", kind: "uint", def: "7", hint: "1-90 days" },
+  ],
+  // dac/hemp: no safe generic form (recovered/struct args). Use console.
 };
 
 function parseProposeArg(spec: ProposeArgSpec, v: string): unknown {
@@ -902,7 +1005,7 @@ function parseProposeArg(spec: ProposeArgSpec, v: string): unknown {
 
 function ProposeCard({ dao }: { dao: ContractKey }) {
   const spec = PROPOSE_SPEC[dao] ?? (() => {
-    const candidates = ["createProposal", "propose", "submitProposal"] as const;
+    const candidates = ["createProposal", "createArtProposal", "propose", "submitProposal"] as const;
     const fnName = candidates.find((n) => hasFn(dao, n));
     return fnName
       ? { fn: fnName, note: "Member-gated proposal creation (detected from ABI). Write a description and sign; the on-chain simulation will show the real revert reason if any rule is not met." }
@@ -1747,7 +1850,8 @@ function ActionPanel({ dao }: { dao: ContractKey }) {
     dao === "bee" ? "depositToVault" :
       dao === "grow" ? "depositOBS" :
         dao === "dac" ? "depositOBS" :
-          dao === "ant" ? "contributeDAI" : undefined;
+          dao === "ant" ? "contributeDAI" :
+            (["depositOBS", "depositObs", "depositObsToVault", "vaultDeposit"] as const).find((n) => hasFn(dao, n));
 
   const finalizer =
     dao === "corral" ? "finalizeProposal" :

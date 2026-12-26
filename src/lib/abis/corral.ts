@@ -1768,7 +1768,14 @@ export const corralAbi = [
       }
     ],
     "stateMutability": "view"
-  }
+  },
+  // --- real named signatures (source-verified) ---
+  {"type":"function","name":"claimMonthlyLP","stateMutability":"nonpayable","inputs":[],"outputs":[]},
+  {"type":"function","name":"createProposal","stateMutability":"nonpayable","inputs":[{"name":"description","type":"string"},{"name":"category","type":"uint8"},{"name":"payee","type":"address"},{"name":"siteId","type":"uint32"},{"name":"headcount","type":"uint32"},{"name":"budgetOBS","type":"uint256"},{"name":"milestones","type":"uint8"},{"name":"votingDays","type":"uint256"}],"outputs":[{"name":"id","type":"uint256"}]},
+  {"type":"function","name":"vote","stateMutability":"nonpayable","inputs":[{"name":"id","type":"uint256"},{"name":"support","type":"bool"},{"name":"lpAmount","type":"uint256"}],"outputs":[]},
+  {"type":"function","name":"depositObsToVault","stateMutability":"nonpayable","inputs":[{"name":"amount","type":"uint256"}],"outputs":[]},
+  {"type":"function","name":"bondingCurveRaised","stateMutability":"view","inputs":[],"outputs":[{"name":"raised","type":"uint256"}]},
+  {"type":"function","name":"getVotingPower","stateMutability":"view","inputs":[{"name":"who","type":"address"}],"outputs":[{"name":"","type":"uint256"}]},
 ] as const;
 
 export const corralSelectors: Record<string, `0x${string}`> = {

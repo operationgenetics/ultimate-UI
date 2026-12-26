@@ -887,7 +887,22 @@ export const forestAbi = [
     "type": "error",
     "name": "ZeroAddress",
     "inputs": []
-  }
+  },
+  // --- real named signatures (source-verified) ---
+  {"type":"function","name":"claimMonthlyLP","stateMutability":"nonpayable","inputs":[],"outputs":[]},
+  {"type":"function","name":"createProposal","stateMutability":"nonpayable","inputs":[{"name":"description","type":"string"},{"name":"lpAmount","type":"uint256"}],"outputs":[]},
+  {"type":"function","name":"createProposal","stateMutability":"nonpayable","inputs":[{"name":"description","type":"string"},{"name":"payee","type":"address"},{"name":"budgetOBS","type":"uint256"},{"name":"milestones","type":"uint8"},{"name":"votingDays","type":"uint256"}],"outputs":[{"name":"proposalId","type":"uint256"}]},
+  {"type":"function","name":"vote","stateMutability":"nonpayable","inputs":[{"name":"proposalId","type":"uint256"},{"name":"support","type":"bool"}],"outputs":[]},
+  {"type":"function","name":"finalizeProposal","stateMutability":"nonpayable","inputs":[{"name":"proposalId","type":"uint256"}],"outputs":[]},
+  {"type":"function","name":"bondingCurveRaised","stateMutability":"view","inputs":[],"outputs":[{"name":"raised","type":"uint256"}]},
+  {"type":"function","name":"fundsUnlocked","stateMutability":"view","inputs":[],"outputs":[{"name":"","type":"bool"}]},
+  {"type":"function","name":"isBondingCurveUnlocked","stateMutability":"view","inputs":[],"outputs":[{"name":"","type":"bool"}]},
+  {"type":"function","name":"getMemberCount","stateMutability":"view","inputs":[],"outputs":[{"name":"","type":"uint256"}]},
+  {"type":"function","name":"isMemberAddress","stateMutability":"view","inputs":[{"name":"member","type":"address"}],"outputs":[{"name":"","type":"bool"}]},
+  {"type":"function","name":"getTotalActiveLpSupply","stateMutability":"view","inputs":[],"outputs":[{"name":"","type":"uint256"}]},
+  {"type":"function","name":"vaultDeposit","stateMutability":"nonpayable","inputs":[{"name":"amount","type":"uint256"}],"outputs":[]},
+  {"type":"function","name":"depositOBS","stateMutability":"nonpayable","inputs":[{"name":"amount","type":"uint256"}],"outputs":[]},
+  {"type":"function","name":"memberCount","stateMutability":"view","inputs":[],"outputs":[{"name":"","type":"uint256"}]},
 ] as const;
 
 export const forestSelectors: Record<string, `0x${string}`> = {

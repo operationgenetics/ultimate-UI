@@ -1,53 +1,41 @@
-/* Minimal ABI fragment for mexico DAO (stub expanded for UI actions).
- * Replace with recovered/generated ABI when available.
- * Includes common join/claim/propose/vote/read names used across Obscura DAOs.
- */
+/* MexicoOffGridDAO - real deployed ABI (Arbitrum One 0x1c04a729edeba37d027a6f2efe6b1178c41b2bd2) */
 export const mexicoAbi = [
-  // Join / membership
-  { type: "function", name: "joinDao", stateMutability: "nonpayable", inputs: [], outputs: [] },
+  // Membership / LP
   { type: "function", name: "joinDAO", stateMutability: "nonpayable", inputs: [], outputs: [] },
-  { type: "function", name: "registerMember", stateMutability: "nonpayable", inputs: [], outputs: [] },
-  { type: "function", name: "join", stateMutability: "nonpayable", inputs: [], outputs: [] },
-
-  // Monthly LP claim
   { type: "function", name: "claimMonthlyLP", stateMutability: "nonpayable", inputs: [], outputs: [] },
-  { type: "function", name: "claimMonthlyLpTokens", stateMutability: "nonpayable", inputs: [{ name: "amount", type: "uint256" }], outputs: [] },
+  { type: "function", name: "getEffectiveLPBalance", stateMutability: "view", inputs: [{ name: "member", type: "address" }], outputs: [{ name: "", type: "uint256" }] },
 
-  // Proposals (common variants)
-  { type: "function", name: "createProposal", stateMutability: "nonpayable", inputs: [{ name: "description", type: "string" }], outputs: [] },
-  { type: "function", name: "propose", stateMutability: "nonpayable", inputs: [{ name: "description", type: "string" }], outputs: [] },
-  { type: "function", name: "submitProposal", stateMutability: "nonpayable", inputs: [{ name: "description", type: "string" }], outputs: [] },
+  // Governance
+  { type: "function", name: "createProposal", stateMutability: "nonpayable", inputs: [
+    { name: "description", type: "string" },
+    { name: "durationDays", type: "uint256" },
+  ], outputs: [] },
+  { type: "function", name: "vote", stateMutability: "nonpayable", inputs: [
+    { name: "proposalId", type: "uint256" },
+    { name: "support", type: "bool" },
+  ], outputs: [] },
 
-  // Voting
-  { type: "function", name: "vote", stateMutability: "nonpayable", inputs: [{ name: "proposalId", type: "uint256" }, { name: "support", type: "bool" }], outputs: [] },
-  { type: "function", name: "castVote", stateMutability: "nonpayable", inputs: [{ name: "proposalId", type: "uint256" }, { name: "support", type: "bool" }], outputs: [] },
-
-  // Common reads
+  // Reads / state
   { type: "function", name: "proposalCount", stateMutability: "view", inputs: [], outputs: [{ name: "", type: "uint256" }] },
-  { type: "function", name: "getProposalCount", stateMutability: "view", inputs: [], outputs: [{ name: "", type: "uint256" }] },
-  { type: "function", name: "memberCount", stateMutability: "view", inputs: [], outputs: [{ name: "", type: "uint256" }] },
-  { type: "function", name: "getMemberCount", stateMutability: "view", inputs: [], outputs: [{ name: "", type: "uint256" }] },
-  { type: "function", name: "getCurrentMonth", stateMutability: "view", inputs: [], outputs: [{ name: "", type: "uint256" }] },
-  { type: "function", name: "getCurrentMonthId", stateMutability: "view", inputs: [], outputs: [{ name: "", type: "uint256" }] },
-  { type: "function", name: "currentEpoch", stateMutability: "view", inputs: [], outputs: [{ name: "", type: "uint256" }] },
-  { type: "function", name: "bondingCurveUnlocked", stateMutability: "view", inputs: [], outputs: [{ name: "", type: "bool" }] },
-  { type: "function", name: "isCurveUnlockActive", stateMutability: "view", inputs: [], outputs: [{ name: "", type: "bool" }] },
-  { type: "function", name: "vaultFunded", stateMutability: "view", inputs: [], outputs: [{ name: "", type: "bool" }] },
-  { type: "function", name: "totalDaiRaised", stateMutability: "view", inputs: [], outputs: [{ name: "", type: "uint256" }] },
-  { type: "function", name: "readBondingCurveDaiRaised", stateMutability: "view", inputs: [], outputs: [{ name: "", type: "uint256" }] },
-  { type: "function", name: "getBondingCurveDaiRaised", stateMutability: "view", inputs: [], outputs: [{ name: "", type: "uint256" }] },
-  { type: "function", name: "OBS_TOKEN", stateMutability: "view", inputs: [], outputs: [{ name: "", type: "address" }] },
+  { type: "function", name: "_getCurrentMonth", stateMutability: "view", inputs: [], outputs: [{ name: "", type: "uint256" }] },
+  { type: "function", name: "getVaultObsBalance", stateMutability: "view", inputs: [], outputs: [{ name: "", type: "uint256" }] },
+  { type: "function", name: "getVaultDaiBalance", stateMutability: "view", inputs: [], outputs: [{ name: "", type: "uint256" }] },
+  { type: "function", name: "bondingCurveDaiCollected", stateMutability: "view", inputs: [], outputs: [{ name: "", type: "uint256" }] },
+  { type: "function", name: "checkFundsUnlocked", stateMutability: "view", inputs: [], outputs: [{ name: "", type: "bool" }] },
+  { type: "function", name: "isImmutable", stateMutability: "view", inputs: [], outputs: [{ name: "", type: "bool" }] },
+
+  // Treasury
+  { type: "function", name: "depositObs", stateMutability: "nonpayable", inputs: [{ name: "amount", type: "uint256" }], outputs: [] },
+
+  // Constants
   { type: "function", name: "OBS_TOKEN_ADDRESS", stateMutability: "view", inputs: [], outputs: [{ name: "", type: "address" }] },
-  { type: "function", name: "PQC_VERIFIER", stateMutability: "view", inputs: [], outputs: [{ name: "", type: "address" }] },
   { type: "function", name: "PQC_WOTS_VERIFIER", stateMutability: "view", inputs: [], outputs: [{ name: "", type: "address" }] },
-  { type: "function", name: "BONDING_CURVE_TARGET_DAI", stateMutability: "view", inputs: [], outputs: [{ name: "", type: "uint256" }] },
-  { type: "function", name: "FUNDING_GOAL_DAI", stateMutability: "view", inputs: [], outputs: [{ name: "", type: "uint256" }] },
   { type: "function", name: "THRESHOLD_DAI", stateMutability: "view", inputs: [], outputs: [{ name: "", type: "uint256" }] },
-  { type: "function", name: "MONTHLY_LP_AMOUNT", stateMutability: "view", inputs: [], outputs: [{ name: "", type: "uint256" }] },
   { type: "function", name: "MONTHLY_LP_ISSUANCE", stateMutability: "view", inputs: [], outputs: [{ name: "", type: "uint256" }] },
   { type: "function", name: "PROPOSAL_COST", stateMutability: "view", inputs: [], outputs: [{ name: "", type: "uint256" }] },
-  { type: "function", name: "proposalCreationCost", stateMutability: "view", inputs: [], outputs: [{ name: "", type: "uint256" }] },
-  { type: "function", name: "setupRoomieRobotAndLock", stateMutability: "nonpayable", inputs: [{ name: "robot", type: "address" }, { name: "pqcPublicKey", type: "bytes" }], outputs: [] },
+
+  // Admin
+  { type: "function", name: "setupRoomieRobotAndLock", stateMutability: "nonpayable", inputs: [{ name: "roomieRobotAddress", type: "address" }, { name: "_pqcPublicKey", type: "bytes" }], outputs: [] },
   { type: "function", name: "revokeAndUpdatePermissions", stateMutability: "nonpayable", inputs: [], outputs: [] },
 ] as const;
 

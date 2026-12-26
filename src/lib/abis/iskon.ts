@@ -1485,7 +1485,17 @@ export const iskonAbi = [
       }
     ],
     "stateMutability": "view"
-  }
+  },
+  // --- real named signatures (source-verified) ---
+  {"type":"function","name":"claimMonthlyLP","stateMutability":"nonpayable","inputs":[],"outputs":[]},
+  {"type":"function","name":"createProposal","stateMutability":"nonpayable","inputs":[{"name":"description","type":"string"},{"name":"durationDays","type":"uint256"}],"outputs":[{"name":"","type":"uint256"}]},
+  {"type":"function","name":"vote","stateMutability":"nonpayable","inputs":[{"name":"proposalId","type":"uint256"},{"name":"support","type":"bool"}],"outputs":[]},
+  {"type":"function","name":"finalizeProposal","stateMutability":"nonpayable","inputs":[{"name":"proposalId","type":"uint256"}],"outputs":[]},
+  {"type":"function","name":"getCurrentEpoch","stateMutability":"view","inputs":[],"outputs":[{"name":"","type":"uint256"}]},
+  {"type":"function","name":"bondingCurveRaised","stateMutability":"view","inputs":[],"outputs":[{"name":"raised","type":"uint256"}]},
+  {"type":"function","name":"getVotingWeight","stateMutability":"view","inputs":[{"name":"member","type":"address"}],"outputs":[{"name":"","type":"uint256"}]},
+  {"type":"function","name":"memberCount","stateMutability":"view","inputs":[],"outputs":[{"name":"","type":"uint256"}]},
+  {"type":"function","name":"depositOBS","stateMutability":"nonpayable","inputs":[{"name":"amount","type":"uint256"}],"outputs":[]},
 ] as const;
 
 export const iskonSelectors: Record<string, `0x${string}`> = {

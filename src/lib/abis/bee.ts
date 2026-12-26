@@ -3000,7 +3000,11 @@ export const beeAbi = [
     "type": "error",
     "name": "VotingNotEnded",
     "inputs": []
-  }
+  },
+  // --- real named signatures (source-verified) ---
+  {"type":"function","name":"claimMonthlyLpTokens","stateMutability":"nonpayable","inputs":[{"name":"amount","type":"uint256"}],"outputs":[]},
+  {"type":"function","name":"claimMonthlyLP","stateMutability":"nonpayable","inputs":[],"outputs":[]},
+  {"type":"function","name":"memberCount","stateMutability":"view","inputs":[],"outputs":[{"name":"","type":"uint256"}]},
 ] as const;
 
 export const beeSelectors: Record<string, `0x${string}`> = {};

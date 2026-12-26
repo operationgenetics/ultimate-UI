@@ -906,7 +906,15 @@ export const growAbi = [
       }
     ],
     "anonymous": false
-  }
+  },
+  // --- real named signatures (source-verified) ---
+  {"type":"function","name":"claimMonthlyLP","stateMutability":"nonpayable","inputs":[],"outputs":[]},
+  {"type":"function","name":"createProposal","stateMutability":"nonpayable","inputs":[{"name":"description","type":"string"},{"name":"durationDays","type":"uint256"}],"outputs":[]},
+  {"type":"function","name":"vote","stateMutability":"nonpayable","inputs":[{"name":"proposalId","type":"uint256"},{"name":"support","type":"bool"}],"outputs":[]},
+  {"type":"function","name":"getEffectiveLPBalance","stateMutability":"view","inputs":[{"name":"member","type":"address"}],"outputs":[{"name":"","type":"uint256"}]},
+  {"type":"function","name":"executeProposal","stateMutability":"nonpayable","inputs":[{"name":"proposalId","type":"uint256"}],"outputs":[]},
+  {"type":"function","name":"getBondingCurveDaiRaised","stateMutability":"view","inputs":[],"outputs":[{"name":"raised","type":"uint256"}]},
+  {"type":"function","name":"getVaultOBSBalance","stateMutability":"view","inputs":[],"outputs":[{"name":"","type":"uint256"}]},
 ] as const;
 
 export const growSelectors: Record<string, `0x${string}`> = {

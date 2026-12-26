@@ -1006,7 +1006,21 @@ export const antAbi = [
     "type": "error",
     "name": "ZeroRecipient",
     "inputs": []
-  }
+  },
+  // --- real named signatures (source-verified) ---
+  { "type": "function", "name": "joinDAO", "stateMutability": "nonpayable", "inputs": [], "outputs": []},
+  { "type": "function", "name": "claimMonthlyLP", "stateMutability": "nonpayable", "inputs": [], "outputs": []},
+  { "type": "function", "name": "createProposal", "stateMutability": "nonpayable", "inputs": [{"name": "projectId", "type": "uint256"}, {"name": "obsAmount", "type": "uint256"}, {"name": "recipient", "type": "address"}, {"name": "description", "type": "string"}, {"name": "durationDays", "type": "uint256"}], "outputs": [{"name": "", "type": "uint256"}]},
+  { "type": "function", "name": "vote", "stateMutability": "nonpayable", "inputs": [{"name": "proposalId", "type": "uint256"}, {"name": "support", "type": "bool"}], "outputs": []},
+  { "type": "function", "name": "getCurrentEpoch", "stateMutability": "view", "inputs": [], "outputs": [{"name": "", "type": "uint256"}]},
+  { "type": "function", "name": "obsBondingCurveDaiRaised", "stateMutability": "view", "inputs": [], "outputs": [{"name": "raised", "type": "uint256"}]},
+  { "type": "function", "name": "fundsUnlocked", "stateMutability": "view", "inputs": [], "outputs": [{"name": "", "type": "bool"}]},
+  { "type": "function", "name": "getVotingWeight", "stateMutability": "view", "inputs": [{"name": "member", "type": "address"}], "outputs": [{"name": "", "type": "uint256"}]},
+  { "type": "function", "name": "isMember", "stateMutability": "view", "inputs": [{"name": "account", "type": "address"}], "outputs": [{"name": "", "type": "bool"}]},
+  { "type": "function", "name": "members", "stateMutability": "view", "inputs": [{"name": "account", "type": "address"}], "outputs": [{"name": "", "type": "bool"}]},
+  { "type": "function", "name": "memberCount", "stateMutability": "view", "inputs": [], "outputs": [{"name": "", "type": "uint256"}]},
+  { "type": "function", "name": "BONDING_CURVE_THRESHOLD_DAI", "stateMutability": "view", "inputs": [], "outputs": [{"name": "", "type": "uint256"}]},
+  { "type": "function", "name": "PROPOSAL_COST_LP", "stateMutability": "view", "inputs": [], "outputs": [{"name": "", "type": "uint256"}]},
 ] as const;
 
 export const antSelectors: Record<string, `0x${string}`> = {
