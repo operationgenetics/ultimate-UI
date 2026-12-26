@@ -2091,7 +2091,8 @@ export function DaoConsole({ dao }: { dao: ContractKey }) {
         <ProposeCard dao={dao} />
       </div>
       <div className="mt-5">
-        <SectionTitle right={<span className="chip">indexer</span>}>Past proposals</SectionTitle>
+        <SectionTitle right={<span className="chip chip-emerald">live on-chain</span>}>Live DAO proposals</SectionTitle>
+        <p className="mb-3 text-xs text-ink-400">Proposals are read directly from this DAO contract on Arbitrum One. Members can vote with LP (1 LP = 1 vote).</p>
         <Proposals dao={dao} />
       </div>
       <div className="mt-5">
