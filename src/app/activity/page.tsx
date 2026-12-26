@@ -1,16 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
+import { createPublicClient, http, parseAbiItem, formatUnits, type Address } from "viem";
+import { arbitrum } from "viem/chains";
 import { Card, Empty, PageHeader, SectionTitle, Stat, StatGrid, Tabs } from "@/components/ui";
 import { TokenPair } from "@/components/token-images";
-import { API_BASE, CONTRACTS, DAO_KEYS, apiUrl } from "@/lib/contracts";
+import { CHAIN_ID, CONTRACTS, DAO_KEYS, DAOS, RPC_URL } from "@/lib/contracts";
 import { fmt, shortAddr } from "@/lib/format";
+
+const client = createPublicClient({ chain: arbitrum, transport: http(RPC_URL) });
 
 type EventItem = {
   contract: string;
   name: string;
-  topic0: string;
   txHash: string;
   blockNumber: number;
   logIndex: number;
@@ -18,61 +21,63 @@ type EventItem = {
   args: Record<string, unknown>;
 };
 
-/** A partial 200 response must never crash rendering: coerce to an array. */
-function asArray<T>(v: T[] | undefined): T[] {
-  return Array.isArray(v) ? v : [];
-}
+type TransferItem = { from: string; to: string; value: bigint; txHash: string; blockNumber: number; logIndex: number };
 
-const numOrDash = (v?: number) => (typeof v === "number" ? String(v) : "—");
+const TRANSFER = parseAbiItem("event Transfer(address indexed from, address indexed to, uint256 value)");
+const PROPOSAL_CREATED = parseAbiItem("event ProposalCreated(uint256 indexed proposalId, address indexed proposer)");
+const VOTED = parseAbiItem("event Voted(uint256 indexed proposalId, address indexed voter, bool support, uint256 weight)");
+const MEMBER_JOINED = parseAbiItem("event MemberJoined(address indexed member)");
+const LP_CLAIMED = parseAbiItem("event MonthlyLPClaimed(address indexed member, uint256 epoch, uint256 amount)");
 
-/** BigInt() throws on malformed values from the indexer; fall back to zero. */
-const bigOrZero = (v: unknown): bigint => {
-  try {
-    return BigInt((v as string | number | bigint | undefined) ?? 0);
-  } catch {
-    return 0n;
+const DAO_ADDRS = DAOS.map((d) => ({ key: d.key, addr: d.address as Address, short: d.short }));
+
+async function fetchRecent() {
+  const latest = await client.getBlockNumber();
+  const fromBlock = latest > 20000n ? latest - 20000n : 0n;
+  const obs = CONTRACTS.obs.address as Address;
+
+  const [transfers, proposalLogs, joinLogs, claimLogs] = await Promise.all([
+    client.getLogs({ address: obs, event: TRANSFER, fromBlock, toBlock: latest }).catch(() => []),
+    Promise.all(DAO_ADDRS.map((d) => client.getLogs({ address: d.addr, event: PROPOSAL_CREATED, fromBlock, toBlock: latest }).then(logs => logs.map(l => ({...l, __dao:d.key}))).catch(() => []))).then(r => r.flat()),
+    Promise.all(DAO_ADDRS.map((d) => client.getLogs({ address: d.addr, event: MEMBER_JOINED, fromBlock, toBlock: latest }).then(logs => logs.map(l => ({...l, __dao:d.key}))).catch(() => []))).then(r => r.flat()),
+    Promise.all(DAO_ADDRS.map((d) => client.getLogs({ address: d.addr, event: LP_CLAIMED, fromBlock, toBlock: latest }).then(logs => logs.map(l => ({...l, __dao:d.key}))).catch(() => []))).then(r => r.flat()),
+  ]);
+
+  const tItems: TransferItem[] = transfers.slice(-80).reverse().map((l: any) => ({
+    from: l.args.from, to: l.args.to, value: l.args.value ?? 0n,
+    txHash: l.transactionHash, blockNumber: Number(l.blockNumber), logIndex: Number(l.logIndex),
+  }));
+
+  const ev: EventItem[] = [];
+  for (const l of proposalLogs as any[]) ev.push({ contract: l.__dao, name: "ProposalCreated", txHash: l.transactionHash, blockNumber: Number(l.blockNumber), logIndex: Number(l.logIndex), address: l.address, args: { proposalId: String(l.args.proposalId ?? ""), proposer: l.args.proposer } });
+  for (const l of joinLogs as any[]) ev.push({ contract: l.__dao, name: "MemberJoined", txHash: l.transactionHash, blockNumber: Number(l.blockNumber), logIndex: Number(l.logIndex), address: l.address, args: { member: l.args.member } });
+  for (const l of claimLogs as any[]) ev.push({ contract: l.__dao, name: "MonthlyLPClaimed", txHash: l.transactionHash, blockNumber: Number(l.blockNumber), logIndex: Number(l.logIndex), address: l.address, args: { member: l.args.member, epoch: String(l.args.epoch ?? ""), amount: String(l.args.amount ?? "") } });
+  ev.sort((a,b) => b.blockNumber - a.blockNumber || b.logIndex - a.logIndex);
+
+  // leaderboard
+  const board = new Map<string, { inflow: bigint; outflow: bigint }>();
+  for (const t of tItems) {
+    const o = board.get(t.from.toLowerCase()) ?? { inflow: 0n, outflow: 0n };
+    o.outflow += t.value; board.set(t.from.toLowerCase(), o);
+    const i = board.get(t.to.toLowerCase()) ?? { inflow: 0n, outflow: 0n };
+    i.inflow += t.value; board.set(t.to.toLowerCase(), i);
   }
-};
+  const leaders = [...board.entries()].map(([addr,v]) => ({ addr, ...v, net: v.inflow - v.outflow })).sort((a,b)=> (b.net>a.net?1:-1)).slice(0,10);
 
-function useApi<T>(url: string, enabled = true) {
-  return useQuery<T>({
-    queryKey: ["api", url],
-    queryFn: async () => {
-      const r = await fetch(apiUrl(url));
-      const ct = r.headers.get("content-type") ?? "";
-      if (!r.ok) {
-        // Static IPFS/ENS exports have no /api routes; gateways often return HTML 404 pages.
-        const text = ct.includes("text/html") ? "" : await r.text().catch(() => "");
-        const clean = text.replace(/\s+/g, " ").trim().slice(0, 160);
-        throw new Error(clean || `Indexer API unavailable (HTTP ${r.status}).`);
-      }
-      if (!ct.includes("application/json")) {
-        // Some gateways return 200 index.html for unknown paths.
-        throw new Error("Indexer API unavailable (static hosting has no /api routes). Set NEXT_PUBLIC_API_BASE_URL to an external indexer.");
-      }
-      return r.json() as Promise<T>;
-    },
-    staleTime: 10_000,
-    enabled,
-    retry: enabled ? 1 : false,
-  });
+  return { latest: Number(latest), fromBlock: Number(fromBlock), transfers: tItems, events: ev.slice(0,120), leaders, transferCount: transfers.length, eventCount: ev.length };
 }
 
-function EventTable({ contract }: { contract?: string }) {
-  const { data, isLoading, error } = useApi<{ total: number; items: EventItem[] }>(
-    `/api/events?limit=80${contract ? `&contract=${contract}` : ""}`,
-  );
-  const items = asArray(data?.items);
-  if (isLoading) return <div className="space-y-2"><div className="skeleton h-12 w-full" /><div className="skeleton h-12 w-full" /><div className="skeleton h-12 w-full" /></div>;
-  if (error) return <Empty text={`Indexer unavailable: ${error.message}`} />;
-  if (!items.length) return <Empty text="No events have been indexed yet." />;
+function EventTable({ events, loading, error }: { events: EventItem[]; loading: boolean; error: Error | null }) {
+  if (loading) return <div className="space-y-2"><div className="skeleton h-12 w-full" /><div className="skeleton h-12 w-full" /><div className="skeleton h-12 w-full" /></div>;
+  if (error) return <Empty text={`Could not load on-chain activity: ${error.message}`} />;
+  if (!events.length) return <Empty text="No recent events found in the scanned block range." />;
   return (
     <div className="overflow-x-auto">
       <table className="table min-w-[760px]">
         <thead><tr><th>Contract</th><th>Event</th><th>Args</th><th>Block</th><th>Tx</th></tr></thead>
         <tbody>
-          {items.map((item) => (
-            <tr key={`${item.txHash}-${item.logIndex}`}>
+          {events.map((item) => (
+            <tr key={`${item.txHash}-${item.logIndex}-${item.name}`}>
               <td><span className="chip">{CONTRACTS[item.contract as keyof typeof CONTRACTS]?.short ?? item.contract}</span></td>
               <td className="font-medium text-ink-100">{item.name}</td>
               <td><code className="block max-w-[330px] truncate text-xs text-ink-400" title={JSON.stringify(item.args)}>{JSON.stringify(item.args)}</code></td>
@@ -86,283 +91,101 @@ function EventTable({ contract }: { contract?: string }) {
   );
 }
 
-type TransferItem = { token: string; from: string; to: string; value: string; txHash: string; blockNumber: number; logIndex: number };
-type LeaderRow = { addr: string; inflow: string; outflow: string; net: string };
-
-function TransfersPanel() {
-  const { data, isLoading, error } = useApi<{ total: number; items: TransferItem[]; leaderboard: LeaderRow[] }>(
-    "/api/transfers?limit=80",
-  );
-  const items = asArray(data?.items);
-  const leaderboard = asArray(data?.leaderboard);
-  if (isLoading) return <div className="space-y-2"><div className="skeleton h-12 w-full" /><div className="skeleton h-12 w-full" /></div>;
-  if (error) return <Empty text={`Indexer unavailable: ${error.message}`} />;
-  return (
-    <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
-      <div className="overflow-x-auto">
-        <div className="label mb-2">OBS transfers · {data?.total ?? items.length} indexed</div>
-        {!items.length ? (
-          <Empty text="No OBS transfers have been indexed yet." />
-        ) : (
-          <table className="table min-w-[640px]">
-            <thead><tr><th>From</th><th>To</th><th>Value (OBS)</th><th>Block</th><th>Tx</th></tr></thead>
-            <tbody>
-              {items.map((t) => (
-                <tr key={`${t.txHash}-${t.logIndex}`}>
-                  <td className="mono text-xs text-ink-300">{shortAddr(t.from, 5)}</td>
-                  <td className="mono text-xs text-ink-300">{shortAddr(t.to, 5)}</td>
-                  <td className="mono text-xs text-emerald-300">{fmt(bigOrZero(t.value), 18, 4)}</td>
-                  <td className="mono text-xs text-ink-400">{t.blockNumber}</td>
-                  <td><a href={`https://arbiscan.io/tx/${t.txHash}`} target="_blank" rel="noreferrer" className="mono text-xs text-emerald-300 hover:underline">{shortAddr(t.txHash, 5)}</a></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
-      <div>
-        <div className="label mb-2">Net holders (top 25)</div>
-        {!leaderboard.length ? (
-          <Empty text="No holders yet." />
-        ) : (
-          <div className="space-y-1.5">
-            {leaderboard.map((h, i) => (
-              <div key={h.addr} className="flex items-center justify-between gap-2 rounded-lg border border-ink-800 bg-ink-900/50 px-3 py-2">
-                <span className="mono text-xs text-ink-400">#{i + 1}</span>
-                <span className="mono flex-1 truncate text-xs text-ink-200" title={h.addr}>{shortAddr(h.addr, 6)}</span>
-                <span className="mono text-xs text-emerald-300">{fmt(bigOrZero(h.net), 18, 2)}</span>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-type StatsResponse = {
-  ok: boolean;
-  liveReadsOk: boolean;
-  blockNumber: number | null;
-  obs: Record<string, string>;
-  index: {
-    contracts: number;
-    totalEvents: number;
-    votes: number;
-    uniqueVoters: number;
-    uniqueAddresses: number;
-    byContract: Array<{ contract: string; n: number; lastBlock: number }>;
-    byEvent: Array<{ contract: string; name: string; n: number }>;
-    daoSummaries: Array<{ contract: string; name: string; proposals: number; open: number }>;
-  };
-};
-
-const obsStat = (v?: string) => {
-  if (!v) return "—";
-  try {
-    return fmt(BigInt(v), 18, 4);
-  } catch {
-    return "—";
-  }
-};
-
-function StatsPanel() {
-  const { data, isLoading, error } = useApi<StatsResponse>("/api/stats");
-  if (isLoading) return <div className="space-y-2"><div className="skeleton h-20 w-full" /><div className="skeleton h-40 w-full" /></div>;
-  if (error || !data) return <Empty text="Stats unavailable — the indexer may still be warming up." />;
-  const obs = data.obs ?? {};
-  const index = data.index;
-  const byContract = asArray(index?.byContract);
-  const byEvent = asArray(index?.byEvent);
-  return (
-    <div className="space-y-5">
-      {data.liveReadsOk === false && <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">Some live OBS reads failed — values below may be incomplete.</div>}
-      <StatGrid>
-        <Stat label="OBS supply" value={obsStat(obs.totalSupply)} sub={`block ${data.blockNumber ?? "—"}`} tone="ok" />
-        <Stat label="Curve price" value={`${obsStat(obs.currentPrice)} DAI`} sub="live read" tone="violet" />
-        <Stat label="DAI reserve" value={obsStat(obs.daiReserve)} sub="bonding curve" tone="warn" />
-        <Stat label="Indexed events" value={numOrDash(index?.totalEvents)} sub={`${numOrDash(index?.contracts)} contracts · ${numOrDash(index?.votes)} votes`} />
-      </StatGrid>
-      <div className="grid gap-5 lg:grid-cols-2">
-        <div className="overflow-x-auto">
-          <div className="label mb-2">Events by contract</div>
-          {!byContract.length ? <Empty text="Nothing indexed yet." /> : (
-            <table className="table">
-              <thead><tr><th>Contract</th><th>Events</th><th>Last block</th></tr></thead>
-              <tbody>
-                {byContract.map((c) => (
-                  <tr key={c.contract}>
-                    <td><span className="chip">{CONTRACTS[c.contract as keyof typeof CONTRACTS]?.short ?? c.contract}</span></td>
-                    <td className="mono text-xs text-ink-200">{c.n}</td>
-                    <td className="mono text-xs text-ink-400">{c.lastBlock}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
-        <div className="overflow-x-auto">
-          <div className="label mb-2">Most frequent events</div>
-          {!byEvent.length ? <Empty text="Nothing indexed yet." /> : (
-            <table className="table">
-              <thead><tr><th>Contract</th><th>Event</th><th>Count</th></tr></thead>
-              <tbody>
-                {byEvent.slice(0, 15).map((e) => (
-                  <tr key={`${e.contract}-${e.name}`}>
-                    <td><span className="chip">{CONTRACTS[e.contract as keyof typeof CONTRACTS]?.short ?? e.contract}</span></td>
-                    <td className="text-xs text-ink-200">{e.name}</td>
-                    <td className="mono text-xs text-ink-400">{e.n}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function IndexerCard() {
-  const { data, isLoading, error, refetch, isFetching } = useApi<{ cursor: number | null; lastSyncAt: number | null; counts: { events: number; transfers: number; proposals: number; votes: number }; lastEvent: EventItem | null }>(
-    "/api/status?fresh=0",
-  );
-  return (
-    <Card>
-      <SectionTitle right={<span className={error ? "chip chip-warn" : "chip chip-ok"}>SQLite API</span>}>Indexer status</SectionTitle>
-      {error ? (
-        <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs leading-5 text-red-200">
-          <div className="font-semibold">Indexer status unavailable</div>
-          <div className="mono mt-1 break-words">{error.message}</div>
-          <button className="btn btn-ghost btn-sm mt-2" disabled={isFetching} onClick={() => void refetch()}>
-            {isFetching ? "Retrying…" : "Retry"}
-          </button>
-        </div>
-      ) : (
-        <>
-          <div className="grid gap-3 sm:grid-cols-4">
-            <Stat label="Events" value={isLoading ? undefined : numOrDash(data?.counts?.events)} />
-            <Stat label="Transfers" value={isLoading ? undefined : numOrDash(data?.counts?.transfers)} />
-            <Stat label="Proposals" value={isLoading ? undefined : numOrDash(data?.counts?.proposals)} />
-            <Stat label="Votes" value={isLoading ? undefined : numOrDash(data?.counts?.votes)} />
-          </div>
-          <div className="mt-4 text-xs text-ink-500">Cursor block: {data?.cursor ?? "—"} · API refreshes in the background.</div>
-        </>
-      )}
-    </Card>
-  );
-}
-
 export default function ActivityPage() {
-  const [tab, setTab] = useState("all");
-  const [syncing, setSyncing] = useState(false);
-  const [syncMsg, setSyncMsg] = useState("");
-  const [syncDisabled, setSyncDisabled] = useState(false);
-  const queryClient = useQueryClient();
-  // Shares the ["api", "/api/status?fresh=0"] cache entry with IndexerCard.
-  // An empty API_BASE is valid only when a same-origin /api exists; if the
-  // probe fails there is no API to talk to (e.g. an IPFS static export).
-  const statusProbe = useApi<{ ok?: boolean }>("/api/status?fresh=0");
-  const apiUnavailable = !API_BASE && statusProbe.isError;
+  const [tab, setTab] = useState<string>("all");
+  const q = useQuery({ queryKey: ["activity-rpc"], queryFn: fetchRecent, staleTime: 30_000, refetchInterval: 60_000 });
 
-  const contractFilter =
-    tab === "all" ? undefined :
-      tab === "obs" ? "obs" :
-        tab === "daos" ? DAO_KEYS.join(",") : undefined;
+  const data = q.data;
+  const events = data?.events ?? [];
+  const transfers = data?.transfers ?? [];
+  const leaders = data?.leaders ?? [];
 
-  const syncNow = async () => {
-    if (apiUnavailable) return;
-    setSyncing(true);
-    setSyncMsg("");
-    try {
-      const r = await fetch(apiUrl("/api/sync"), { method: "POST" });
-      const j = (await r.json()) as { ok: boolean; error?: string; scanned?: number; logs?: number };
-      if (!j.ok && r.status === 401) {
-        // Production deploys gate manual sync behind INDEXER_SYNC_SECRET
-        // (header-only, server-to-server) — the browser button must degrade
-        // to an explanation instead of an always-failing click.
-        setSyncDisabled(true);
-        setSyncMsg(
-          "Manual sync is disabled on this deployment — the indexer syncs automatically and backfill runs server-side.",
-        );
-        return;
-      }
-      setSyncMsg(
-        j.ok
-          ? `Synced ${j.scanned ?? 0} blocks · ${j.logs ?? 0} new events`
-          : r.status === 503
-            // A 503 is usually a transient RPC/gateway hiccup: keep the
-            // button enabled so the user can retry instead of losing it
-            // for the rest of the session.
-            ? `Sync temporarily unavailable (HTTP 503)${j.error ? `: ${j.error}` : ""} — try again.`
-            : (j.error ?? "Sync failed"),
-      );
-      await queryClient.invalidateQueries({ queryKey: ["api"] });
-    } catch (e) {
-      setSyncMsg((e as Error).message);
-    } finally {
-      setSyncing(false);
-    }
-  };
+  const filtered = tab === "all" ? events
+    : tab === "obs" ? events.filter(e => e.contract === "obs")
+    : tab === "transfers" ? []
+    : events.filter(e => (DAO_KEYS as readonly string[]).includes(e.contract));
 
   return (
     <div>
       <PageHeader
         title={<span className="flex flex-wrap items-center gap-3"><TokenPair size={38} linked />Protocol activity</span>}
-        subtitle="Indexed events, transfers, proposals and votes from every live deployment. The API also supports filters for your own analytics stack."
-        right={apiUnavailable || (!API_BASE && !statusProbe.isSuccess) ? (
-          // No API base and the probe hasn't succeeded (yet): in a static
-          // export it never will, so the link must not point at a 404 path.
-          <span className="btn btn-ghost btn-sm cursor-not-allowed opacity-50" aria-disabled="true" title="No indexer API is reachable">
-            Open API ↗
-          </span>
-        ) : (
-          <a className="btn btn-ghost btn-sm" href={apiUrl("/api/status")} target="_blank" rel="noreferrer">Open API ↗</a>
-        )}
+        subtitle="Live on-chain activity scanned directly from Arbitrum One RPC (recent blocks). No indexer server required."
+        right={<a className="btn btn-ghost btn-sm" href={`https://arbiscan.io/address/${CONTRACTS.obs.address}`} target="_blank" rel="noreferrer">OBS on Arbiscan ↗</a>}
       />
-      {apiUnavailable && (
-        <div className="mb-5 rounded-xl border border-ink-800 bg-ink-900/40 px-4 py-3 text-xs leading-5 text-ink-400">
-          Live on-chain reads are active. Historical indexer is not connected on this static deployment.
-        </div>
-      )}
-      <IndexerCard />
+      <div className="mb-5 rounded-xl border border-ink-800 bg-ink-900/40 px-4 py-3 text-xs leading-5 text-ink-400">
+        Live on-chain reads active. Showing recent OBS transfers and DAO events from the last ~20,000 blocks (RPC scan).
+      </div>
+
+      <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Stat label="Latest block" value={data ? String(data.latest) : "—"} sub="Arbitrum One" />
+        <Stat label="Scanned from" value={data ? String(data.fromBlock) : "—"} sub="last ~20k blocks" />
+        <Stat label="OBS transfers found" value={data ? String(data.transferCount) : "—"} sub="in scan range" />
+        <Stat label="DAO events found" value={data ? String(data.eventCount) : "—"} sub="in scan range" />
+      </div>
+
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
         <Tabs
           tabs={[
-            { id: "all", label: "All contracts" },
+            { id: "all", label: "All events" },
             { id: "obs", label: "OBS" },
             { id: "daos", label: "DAO events" },
             { id: "transfers", label: "Transfers" },
-            { id: "stats", label: "Stats" },
           ]}
           active={tab}
           onChange={setTab}
         />
-        <div className="flex items-center gap-2">
-          {syncMsg && <span className="text-xs text-ink-400">{syncMsg}</span>}
-          <button className="btn btn-ghost btn-sm" disabled={syncing || apiUnavailable || syncDisabled} onClick={() => void syncNow()}>
-            {syncing ? "Syncing…" : "Sync now"}
-          </button>
-        </div>
+        <button className="btn btn-ghost btn-sm" onClick={() => q.refetch()} disabled={q.isFetching}>{q.isFetching ? "Refreshing…" : "Refresh"}</button>
       </div>
-      <Card className="mt-4">
-        {tab === "transfers" ? (
-          <>
-            <SectionTitle>OBS transfer history</SectionTitle>
-            <TransfersPanel />
-          </>
-        ) : tab === "stats" ? (
-          <>
-            <SectionTitle>Live stats & index aggregates</SectionTitle>
-            <StatsPanel />
-          </>
-        ) : (
-          <>
-            <SectionTitle>Latest decoded events</SectionTitle>
-            <EventTable contract={contractFilter} />
-          </>
-        )}
-      </Card>
+
+      {tab === "transfers" ? (
+        <Card className="mt-4">
+          <SectionTitle right={<span className="chip chip-emerald">OBS</span>}>Recent OBS transfers</SectionTitle>
+          {q.isLoading ? <div className="space-y-2"><div className="skeleton h-12 w-full" /><div className="skeleton h-12 w-full" /></div> :
+           q.error ? <Empty text={`Could not load transfers: ${(q.error as Error).message}`} /> :
+           !transfers.length ? <Empty text="No OBS transfers found in the scanned block range." /> : (
+            <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
+              <div className="overflow-x-auto">
+                <table className="table min-w-[640px]">
+                  <thead><tr><th>From</th><th>To</th><th>Value (OBS)</th><th>Block</th><th>Tx</th></tr></thead>
+                  <tbody>
+                    {transfers.map((t) => (
+                      <tr key={`${t.txHash}-${t.logIndex}`}>
+                        <td className="mono text-xs text-ink-300">{shortAddr(t.from, 5)}</td>
+                        <td className="mono text-xs text-ink-300">{shortAddr(t.to, 5)}</td>
+                        <td className="mono text-xs text-emerald-300">{fmt(t.value, 18, 4)}</td>
+                        <td className="mono text-xs text-ink-400">{t.blockNumber}</td>
+                        <td><a href={`https://arbiscan.io/tx/${t.txHash}`} target="_blank" rel="noreferrer" className="mono text-xs text-emerald-300 hover:underline">{shortAddr(t.txHash, 5)}</a></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div>
+                <div className="label mb-2">Net flow leaders (scanned)</div>
+                {leaders.length ? (
+                  <div className="space-y-2">
+                    {leaders.map((l) => (
+                      <div key={l.addr} className="rounded-lg border border-ink-800 bg-ink-900/60 p-2.5">
+                        <div className="mono text-[11px] text-ink-200">{shortAddr(l.addr, 6)}</div>
+                        <div className="mt-1 text-xs text-ink-400">net <span className={l.net >= 0n ? "text-emerald-300" : "text-red-300"}>{fmt(l.net, 18, 2)}</span></div>
+                      </div>
+                    ))}
+                  </div>
+                ) : <Empty text="No leaders yet." />}
+              </div>
+            </div>
+          )}
+        </Card>
+      ) : (
+        <Card className="mt-4">
+          <SectionTitle right={<span className="chip">live RPC</span>}>Recent events</SectionTitle>
+          <EventTable events={filtered} loading={q.isLoading} error={q.error as Error | null} />
+        </Card>
+      )}
+
+      <p className="mt-5 text-xs leading-5 text-ink-500">
+        This view scans recent Arbitrum One logs directly via RPC (static-host friendly). For deep historical indexing, run the project indexer API and set <span className="mono">NEXT_PUBLIC_API_BASE_URL</span>.
+      </p>
     </div>
   );
 }
