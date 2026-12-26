@@ -321,13 +321,8 @@ export default function ActivityPage() {
         )}
       />
       {apiUnavailable && (
-        <div className="mb-5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs leading-5 text-amber-100">
-          <span className="font-semibold">Indexer API not configured.</span>{" "}
-          This build uses same-origin <span className="mono">/api</span> because{" "}
-          <span className="mono">NEXT_PUBLIC_API_BASE_URL</span> is unset, and no same-origin indexer responded.
-          Static exports hosted on IPFS/ENS must set <span className="mono">NEXT_PUBLIC_API_BASE_URL</span> to an
-          external indexer at build time. Activity data, <span className="mono">Sync now</span> and{" "}
-          <span className="mono">Open API</span> stay disabled until it responds.
+        <div className="mb-5 rounded-xl border border-ink-800 bg-ink-900/40 px-4 py-3 text-xs leading-5 text-ink-400">
+          Live on-chain reads are active. Historical indexer is not connected on this static deployment.
         </div>
       )}
       <IndexerCard />

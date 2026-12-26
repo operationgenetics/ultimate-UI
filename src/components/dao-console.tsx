@@ -357,7 +357,7 @@ function Proposals({ dao }: { dao: ContractKey }) {
     staleTime: 15_000,
   });
   if (isLoading) return <div className="space-y-3"><div className="skeleton h-20 w-full" /><div className="skeleton h-20 w-full" /></div>;
-  if (error) return <Empty text="The indexer is warming up. Direct proposal counts remain available in the live reads below." />;
+  if (error) return <Empty text="Historical indexer not connected on this deployment. Direct proposal counts remain available in the live reads below." />;
   if (!data?.items.length)
     return (
       <Empty
