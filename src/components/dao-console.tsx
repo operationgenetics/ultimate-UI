@@ -497,7 +497,7 @@ const DAO_OPS: Partial<Record<ContractKey, DaoOp[]>> = {
  * Argument semantics are positional and NOT verified.
  */
 const PROPOSE_SPEC: Partial<Record<ContractKey, { fn: string; note?: string }>> = {
-  bee: { fn: "createOffGridBeeHabitatProposal", note: "Requires ≥50 unexpired Bee LP voting power (getVotingPower ≥ PROPOSAL_THRESHOLD). Bee's 100 LP/month is admin/robot-issued via issueMonthlyLpTokens and expires every 30-day epoch; joinDAO() grants membership only. Use the 10-argument form below (all five habitat booleans must be true, target acres ≥20, bee index ≤500000, requested funding > 0)." },
+  bee: { fn: "createOffGridBeeHabitatProposal", note: "Requires ≥50 unexpired Bee LP voting power (getVotingPower ≥ PROPOSAL_THRESHOLD). Claim monthly LP first (100 LP/month, self-claim via claimMonthlyLpTokens, expires each 30-day epoch). joinDAO() grants membership only (no admin). Use the 10-argument form below (all five habitat booleans must be true, target acres ≥20, bee index ≤500000, requested funding > 0)." },
   corral: { fn: "createProposal", note: "Members only; burns 50 monthly LP (joining grants 100). Real signature: createProposal(string, uint8 category, address payee, uint32 siteId, uint32 headcount, uint256 budgetOBS, uint8 milestones, uint256 votingDays)." },
   grow: { fn: "createProposal", note: "Members only; burns 50 monthly LP. Real signature: createProposal(string description, uint256 durationDays)." },
   iskon: { fn: "createProposal", note: "Members only; burns 50 monthly LP. Real signature: createProposal(string description, uint256 durationDays)." },
@@ -518,7 +518,7 @@ const PROPOSE_FALLBACK: Partial<Record<ContractKey, string>> = {
 };
 
 const JOIN_NOTES: Partial<Record<ContractKey, string>> = {
-  bee: "Normal join: press Join DAO to call joinDAO() on-chain (open join, records membership; grants no LP weight). No ETH value required.",
+  bee: "Normal join: press Join DAO to call joinDAO() on-chain (permissionless, no admin). Then claim monthly LP with the claim button (amount, max 100 LP/epoch) to get voting power.",
   ant: "Normal join: press Join DAO to call joinDAO() on-chain. You can also contribute DAI via contributeDAI(amount) (approve DAI first).",
   corral: "Normal join: press Join DAO to call joinDAO() on-chain (open join, grants 100 monthly LP). No ETH value required.",
   grow: "Normal join: press Join DAO to call joinDAO() on-chain (open join, grants 100 voting weight).",
@@ -528,7 +528,7 @@ const JOIN_NOTES: Partial<Record<ContractKey, string>> = {
   art: "Normal join: press Join DAO to call joinDAO() on-chain (open join). Then claim monthly LP to gain voting power.",
   water: "Normal join: press Join DAO to call joinDAO() on-chain (open join). Then claim monthly LP to gain voting power.",
   ecobrick: "Normal join: press Join DAO to call joinDAO() on-chain (open join). Then claim monthly LP to gain voting power.",
-  hemp: "Hemp has no self-serve join: members are admitted by the registry admin (admitFoundingMember). If you were admitted, you can claim monthly LP and vote.",
+  hemp: "Normal join: press Join DAO to call joinDAO() on-chain (permissionless, no admin). Then claim monthly LP (100 LP/month, expires at epoch end) and vote.",
   leyline: "Normal join: press Join DAO to call joinDAO() on-chain (open join). Then claim monthly LP to gain voting power.",
   mexico: "Normal join: press Join DAO to call joinDAO() on-chain (open join). Then claim monthly LP to gain voting power.",
   vault: "Normal join: press Join DAO to call joinDAO() on-chain (open join). Then claim monthly LP to gain voting power.",
@@ -1069,7 +1069,7 @@ function ProposeCard({ dao }: { dao: ContractKey }) {
       member = typeof power === "bigint" && typeof threshold === "bigint" && power >= threshold;
       memberReason = member
         ? `Bee LP voting power (${fmt(power, 18, 4)}) meets the proposal threshold (${fmt(threshold, 18, 4)}).`
-        : `Bee voting power is ${typeof power === "bigint" ? fmt(power, 18, 4) : "—"} / ≥${typeof threshold === "bigint" ? fmt(threshold, 18, 4) : "50"} LP. The 100 LP/month ceiling is admin/robot-issued via issueMonthlyLpTokens and expires each 30-day epoch; joinDAO() grants membership only.`;
+        : `Bee voting power is ${typeof power === "bigint" ? fmt(power, 18, 4) : "—"} / ≥${typeof threshold === "bigint" ? fmt(threshold, 18, 4) : "50"} LP. Claim monthly LP yourself (max 100 LP/epoch, expires each 30-day epoch; no admin issuance). joinDAO() grants membership only.`;
     } else if (dao === "dac") {
       member = memReads.data?.isMember === true && vaultRead.data?.isVaultUnlocked === true;
       memberReason = member

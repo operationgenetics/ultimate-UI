@@ -1,6 +1,7 @@
 /* HempOffGridDAO - real deployed ABI (Arbitrum One 0x198383cda8aa91cf6d2b3afeda4728517d4e8bb5; supersedes 0x8ae5a26ad0f2c99a29da5345dfe046b3949f272f) */
 export const hempAbi = [
-  // Membership (no public self-join; members admitted by registry admin)
+  // Membership (permissionless; no admin join/LP issuance)
+  { type: "function", name: "joinDAO", stateMutability: "nonpayable", inputs: [], outputs: [] },
   { type: "function", name: "claimMonthlyLP", stateMutability: "nonpayable", inputs: [], outputs: [] },
   { type: "function", name: "votingPower", stateMutability: "view", inputs: [{ name: "member", type: "address" }], outputs: [{ name: "", type: "uint256" }] },
   { type: "function", name: "lpOf", stateMutability: "view", inputs: [{ name: "member", type: "address" }], outputs: [{ name: "period", type: "uint256" }, { name: "balance", type: "uint256" }] },
