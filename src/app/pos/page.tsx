@@ -580,7 +580,7 @@ function Storefront() {
     try {
       const token = localStorage.getItem("obs-ipfs-token") || "";
       setIpfsToken(token);
-      setCatalogContract(localStorage.getItem("obs-pos-catalog-contract") || "");
+      setCatalogContract(localStorage.getItem("obs-pos-catalog-contract") || "0xd9551346d75fcaa4c4623817c244adebb3a23f2f");
       const raw = localStorage.getItem(storageKey) || localStorage.getItem("obs-storefront-v2");
       if (raw) {
         const p = JSON.parse(raw);
