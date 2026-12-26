@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useHydratedAccount as useAccount } from "@/lib/use-hydrated-account";
+import { useWriteContract } from "wagmi";
 import { encodeAbiParameters, isAddress, parseUnits, type Hex } from "viem";
 import {
   ActionBanner,
@@ -569,11 +570,14 @@ function Storefront() {
   const [showCustomize, setShowCustomize] = useState(false);
   const [ipfsToken, setIpfsToken] = useState("");
   const [ipfsStatus, setIpfsStatus] = useState<string>("");
+  const [catalogContract, setCatalogContract] = useState("");
+  const [chainStatus, setChainStatus] = useState("");
 
   useEffect(() => {
     try {
       const token = localStorage.getItem("obs-ipfs-token") || "";
       setIpfsToken(token);
+      setCatalogContract(localStorage.getItem("obs-pos-catalog-contract") || "");
       const raw = localStorage.getItem(storageKey) || localStorage.getItem("obs-storefront-v2");
       if (raw) {
         const p = JSON.parse(raw);
@@ -585,6 +589,7 @@ function Storefront() {
   }, [storageKey]);
   useEffect(() => { try { localStorage.setItem(storageKey, JSON.stringify(store)); } catch {} }, [store, storageKey]);
   useEffect(() => { try { localStorage.setItem("obs-ipfs-token", ipfsToken); } catch {} }, [ipfsToken]);
+  useEffect(() => { try { localStorage.setItem("obs-pos-catalog-contract", catalogContract); } catch {} }, [catalogContract]);
 
   const products = store.products;
   const cats = store.categories;
@@ -611,6 +616,63 @@ function Storefront() {
 
   const summary = Object.entries(cart).map(([id,qty]) => { const p = products.find(x=>x.id===id); return p ? `${qty}x ${p.name}` : null; }).filter(Boolean).join(", ");
   const copyTotal = async () => { try { await navigator.clipboard.writeText(total.toFixed(2)); setCopied(true); setTimeout(()=>setCopied(false), 1500);} catch {} };
+
+  const { writeContractAsync } = useWriteContract();
+  const saveOnChain = async () => {
+    try {
+      if (!address) { setChainStatus("Connect wallet first."); return; }
+      if (!catalogContract || !/^0x[0-9a-fA-F]{40}$/.test(catalogContract) || catalogContract === "0x0000000000000000000000000000000000000000") { setChainStatus("Set a deployed POSCatalog contract address first."); return; }
+      if (!ipfsToken.trim()) { setChainStatus("Add Pinata JWT to upload catalog JSON to IPFS first."); return; }
+      setChainStatus("Uploading catalog JSON to IPFS...");
+      const payload = { version: 2, name: store.name, tagline: store.tagline, theme: store.theme, categories: store.categories, products: store.products, merchant: address, updatedAt: new Date().toISOString() };
+      const blob = new Blob([JSON.stringify(payload)], { type: "application/json" });
+      const form = new FormData();
+      form.append("file", blob, `obs-shop-${address.slice(0,8)}.json`);
+      const res = await fetch("https://api.pinata.cloud/pinning/pinFileToIPFS", { method: "POST", headers: { Authorization: `Bearer ${ipfsToken.trim()}` }, body: form });
+      if (!res.ok) throw new Error(`IPFS upload failed (${res.status})`);
+      const json = await res.json() as { IpfsHash?: string };
+      if (!json.IpfsHash) throw new Error("No IPFS hash returned");
+      const uri = `ipfs://${json.IpfsHash}`;
+      setChainStatus(`Saving on-chain (${uri})... confirm in wallet`);
+      await writeContractAsync({
+        address: catalogContract as `0x${string}`,
+        abi: [{ type:"function", name:"setShop", stateMutability:"nonpayable", inputs:[{name:"catalogURI",type:"string"},{name:"name",type:"string"}], outputs:[] }] as const,
+        functionName: "setShop",
+        args: [uri, store.name || "My OBS Shop"],
+      });
+      setChainStatus(`Saved on-chain: ${uri}`);
+    } catch (e:any) {
+      setChainStatus(e?.shortMessage || e?.message || "Save failed");
+    }
+  };
+
+  const loadOnChain = async () => {
+    try {
+      if (!catalogContract || !/^0x[0-9a-fA-F]{40}$/.test(catalogContract) || catalogContract === "0x0000000000000000000000000000000000000000") { setChainStatus("Set a deployed POSCatalog contract address first."); return; }
+      if (!address) { setChainStatus("Connect wallet first."); return; }
+      setChainStatus("Loading on-chain catalog...");
+      const { createPublicClient, http } = await import("viem");
+      const { arbitrum } = await import("viem/chains");
+      const { RPC_URL } = await import("@/lib/contracts");
+      const client = createPublicClient({ chain: arbitrum, transport: http(RPC_URL) });
+      const res = await client.readContract({
+        address: catalogContract as `0x${string}`,
+        abi: [{ type:"function", name:"getShop", stateMutability:"view", inputs:[{name:"merchant",type:"address"}], outputs:[{name:"catalogURI",type:"string"},{name:"name",type:"string"},{name:"updatedAt",type:"uint64"},{name:"exists",type:"bool"}]}] as const,
+        functionName: "getShop",
+        args: [address],
+      }) as any;
+      const [catalogURI, name, , exists] = res;
+      if (!exists || !catalogURI) { setChainStatus("No on-chain catalog found for this wallet."); return; }
+      const url = String(catalogURI).startsWith("ipfs://") ? `https://gateway.pinata.cloud/ipfs/${String(catalogURI).replace("ipfs://","")}` : String(catalogURI);
+      const r = await fetch(url);
+      if (!r.ok) throw new Error("Failed to fetch catalog from IPFS");
+      const json = await r.json();
+      setStore((s)=>({ ...s, ...json, theme: { ...s.theme, ...(json.theme||{}) }, products: Array.isArray(json.products)?json.products:s.products, categories: Array.isArray(json.categories)?json.categories:s.categories, name: json.name || name || s.name }));
+      setChainStatus(`Loaded catalog from ${catalogURI}`);
+    } catch (e:any) {
+      setChainStatus(e?.message || "Load failed");
+    }
+  };
 
   const onImage = (file?: File) => {
     if (!file) return;
@@ -699,6 +761,16 @@ function Storefront() {
               <div className="label mb-2">Categories</div>
               <div className="flex flex-wrap gap-2">{cats.filter(c=>c!=="All").map(c=>(<span key={c} className="chip">{c} <button className="ml-1 text-ink-500 hover:text-red-300" onClick={()=>removeCategory(c)}>×</button></span>))}</div>
             </div>
+          </div>
+          <div className="mt-4 rounded-xl border border-ink-800 bg-ink-950/40 p-3">
+            <div className="label mb-2">On-chain backend (POSCatalog)</div>
+            <p className="text-xs text-ink-500 mb-2">Saves your catalog IPFS URI on-chain for your connected wallet. Deploy POSCatalog, paste address, then save/load.</p>
+            <div className="grid gap-2 sm:grid-cols-[1fr_auto_auto]">
+              <input className="input" value={catalogContract} onChange={(e)=>setCatalogContract(e.target.value.trim())} placeholder="POSCatalog contract address (0x...)" />
+              <button className="btn btn-primary btn-sm" onClick={saveOnChain}>Save on-chain</button>
+              <button className="btn btn-ghost btn-sm" onClick={loadOnChain}>Load from chain</button>
+            </div>
+            {chainStatus && <p className="mt-2 text-xs text-ink-300">{chainStatus}</p>}
           </div>
         </div>
       )}
