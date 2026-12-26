@@ -558,6 +558,8 @@ const FONTS: Record<string, string> = {
 };
 
 function Storefront() {
+  const { address } = useAccount();
+  const storageKey = address ? `obs-storefront-v2:${address.toLowerCase()}` : "obs-storefront-v2";
   const [store, setStore] = useState<StoreState>(DEFAULT_STATE);
   const [cart, setCart] = useState<Record<string, number>>({});
   const [activeCat, setActiveCat] = useState("All");
@@ -565,20 +567,24 @@ function Storefront() {
   const [newP, setNewP] = useState({ name: "", price: "", emoji: "🛍️", category: "Shop", image: "", note: "" });
   const [newCat, setNewCat] = useState("");
   const [showCustomize, setShowCustomize] = useState(false);
+  const [ipfsToken, setIpfsToken] = useState("");
+  const [ipfsStatus, setIpfsStatus] = useState<string>("");
 
   useEffect(() => {
     try {
-      const raw = localStorage.getItem("obs-storefront-v2");
+      const token = localStorage.getItem("obs-ipfs-token") || "";
+      setIpfsToken(token);
+      const raw = localStorage.getItem(storageKey) || localStorage.getItem("obs-storefront-v2");
       if (raw) {
         const p = JSON.parse(raw);
         setStore((s) => ({ ...s, ...p, theme: { ...s.theme, ...(p.theme||{}) }, products: Array.isArray(p.products)&&p.products.length?p.products:s.products, categories: Array.isArray(p.categories)&&p.categories.length?p.categories:s.categories }));
       } else {
-        const old = localStorage.getItem("obs-storefront");
-        if (old) { const o = JSON.parse(old); setStore((s)=>({...s, name:o.name||s.name, products: Array.isArray(o.products)?o.products.map((x:any)=>({...x, category:x.category||"Shop"})):s.products})); }
+        setStore(DEFAULT_STATE);
       }
     } catch {}
-  }, []);
-  useEffect(() => { try { localStorage.setItem("obs-storefront-v2", JSON.stringify(store)); } catch {} }, [store]);
+  }, [storageKey]);
+  useEffect(() => { try { localStorage.setItem(storageKey, JSON.stringify(store)); } catch {} }, [store, storageKey]);
+  useEffect(() => { try { localStorage.setItem("obs-ipfs-token", ipfsToken); } catch {} }, [ipfsToken]);
 
   const products = store.products;
   const cats = store.categories;
@@ -611,6 +617,29 @@ function Storefront() {
     const reader = new FileReader();
     reader.onload = () => setNewP(p => ({...p, image: String(reader.result || "")}));
     reader.readAsDataURL(file);
+  };
+
+  const uploadToIpfs = async (file?: File) => {
+    if (!file) { setIpfsStatus("Choose an image file first."); return; }
+    if (!ipfsToken.trim()) { setIpfsStatus("Add your Pinata JWT (free) to upload to IPFS. Image kept as local preview for now."); return; }
+    try {
+      setIpfsStatus("Uploading to IPFS...");
+      const form = new FormData();
+      form.append("file", file, file.name);
+      const res = await fetch("https://api.pinata.cloud/pinning/pinFileToIPFS", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${ipfsToken.trim()}` },
+        body: form,
+      });
+      if (!res.ok) throw new Error(`IPFS upload failed (${res.status})`);
+      const json = await res.json() as { IpfsHash?: string };
+      if (!json.IpfsHash) throw new Error("No IPFS hash returned");
+      const url = `https://gateway.pinata.cloud/ipfs/${json.IpfsHash}`;
+      setNewP(p => ({...p, image: url}));
+      setIpfsStatus(`Uploaded to IPFS: ${json.IpfsHash}`);
+    } catch (e:any) {
+      setIpfsStatus(e?.message || "IPFS upload failed. You can still paste an IPFS URL.");
+    }
   };
 
   const accent = store.theme.accent || "#34d399";
@@ -714,11 +743,23 @@ function Storefront() {
               </Field>
               <Field label="Emoji/icon"><input className="input" value={newP.emoji} onChange={(e)=>setNewP(v=>({...v,emoji:e.target.value}))} placeholder="🛍️" /></Field>
               <Field label="Image URL (optional)"><input className="input" value={newP.image} onChange={(e)=>setNewP(v=>({...v,image:e.target.value}))} placeholder="https://... or upload" /></Field>
-              <Field label="Upload image"><input className="input" type="file" accept="image/*" onChange={(e)=>onImage(e.target.files?.[0])} /></Field>
+              <Field label="Upload image"><input className="input" type="file" accept="image/*" onChange={(e)=>{ const f=e.target.files?.[0]; onImage(f); (window as any).__obsPosFile=f; }} /></Field>
               <div className="sm:col-span-2"><Field label="Short note (optional)"><input className="input" value={newP.note} onChange={(e)=>setNewP(v=>({...v,note:e.target.value}))} placeholder="Size, flavor, details..." /></Field></div>
             </div>
+            <div className="mt-3 rounded-xl border border-ink-800 bg-ink-950/40 p-3">
+              <div className="label mb-2">IPFS image (optional)</div>
+              <p className="mb-2 text-xs text-ink-500">For permanent product images, add a free Pinata JWT (stored locally) and upload. Or just paste an IPFS gateway URL above.</p>
+              <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
+                <input className="input" value={ipfsToken} onChange={(e)=>setIpfsToken(e.target.value)} placeholder="Pinata JWT (optional, saved locally)" type="password" />
+                <button className="btn btn-ghost btn-sm" onClick={()=>uploadToIpfs((window as any).__obsPosFile)}>Upload to IPFS</button>
+              </div>
+              {ipfsStatus && <p className="mt-2 text-xs text-ink-400">{ipfsStatus}</p>}
+            </div>
             {newP.image && <img src={newP.image} alt="Preview" className="mt-3 h-24 w-24 rounded-xl object-cover border border-ink-700" />}
-            <button className="btn btn-primary mt-3" style={{background: accent, color:"#04120c"}} onClick={addProduct}>Add product</button>
+            <div className="mt-3 flex flex-wrap items-center gap-3">
+              <button className="btn btn-primary" style={{background: accent, color:"#04120c"}} onClick={addProduct}>Add product</button>
+              <span className="text-xs text-ink-500">{address ? `Saving catalog for ${shortAddr(address,4)}` : "Connect wallet to save catalog per wallet"}</span>
+            </div>
           </div>
         </div>
 
