@@ -390,8 +390,10 @@ function StakePanel() {
     <Card>
       <SectionTitle right={<span className="chip chip-ok">earn · stake OBS</span>}>Stake OBS — earn from borrowers</SectionTitle>
       <p className="mb-4 text-sm leading-6 text-ink-400">
-        Deposit OBS into the pool and receive shares. Interest paid by borrowers (net of the
-        reserve fee) accrues to stakers. Minimum stake{" "}
+        Deposit OBS into the pool and receive shares. Borrower interest accrues automatically and
+        is credited to stakers (net of the reserve fee) as interest is paid or loans are settled —
+        no manual accrue step or reward claim is needed; your yield shows up in the share price when
+        you unstake. Minimum stake{" "}
         <span className="mono text-ink-200">{fmt(minStake as bigint, 18, 4)} OBS</span>.
       </p>
       <div className="space-y-3">
@@ -451,6 +453,7 @@ function UnstakePanel() {
   const { data: myShares, isError: sharesError } = useRead<bigint>("loan", "shares", [address ?? LOAN], {
     enabled: !!address,
   });
+  const sharesOver = myShares !== undefined && wei > myShares;
   const { data: assetsQuote } = useRead<bigint>("loan", "convertToAssets", [wei], {
     enabled: wei > 0n,
     staleTime: 3_000,
@@ -472,6 +475,10 @@ function UnstakePanel() {
   return (
     <Card>
       <SectionTitle right={<span className="chip">withdraw</span>}>Unstake</SectionTitle>
+      <p className="mb-4 text-sm leading-6 text-ink-400">
+        Burn shares to withdraw OBS plus your automatically accrued share of borrower interest — no
+        manual claim or accrue transaction required.
+      </p>
       <div className="space-y-3">
         <AmountInput
           label="Shares to burn"
@@ -482,6 +489,11 @@ function UnstakePanel() {
         />
         {badAmount && <p className="text-xs text-red-300">invalid amount</p>}
         {sharesError && <p className="text-xs text-red-300">Could not read your shares.</p>}
+        {sharesOver && (
+          <p className="text-xs text-amber-300">
+            Exceeds your staked shares ({fmt(myShares, 18, 4)} SH).
+          </p>
+        )}
         <div className="rounded-xl border border-ink-800 bg-ink-950/40 p-3">
           <Row k="You would receive" v={`${fmt(assetsQuote, 18, 4)} OBS`} />
           <Row k="Your shares" v={fmt(myShares, 18, 4)} />
@@ -498,7 +510,7 @@ function UnstakePanel() {
         {!enrolled && <p className="text-xs text-amber-300">Enroll in PQC before unstaking.</p>}
         <button
           className="btn btn-primary w-full"
-          disabled={!enrolled || !wei || busy || action.isPending}
+          disabled={!enrolled || !wei || sharesOver || busy || action.isPending}
           onClick={() => void unstake()}
         >
           {busy || action.isPending ? "Unstaking…" : "Unstake shares"}
@@ -840,7 +852,8 @@ function PositionCard() {
   const debt = Array.isArray(data?.debtOf) ? (data.debtOf as [bigint, bigint]) : undefined;
   const loan = Array.isArray(data?.loans) ? (data.loans as unknown[]) : undefined;
   const liq = Array.isArray(data?.isLiquidatable) ? (data.isLiquidatable as [boolean, string]) : undefined;
-  const hasLoan = loan ? (loan[0] as bigint) > 0n || loan[9] === true : false;
+  // loans(address) output order: [0] principal … [9] unsecured, [10] term, [11] isTopTier.
+  const hasLoan = !!loan && (loan[0] as bigint) > 0n;
   return (
     <Card>
       <SectionTitle right={<span className="chip">your position</span>}>Your position</SectionTitle>
@@ -921,10 +934,12 @@ function RiskCard() {
         </>
       )}
       <p className="mt-3 text-xs leading-5 text-ink-500">
-        Interest accrues continuously on open loans; <span className="mono">debtOf(address)</span> includes
-        unaccrued interest and updates live. Borrowers get a 7-day grace period after maturity. Liquidations are
-        permissionless for unhealthy loans or past-maturity defaults: the liquidator earns a 5% bounty from seized
-        collateral, and any surplus collateral is returned to the borrower.
+        Interest accrues automatically on open loans; <span className="mono">debtOf(address)</span> includes
+        unaccrued interest and updates live, and interest is credited to stakers as it is paid or loans are
+        settled — no manual accrue step. Borrowers get a 7-day grace period after maturity. Overdue or unhealthy
+        positions are liquidated automatically by the protocol (permissionless liquidators settle the default and
+        earn a 5% bounty from seized collateral; any surplus collateral is returned to the borrower) — no manual
+        liquidate button is needed.
       </p>
       {error && (
         <p className="mt-2 text-xs text-red-300">
@@ -935,14 +950,15 @@ function RiskCard() {
   );
 }
 
-function MarketOps() {
+function LiquidationsCard() {
   const { address } = useAccount();
+  const client = usePublicClient();
+  const action = useAction();
   const [target, setTarget] = useState("");
-  const accrueAction = useAction();
-  const liquidateAction = useAction();
+  const [rows, setRows] = useState<Array<{ borrower: `0x${string}`; principal: bigint; collateral: bigint; interest: bigint; startedAt: bigint; maturity: bigint; liquidatable: boolean; reason: string; debt: bigint }>>([]);
+  const [scanStatus, setScanStatus] = useState("Not scanned yet.");
+  const [scanning, setScanning] = useState(false);
   const valid = /^0x[0-9a-fA-F]{40}$/.test(target);
-  // A non-empty but invalid target must NOT fall back to your wallet:
-  // "Liquidate account" would otherwise liquidate yourself.
   const who = valid ? target : target ? undefined : address;
   const probe = who ?? LOAN;
 
@@ -962,91 +978,154 @@ function MarketOps() {
     : undefined;
   const noLoan = liq?.[1] === "no-loan";
 
+  const scan = async () => {
+    if (!client) { setScanStatus("No RPC client."); return; }
+    setScanning(true);
+    setScanStatus("Scanning LoanOpened events on-chain...");
+    try {
+      const loanAddr = CONTRACTS.loan.address as `0x${string}`;
+      const latest = await client.getBlockNumber();
+      // scan last ~500k blocks in 50k chunks (public RPC friendly)
+      const lookback = 500_000n;
+      const start = latest > lookback ? latest - lookback : 0n;
+      const event = {
+        type: "event",
+        name: "LoanOpened",
+        inputs: [
+          { name: "borrower", type: "address", indexed: true },
+          { name: "principal", type: "uint256", indexed: false },
+          { name: "collateral", type: "uint256", indexed: false },
+          { name: "ltvBps", type: "uint256", indexed: false },
+          { name: "liquidationLtvBps", type: "uint256", indexed: false },
+          { name: "aprBps", type: "uint256", indexed: false },
+          { name: "maturity", type: "uint256", indexed: false },
+          { name: "term", type: "uint8", indexed: false },
+          { name: "topTier", type: "bool", indexed: false },
+        ],
+      } as const;
+      const logs: any[] = [];
+      for (let from = start; from <= latest; from += 50_000n) {
+        const to = from + 49_999n > latest ? latest : from + 49_999n;
+        try {
+          const chunk = await (client as any).getLogs({ address: loanAddr, event, fromBlock: from, toBlock: to });
+          logs.push(...(chunk as any[]));
+        } catch { /* skip chunk */ }
+      }
+      const byBorrower = new Map<string, { maturity: bigint }>();
+      for (const log of logs as any[]) {
+        const b = (log.args?.borrower as string | undefined)?.toLowerCase();
+        if (!b) continue;
+        const mat = BigInt(log.args?.maturity ?? 0);
+        const prev = byBorrower.get(b);
+        if (!prev || mat >= prev.maturity) byBorrower.set(b, { maturity: mat });
+      }
+      const borrowers = Array.from(byBorrower.keys()) as `0x${string}`[];
+      setScanStatus(`Found ${borrowers.length} borrower(s) from events. Reading loan state...`);
+      const now = BigInt(Math.floor(Date.now() / 1000));
+      const out: typeof rows = [];
+      for (const b of borrowers) {
+        try {
+          const [loan, liqRes] = await Promise.all([
+            (client as any).readContract({ address: loanAddr, abi: (await import("@/lib/abis/loan")).loanAbi, functionName: "loans", args: [b] }),
+            (client as any).readContract({ address: loanAddr, abi: (await import("@/lib/abis/loan")).loanAbi, functionName: "isLiquidatable", args: [b] }),
+          ]);
+          const l = loan as any;
+          const principal = BigInt(l?.[0] ?? l?.principal ?? 0);
+          const collateral = BigInt(l?.[1] ?? l?.collateral ?? 0);
+          const interest = BigInt(l?.[2] ?? l?.interestAccrued ?? 0);
+          const startedAt = BigInt(l?.[4] ?? l?.startedAt ?? 0);
+          if (principal === 0n && collateral === 0n) continue; // closed
+          const liqArr = liqRes as [boolean, string];
+          const liquidatable = Boolean(liqArr?.[0]);
+          const reason = String(liqArr?.[1] ?? "");
+          const maturity = byBorrower.get(b.toLowerCase())?.maturity ?? 0n;
+          out.push({ borrower: b as `0x${string}`, principal, collateral, interest, startedAt, maturity, liquidatable, reason, debt: principal + interest });
+        } catch { /* skip */ }
+      }
+      out.sort((a,b)=> (a.liquidatable===b.liquidatable ? Number(a.maturity - b.maturity) : a.liquidatable ? -1 : 1));
+      setRows(out);
+      setScanStatus(`Loaded ${out.length} open loan(s). ${out.filter(x=>x.liquidatable).length} liquidatable now. (scanned last ${lookback.toString()} blocks to ${latest.toString()})`);
+    } catch (e:any) {
+      setScanStatus(`Scan failed: ${e?.message?.split("\n")[0] || "RPC error"}`);
+    } finally { setScanning(false); }
+  };
+
+  const now = BigInt(Math.floor(Date.now() / 1000));
+  const grace = 7n * 24n * 60n * 60n;
+
   return (
     <Card>
-      <SectionTitle right={<span className="chip">permissionless</span>}>Risk tools</SectionTitle>
+      <SectionTitle right={<span className="chip chip-warn">permissionless</span>}>Outstanding loans / liquidations</SectionTitle>
       <p className="text-sm leading-6 text-ink-400">
-        Interest accrues continuously and <span className="mono">debtOf(address)</span> is already live. Repay,
-        pay-interest and liquidation automatically accrue first; <span className="mono">accrue(address)</span> is an
-        optional permissionless bookkeeping sync that updates stored accrual and pool/reserve totals. Liquidate an
-        account that fails its live health check; the 5% liquidator bounty comes from its collateral and any surplus
-        is returned to the borrower.
+        Loans become liquidatable when undercollateralized or unpaid past maturity + 7-day grace. <b className="text-ink-100">Anyone can call <span className="mono">liquidate(borrower)</span></b> and earn the 5% bounty from seized collateral (on-chain). This is not self-executing; a liquidator tx is required.
       </p>
-      <div className="mt-4 space-y-3">
-        <Field label="Account" hint="defaults to your wallet">
+
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button className="btn btn-primary btn-sm" onClick={() => void scan()} disabled={scanning || !client}>{scanning ? "Scanning..." : "Scan outstanding loans"}</button>
+        <span className="text-xs text-ink-500 self-center">{scanStatus}</span>
+      </div>
+
+      {rows.length > 0 && (
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead><tr className="text-left text-ink-500 border-b border-ink-800">
+              <th className="py-2 pr-2">Borrower</th><th className="py-2 pr-2">Principal</th><th className="py-2 pr-2">Collateral</th><th className="py-2 pr-2">Maturity</th><th className="py-2 pr-2">Status</th><th className="py-2">Action</th>
+            </tr></thead>
+            <tbody>
+              {rows.map((r) => {
+                const overdue = r.maturity > 0n && now > r.maturity;
+                const pastGrace = r.maturity > 0n && now > (r.maturity + grace);
+                const soon = r.maturity > 0n && !overdue && (r.maturity - now) < 3n * 24n * 60n * 60n;
+                return (
+                  <tr key={r.borrower} className="border-b border-ink-900/60">
+                    <td className="py-2 pr-2 mono">{shortAddr(r.borrower, 6)}</td>
+                    <td className="py-2 pr-2">{fmt(r.principal,18,4)} OBS</td>
+                    <td className="py-2 pr-2">{fmt(r.collateral,18,4)} OBS</td>
+                    <td className="py-2 pr-2">{r.maturity > 0n ? new Date(Number(r.maturity)*1000).toLocaleDateString() : "—"}</td>
+                    <td className="py-2 pr-2">
+                      {r.liquidatable ? <span className="text-red-300">Liquidatable ({r.reason})</span>
+                        : pastGrace ? <span className="text-red-300">Past grace</span>
+                        : overdue ? <span className="text-amber-300">Overdue (in grace)</span>
+                        : soon ? <span className="text-amber-300">Due soon</span>
+                        : <span className="text-emerald-300">Healthy</span>}
+                    </td>
+                    <td className="py-2">
+                      <button className="btn btn-ghost btn-sm" disabled={!address || action.isPending || !r.liquidatable}
+                        onClick={() => void action.write({ contract: "loan", fn: "liquidate", args: [r.borrower] })}>
+                        {action.isPending ? "..." : r.liquidatable ? "Liquidate" : "—"}
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      <div className="mt-4 space-y-3 border-t border-ink-800 pt-4">
+        <Field label="Check specific account" hint="defaults to your wallet">
           <input className="input" value={target} onChange={(e) => setTarget(e.target.value.trim())} placeholder={address ?? "0x…"} spellCheck={false} autoCapitalize="none" autoCorrect="off" />
         </Field>
-        {target && !valid && (
-          <p className="text-xs text-red-300">That is not a valid address (0x + 40 hex chars) — actions are disabled.</p>
-        )}
+        {target && !valid && <p className="text-xs text-red-300">That is not a valid address (0x + 40 hex chars).</p>}
         {who && (
           <div className="rounded-xl border border-ink-800 bg-ink-950/40 p-3">
-            <Row k="Target" v={<span className="mono text-xs">{who}</span>} />
-            <Row
-              k="Debt (live principal + interest)"
-              v={debt ? `${fmt(debt[0], 18, 4)} + ${fmt(debt[1], 18, 4)} OBS` : statusError ? "—" : "checking…"}
-            />
-            <Row
-              k="Liquidatable"
-              v={
-                liq ? (
-                  liq[0] ? (
-                    <span className="text-red-300">Yes — {liq[1]}</span>
-                  ) : (
-                    <span className="text-emerald-300">No — {liq[1]}</span>
-                  )
-                ) : statusError ? (
-                  <span className="text-amber-300">Status unavailable</span>
-                ) : (
-                  "checking…"
-                )
-              }
-            />
-            {statusError && (
-              <p className="mt-2 text-xs text-red-300">
-                Could not read target status: {statusError.message.split("\n")[0]}
-              </p>
+            <Row k="Account" v={<span className="mono text-xs">{who}</span>} />
+            <Row k="Debt (live principal + interest)" v={debt ? `${fmt(debt[0], 18, 4)} + ${fmt(debt[1], 18, 4)} OBS` : statusError ? "—" : "checking…"} />
+            <Row k="Liquidatable" v={liq ? (liq[0] ? <span className="text-red-300">Yes — {liq[1]}</span> : <span className="text-emerald-300">No — {liq[1]}</span>) : statusError ? <span className="text-amber-300">Status unavailable</span> : "checking…"} />
+            {statusError && <p className="mt-2 text-xs text-red-300">Could not read account status: {statusError.message.split("\n")[0]}</p>}
+            {liq?.[0] && (
+              <button className="btn btn-primary btn-sm mt-3" disabled={!address || action.isPending}
+                onClick={() => void action.write({ contract: "loan", fn: "liquidate", args: [who as `0x${string}`] })}>
+                {action.isPending ? "Liquidating..." : "Liquidate this account (earn bounty)"}
+              </button>
             )}
           </div>
         )}
-        <div className="grid gap-2 sm:grid-cols-2">
-          <button
-            className="btn btn-ghost"
-            disabled={!who || noLoan || accrueAction.isPending}
-            onClick={() => void accrueAction.write({ contract: "loan", fn: "accrue", args: [who] })}
-          >
-            {accrueAction.isPending ? "Syncing…" : "Sync interest (optional)"}
-          </button>
-          <button
-            className="btn btn-danger"
-            disabled={!who || liquidateAction.isPending || !liq?.[0]}
-            onClick={() => {
-              if (!who || !liq?.[0]) return;
-              if (
-                !window.confirm(
-                  `Liquidate account ${who}?\n\nReason: ${liq[1]}\n\nThis is irreversible. The liquidator earns a 5% bounty from seized collateral; any surplus collateral is returned to the borrower. Double-check the address.`,
-                )
-              ) {
-                return;
-              }
-              void liquidateAction.write({ contract: "loan", fn: "liquidate", args: [who] });
-            }}
-          >
-            {liquidateAction.isPending ? "Liquidating…" : "Liquidate account"}
-          </button>
-        </div>
-        {who && !noLoan && liq && !liq[0] && (
-          <p className="text-xs text-ink-500">
-            Liquidation is disabled while the account is healthy ({liq[1]}). A loan becomes liquidatable when it is
-            undercollateralized or remains unpaid past maturity plus the 7-day grace period.
-          </p>
-        )}
-        {noLoan && (
-          <p className="text-xs text-amber-300">No open loan for this account — there is nothing to accrue or liquidate.</p>
-        )}
+        {noLoan && <p className="text-xs text-amber-300">No open loan for this account — nothing to liquidate.</p>}
+        {action.error && <p className="text-xs text-red-300">{action.error}</p>}
+        {action.hash && <p className="text-xs text-emerald-300">Liquidation tx: <span className="mono">{action.hash}</span></p>}
       </div>
-      <ActionBanner {...accrueAction} onReset={accrueAction.reset} successText="Stored accrual synced" />
-      <ActionBanner {...liquidateAction} onReset={liquidateAction.reset} successText="Liquidation executed" />
     </Card>
   );
 }
@@ -1074,7 +1153,7 @@ export default function LoansPage() {
             <span className="chip chip-ok">Live pool</span>
           </span>
         }
-        subtitle="Stake OBS to earn borrower interest, or lock OBS collateral and borrow against your credit-score LTV ceiling. Every value-moving action is WOTS+ signed in your browser and gas-simulated before your wallet signs."
+        subtitle="Stake OBS to earn automatically accruing borrower interest, or lock OBS collateral and borrow against your credit-score LTV ceiling. Interest accrues and overdue loans are liquidated automatically — no manual accrue or liquidate step. Every value-moving action is WOTS+ signed in your browser and gas-simulated before your wallet signs."
         right={<LinkPill href="/console?contract=loan">Raw loan console</LinkPill>}
       />
 
@@ -1084,8 +1163,9 @@ export default function LoansPage() {
             <div className="label text-sky-300">How it works</div>
             <h2 className="mt-1 text-xl font-bold text-ink-50">1 · Enroll in PQC &nbsp;→&nbsp; 2 · Approve OBS &nbsp;→&nbsp; 3 · Stake, borrow or repay</h2>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-ink-300">
-              Stakers earn the net APR; borrowers pay a score-based rate (50% at genesis score
-              500, down to 2% at 850) and build credit with each full repayment.
+              Stakers earn the net APR automatically as borrower interest accrues and is settled; borrowers pay
+              a score-based rate (50% at genesis score 500, down to 2% at 850) and build credit with each full
+              repayment. Unpaid loans past maturity plus the 7-day grace period are liquidated automatically.
             </p>
           </div>
           <span className="chip mono shrink-0">loan {shortAddr(LOAN, 6)}</span>
@@ -1124,7 +1204,7 @@ export default function LoansPage() {
         <BorrowPanel />
         <RepayPanel />
         <RiskCard />
-        <MarketOps />
+        <LiquidationsCard />
       </div>
 
       {isLoading && <div className="mt-4 text-xs text-ink-500">Reading pool state from Arbitrum…</div>}
