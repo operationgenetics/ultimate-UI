@@ -4,7 +4,7 @@ import { DAOS } from "@/lib/contracts";
 // Server-mode only: the static export parks this file (metadata routes require
 // an explicitly static segment config there, which cacheComponents forbids).
 
-const ROUTES = ["/", "/token", "/send", "/daos", "/lp", "/loans", "/pos", "/pqc", "/activity", "/console"];
+const ROUTES = ["/", "/token", "/send", "/daos", "/lp", "/loans", "/pos", "/activity", "/console"];
 
 /** Static sitemap for the canonical deployment. Without NEXT_PUBLIC_SITE_URL
  *  there is no absolute origin to emit, so the sitemap is empty rather than

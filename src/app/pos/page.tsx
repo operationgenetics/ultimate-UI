@@ -479,7 +479,6 @@ function ConsentPanel() {
           {!address && <p className="text-xs text-ink-500">Connect a wallet to submit.</p>}
           <div className="flex flex-wrap gap-2">
             <LinkPill href="/console?contract=pos">POS console · Raw calldata</LinkPill>
-            <LinkPill href="/pqc">PQC lab</LinkPill>
           </div>
         </div>
       </div>

@@ -28,7 +28,6 @@ const LINKS = [
   { href: "/lp", label: "LP Voting" },
   { href: "/loans", label: "Lending" },
   { href: "/pos", label: "Point of Sale" },
-  { href: "/pqc", label: "PQC Lab" },
   { href: "/activity", label: "Activity" },
   { href: "/console", label: "Console" },
 ];

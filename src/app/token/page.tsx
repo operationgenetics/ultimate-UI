@@ -519,7 +519,6 @@ export default function TokenPage() {
       <div className="mt-6 flex flex-wrap gap-2">
         <Link href="/loans" className="chip">Use OBS as lending collateral →</Link>
         <Link href="/lp" className="chip">See DAC LP voting →</Link>
-        <Link href="/pqc" className="chip chip-violet">Open PQC lab →</Link>
       </div>
     </div>
   );

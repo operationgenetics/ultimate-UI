@@ -115,7 +115,7 @@ const CONTRACTS_BASE: Record<ContractKey, ContractMeta> = {
     blurb:
       "On-chain Winternitz One-Time Signature (WOTS+) and Merkle proof verifier — the quantum-resistant signature layer used by OBS, the PoS terminal and Corral Farm DAO.",
     accent: "violet",
-    href: "/pqc",
+    href: "/console",
   },
   loan: {
     key: "loan",
