@@ -62,7 +62,14 @@ export type ContractKey =
   | "iskon"
   | "dac"
   | "forest"
-  | "ant";
+  | "ant"
+  | "art"
+  | "water"
+  | "ecobrick"
+  | "hemp"
+  | "leyline"
+  | "mexico"
+  | "vault";
 
 export interface ContractMeta {
   key: ContractKey;
@@ -134,9 +141,9 @@ const CONTRACTS_BASE: Record<ContractKey, ContractMeta> = {
   },
   bee: {
     key: "bee",
-    name: "Bee DAO",
+    name: "Bee Habitat DAO",
     short: "BEE",
-    address: "0x139628533218Fedfa99e1e8B92a434f4EabBDb05",
+    address: "0x88294db0f514d66842a9ea987325126b40b85ef6",
     role: "Funding DAO",
     blurb:
       "Proposal + project DAO with milestone-based payouts, quorum percentage, vault deposits and completion votes.",
@@ -145,9 +152,9 @@ const CONTRACTS_BASE: Record<ContractKey, ContractMeta> = {
   },
   corral: {
     key: "corral",
-    name: "Corral Farm DAO",
+    name: "OBS Corral Farm DAO",
     short: "CORRAL",
-    address: "0xFc5314058D38E28291b6C97B2cdb6Ba462CCc54A",
+    address: "0x7ec3ee1024fe03e963c6c6dca686b9a2ddd07b8f",
     role: "Monthly farm DAO",
     blurb:
       "Monthly governance with commit-reveal voting, member staking, capped spend windows and PQC-authorised finalisation.",
@@ -156,9 +163,9 @@ const CONTRACTS_BASE: Record<ContractKey, ContractMeta> = {
   },
   grow: {
     key: "grow",
-    name: "USA Vertical Grow",
+    name: "USA Vertical Grow DAO",
     short: "GROW",
-    address: "0x9d7561cC884b26630CBf16aCbba2A70C57C99171",
+    address: "0x110aeb90665d5226b7202dd8b90cfd202e66affb",
     role: "Grow-op DAO",
     blurb:
       "Deposit DAI or OBS into the grow-op vault, join the member roster and vote on monthly proposals. Admin wallet can be rotated or frozen.",
@@ -167,9 +174,9 @@ const CONTRACTS_BASE: Record<ContractKey, ContractMeta> = {
   },
   iskon: {
     key: "iskon",
-    name: "Off-Grid Iskon DAO",
+    name: "Vertical Grow India Iskon DAO",
     short: "ISKON",
-    address: "0xE797761C61250E85bbBe182ce4fC33943bD6886F",
+    address: "0x31f0b412185bfcbf42858addab9ad562431fd185",
     role: "Mutual-aid DAO",
     blurb:
       "Sponsor-approved membership, meal-based monthly disbursements, master-controller handover and treasury sweeping — all denominated in the OBS vault token.",
@@ -191,7 +198,7 @@ const CONTRACTS_BASE: Record<ContractKey, ContractMeta> = {
     key: "forest",
     name: "Arizona Forestation DAO",
     short: "FOREST",
-    address: "0x2A9798212be072aC450e548D8520433DEF78aC80",
+    address: "0xa50c6e6182786f85698d67214c3eebbd050126b8",
     role: "Reforestation DAO",
     blurb:
       "Monthly voting-weight ballots on planting proposals — execute to fund, or time out an expired proposal.",
@@ -200,14 +207,91 @@ const CONTRACTS_BASE: Record<ContractKey, ContractMeta> = {
   },
   ant: {
     key: "ant",
-    name: "Antarctica DAO",
+    name: "Obscura Antarctica DAO",
     short: "ANT",
-    address: "0xd40659072c07496a09A2Ff2FD5338654bcb9B51A",
+    address: "0xdd8e1a9bb10b8c73e74f8ef9554f423bcc84e539",
     role: "Epoch research DAO",
     blurb:
       "DAI-funded research epochs: contribute DAI, propose projects per epoch, execute or cancel once the epoch decides.",
     accent: "cyan",
     href: "/daos/ant",
+  },
+  art: {
+    key: "art",
+    name: "Arizona Art DAO",
+    short: "ART",
+    address: "0x5f354623a06723ece6046d88570568aaf4cf44bc",
+    role: "Community art DAO",
+    blurb:
+      "Arizona community art funding DAO with proposal creation, vault deposits, and on-chain governance.",
+    accent: "rose",
+    href: "/daos/art",
+  },
+  water: {
+    key: "water",
+    name: "Arizona Watergen DAO",
+    short: "WATER",
+    address: "0xad9815e8d5adf7c838c50363a012f01b52505b27",
+    role: "Water generation DAO",
+    blurb:
+      "Arizona water generation DAO for funding and governing water infrastructure proposals on-chain.",
+    accent: "sky",
+    href: "/daos/water",
+  },
+  ecobrick: {
+    key: "ecobrick",
+    name: "EcoBrick DAO",
+    short: "ECOBRICK",
+    address: "0x990cd03fa216af6ca91f10c248054bf73298ac86",
+    role: "Eco-building DAO",
+    blurb:
+      "EcoBrick DAO for funding sustainable building projects and community-governed material initiatives.",
+    accent: "amber",
+    href: "/daos/ecobrick",
+  },
+  hemp: {
+    key: "hemp",
+    name: "Hemp Off-Grid DAO",
+    short: "HEMP",
+    address: "0x8ae5a26ad0f2c99a29da5345dfe046b3949f272f",
+    role: "Off-grid hemp DAO",
+    blurb:
+      "Hemp off-grid DAO for community-governed hemp and off-grid infrastructure funding.",
+    accent: "lime",
+    href: "/daos/hemp",
+  },
+  leyline: {
+    key: "leyline",
+    name: "Ley Line Ziggurat DAO",
+    short: "LEYLINE",
+    address: "0x2e398d604fb804dae2b40c3de533c74ad637244d",
+    role: "Community project DAO",
+    blurb:
+      "Ley Line Ziggurat DAO for community proposals, vault funding, and on-chain project governance.",
+    accent: "violet",
+    href: "/daos/leyline",
+  },
+  mexico: {
+    key: "mexico",
+    name: "Mexico Off-Grid DAO",
+    short: "MEXICO",
+    address: "0x1c04a729edeba37d027a6f2efe6b1178c41b2bd2",
+    role: "Off-grid DAO",
+    blurb:
+      "Mexico off-grid DAO for funding and governing off-grid community projects on-chain.",
+    accent: "orange",
+    href: "/daos/mexico",
+  },
+  vault: {
+    key: "vault",
+    name: "Non-Perishable World Vault DAO",
+    short: "VAULT",
+    address: "0xe7499c81f03285e3cda9b43e0963705e7ab2bccc",
+    role: "World vault DAO",
+    blurb:
+      "Non-perishable world vault DAO for funding resilient food and supply vault initiatives.",
+    accent: "slate",
+    href: "/daos/vault",
   },
 };
 
@@ -237,6 +321,13 @@ const ENV_ADDRESSES: Partial<Record<ContractKey, Address>> = {
   dac: envAddress("NEXT_PUBLIC_DAC_ADDRESS", process.env.NEXT_PUBLIC_DAC_ADDRESS),
   forest: envAddress("NEXT_PUBLIC_FOREST_ADDRESS", process.env.NEXT_PUBLIC_FOREST_ADDRESS),
   ant: envAddress("NEXT_PUBLIC_ANT_ADDRESS", process.env.NEXT_PUBLIC_ANT_ADDRESS),
+  art: envAddress("NEXT_PUBLIC_ART_ADDRESS", process.env.NEXT_PUBLIC_ART_ADDRESS),
+  water: envAddress("NEXT_PUBLIC_WATER_ADDRESS", process.env.NEXT_PUBLIC_WATER_ADDRESS),
+  ecobrick: envAddress("NEXT_PUBLIC_ECOBRICK_ADDRESS", process.env.NEXT_PUBLIC_ECOBRICK_ADDRESS),
+  hemp: envAddress("NEXT_PUBLIC_HEMP_ADDRESS", process.env.NEXT_PUBLIC_HEMP_ADDRESS),
+  leyline: envAddress("NEXT_PUBLIC_LEYLINE_ADDRESS", process.env.NEXT_PUBLIC_LEYLINE_ADDRESS),
+  mexico: envAddress("NEXT_PUBLIC_MEXICO_ADDRESS", process.env.NEXT_PUBLIC_MEXICO_ADDRESS),
+  vault: envAddress("NEXT_PUBLIC_VAULT_ADDRESS", process.env.NEXT_PUBLIC_VAULT_ADDRESS),
 };
 
 /** Contract registry with env overrides applied: NEXT_PUBLIC_<KEY>_ADDRESS wins over the default. */
@@ -253,18 +344,22 @@ export const CONTRACT_LIST = Object.values(CONTRACTS);
 export const contractKeyByAddress = (address: string): ContractKey | undefined =>
   CONTRACT_LIST.find((c) => c.address.toLowerCase() === address.toLowerCase())?.key;
 
-export const DAO_KEYS: ContractKey[] = ["bee", "corral", "grow", "iskon", "dac", "forest", "ant"];
+export const DAO_KEYS: ContractKey[] = ["bee", "corral", "grow", "iskon", "dac", "forest", "ant", "art", "water", "ecobrick", "hemp", "leyline", "mexico", "vault"];
 
 export const DAOS = DAO_KEYS.map((k) => CONTRACTS[k]);
 
-/** The LP share used for monthly voting across every DAO (DAC DAO's lpBalances). */
+/** The LP share used for monthly voting across every DAO. */
 export const LP_TOKEN = {
-  contract: CONTRACTS.dac,
   /** DAC DAO exposes lpBalances(address) and LPClaimed(address,uint256) */
-  balanceFn: "lpBalances",
-  image: LP_IMAGE_URL,
-  ipfs: LP_IMAGE_IPFS,
-  cid: LP_IMAGE_CID,
+  dac: {
+    contract: CONTRACTS.dac,
+    balanceFn: "lpBalances",
+  },
+  /** Bee DAO exposes monthlyLpBalances(address,uint256) */
+  bee: {
+    contract: CONTRACTS.bee,
+    balanceFn: "monthlyLpBalances",
+  },
 } as const;
 
 export const explorerAddress = (a: string) => `${EXPLORER}/address/${a}`;

@@ -4,10 +4,11 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { useHydratedAccount as useAccount } from "@/lib/use-hydrated-account";
-import { parseUnits } from "viem";
+import { encodeFunctionData, parseUnits } from "viem";
 import { functionSelector, getContractAbi } from "@/lib/abi-utils";
 import { CONTRACTS, apiUrl, type ContractKey } from "@/lib/contracts";
-import { useAction, useRead, useReadMany } from "@/lib/hooks";
+import { ARB_DAI, erc20Abi } from "@/lib/external";
+import { isReadCallError, useAction, useRead, useReadMany } from "@/lib/hooks";
 import { useReadContract } from "wagmi";
 import { fmt, normalizeAmountInput, shortAddr, unwrapBytes } from "@/lib/format";
 import {
@@ -53,6 +54,8 @@ function readConfig(key: ContractKey, address?: string) {
       { fn: "currentEpoch" },
       { fn: "availableVaultBalance" },
       { fn: "getVotingPower", args: [who] },
+      { fn: "PROPOSAL_THRESHOLD" },
+      { fn: "MONTHLY_LP_ISSUANCE" },
     ],
     corral: [
       { fn: "proposalCount" },
@@ -102,6 +105,13 @@ function readConfig(key: ContractKey, address?: string) {
       { fn: "totalDaiRaised" },
       { fn: "proposalPassed", args: [0n] },
     ],
+    art: [],
+    water: [],
+    ecobrick: [],
+    hemp: [],
+    leyline: [],
+    mexico: [],
+    vault: [],
     obs: [],
     wots: [],
     loan: [],
@@ -159,6 +169,10 @@ const READ_LABELS: Record<string, string> = {
   lastClaimEpoch: "Last claim",
   windowSpent: "Spent",
   windowCap: "Window cap",
+  PROPOSAL_THRESHOLD: "Proposal threshold",
+  MONTHLY_LP_ISSUANCE: "Monthly LP cap",
+  getTotalActiveLpSupply: "Active LP supply",
+  monthlyLpBalances: "LP ledger (bal, epoch)",
   fundsUnlocked: "Funds unlocked",
   obsToken: "Vault token",
   isVaultUnlocked: "Vault unlocked",
@@ -173,13 +187,33 @@ function valueDisplay(value: unknown, fn: string) {
   if (value === undefined || value === null) return "—";
   if (typeof value === "object" && "__error" in (value as Record<string, unknown>)) return "—";
   if (typeof value === "bigint") {
-    const tokenish = /vault|lp|power|dai|raised|spent|cap/i.test(fn);
+    const tokenish = /vault|lp|power|dai|raised|spent|cap|threshold|issuance|supply/i.test(fn);
     return tokenish ? fmt(value, 18, 3) : value.toString();
   }
   if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (typeof value === "bigint" && /^(isMember|members)$/.test(fn)) return value > 0n ? "Yes" : "No";
   if (typeof value === "string" && value.startsWith("0x") && value.length === 42) return shortAddr(value, 5);
   if (typeof value === "object") return JSON.stringify(value, (_, v) => (typeof v === "bigint" ? v.toString() : v));
   return String(unwrapBytes(value) ?? "—");
+}
+
+/**
+ * Membership getters across the recovered ABIs return bool on some deployments
+ * and a non-zero uint word on others; a failed or missing read is undefined,
+ * never "not a member".
+ */
+function memberState(v: unknown): boolean | undefined {
+  if (v === undefined || v === null || isReadCallError(v)) return undefined;
+  if (typeof v === "boolean") return v;
+  if (typeof v === "bigint") return v > 0n;
+  if (typeof v === "number") return v > 0;
+  if (Array.isArray(v)) return v.length ? memberState(v[0]) : undefined;
+  if (typeof v === "object") {
+    const o = v as Record<string, unknown>;
+    if ("isMember" in o) return memberState(o.isMember);
+    if ("0" in o) return memberState(o["0"]);
+  }
+  return undefined;
 }
 
 /** Reads whose label says "your" must never show the placeholder wallet's data. */
@@ -188,26 +222,35 @@ const WALLET_SCOPED_READ = /power|lpBalances|lastClaimEpoch|members|isMember|has
 function DaoStats({ dao }: { dao: ContractKey }) {
   const { address } = useAccount();
   const calls = useMemo(() => readConfig(dao, address), [dao, address]);
-  const { data, isLoading, error, refetch } = useReadMany(dao, calls);
+  const { data, isLoading, error, refetch } = useReadMany(dao, calls, {
+    allowFailure: true,
+    refetchInterval: 15_000,
+  });
+  const anyUnavailable = data ? Object.values(data).some(isReadCallError) : false;
   return (
     <div>
-      {error && <div className="mb-3 text-xs text-amber-300">Some live reads are unavailable until the contract exposes that state.</div>}
+      {(error || anyUnavailable) && <div className="mb-3 text-xs text-amber-300">Some live reads are unavailable until the contract exposes that state.</div>}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {calls.slice(0, 8).map((call) => (
-          <Stat
-            key={call.fn}
-            label={READ_LABELS[call.fn] ?? call.fn}
-            value={
-              isLoading
-                ? undefined
-                : !address && WALLET_SCOPED_READ.test(call.fn)
-                  ? "Connect a wallet"
-                  : valueDisplay(data?.[call.fn], call.fn)
-            }
-            sub={call.fn}
-            tone={/power|lp|member/i.test(call.fn) ? "violet" : undefined}
-          />
-        ))}
+        {calls.slice(0, 8).map((call) => {
+          const raw = data?.[call.fn];
+          return (
+            <Stat
+              key={call.fn}
+              label={READ_LABELS[call.fn] ?? call.fn}
+              value={
+                isLoading
+                  ? undefined
+                  : !address && WALLET_SCOPED_READ.test(call.fn)
+                    ? "Connect a wallet"
+                    : isReadCallError(raw)
+                      ? "unavailable"
+                      : valueDisplay(raw, call.fn)
+              }
+              sub={call.fn}
+              tone={/power|lp|member/i.test(call.fn) ? "violet" : undefined}
+            />
+          );
+        })}
       </div>
       <button onClick={() => void refetch()} className="mt-3 inline-flex min-h-10 items-center text-xs text-ink-500 underline decoration-dotted hover:text-ink-300">Refresh reads</button>
     </div>
@@ -324,8 +367,8 @@ const VOTE_POWER: Partial<Record<ContractKey, { fn: string; args?: (who: `0x${st
   iskon: { fn: "getVotingPower" },
   dac: { fn: "lpBalances" },
   forest: { fn: "getVotingWeight", args: (who) => [who, 0n] },
-  grow: { fn: "obsToken", args: () => [] },
-  ant: { fn: "totalDaiRaised", args: () => [], }
+  // grow and ant expose no wallet-scoped voting-power getter. Never show a
+  // global constant (obsToken / totalDaiRaised) as "your voting power".
 };
 
 interface DaoOp {
@@ -356,7 +399,7 @@ const DAO_OPS: Partial<Record<ContractKey, DaoOp[]>> = {
  * Argument semantics are positional and NOT verified.
  */
 const PROPOSE_SPEC: Partial<Record<ContractKey, { fn: string; note?: string }>> = {
-  bee: { fn: "createOffGridBeeHabitatProposal", note: "Requires ≥50 unexpired LP voting power. The 10-argument signature needs the full habitat parameters; the description-only form will be rejected by simulation." },
+  bee: { fn: "createOffGridBeeHabitatProposal", note: "Requires ≥50 unexpired Bee LP voting power (getVotingPower ≥ PROPOSAL_THRESHOLD). Bee's 100 LP/month is admin/robot-issued via issueMonthlyLpTokens and expires every 30-day epoch; joinDAO() grants membership only. Use the 10-argument form below (all five habitat booleans must be true, target acres ≥20, bee index ≤500000, requested funding > 0)." },
   corral: { fn: "Unresolved_7de7cbc1", note: "Members only; burns 50 monthly LP (joining grants 100)." },
   grow: { fn: "Unresolved_35facf78", note: "Members only; burns 50 monthly LP (joining grants 100)." },
   iskon: { fn: "Unresolved_22e2e12d", note: "Members only (needs sponsor approval); burns 50 monthly LP." },
@@ -432,7 +475,7 @@ function VoteBox({
     dao,
     powerSpec?.fn ?? "proposalCount",
     powerSpec ? (powerSpec.args?.(who) ?? [who]) : [],
-    { enabled: !!powerSpec, refetchInterval: isDac ? 15_000 : undefined },
+    { enabled: !!powerSpec, refetchInterval: isDac || dao === "bee" ? 15_000 : undefined, staleTime: 0 },
   );
   // DAC's vote() only counts LP when the wallet is a member AND claimed in
   // the current epoch (lastClaimEpoch >= currentEpoch); raw lpBalances alone
@@ -467,7 +510,7 @@ function VoteBox({
   );
   if (!spec || !hasFn(dao, spec.fn)) return null;
 
-  const dacMember = typeof dacMemberData === "boolean" ? dacMemberData : undefined;
+  const dacMember = memberState(dacMemberData);
   const dacLastClaim = typeof dacLastClaimData === "bigint" ? dacLastClaimData : undefined;
   const dacEpoch = typeof dacEpochData === "bigint" ? dacEpochData : undefined;
   const dacStateKnown =
@@ -556,6 +599,15 @@ function VoteBox({
           </span>
         </div>
       ) : null}
+      {dao === "bee" && address && power === 0n && (
+        <p className="mt-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs leading-5 text-amber-100">
+          Bee&apos;s <span className="mono">getVotingPower(address)</span> is genuinely 0 for this wallet.
+          Bee&apos;s 100 LP/month is a ceiling issued by the admin/robot via{" "}
+          <span className="mono">issueMonthlyLpTokens(address,uint256)</span> and expires every 30-day epoch;{" "}
+          <span className="mono">joinDAO()</span> only records membership. The open 100 LP/month rail is DAC DAO
+          (membership + monthly claim) — see the LP rail below.
+        </p>
+      )}
       {isDac && (
         <>
           <div className="mt-2 rounded-lg border border-ink-800 bg-ink-950/50 px-3 py-2">
@@ -645,7 +697,7 @@ function VoteBox({
       <button
         className="btn btn-violet mt-3 w-full"
         disabled={
-          !address || action.isPending ||
+          !address || action.isPending || (dao === "bee" && power === 0n) ||
           (weighted && (
             weightWei === undefined || weightWei <= 0n || effectivePower === undefined || overWeight ||
             (isDac && !dacEligible)
@@ -666,7 +718,11 @@ function VoteBox({
           void action.write({ contract: dao, fn: spec.fn, args });
         }}
       >
-        {action.isPending ? "Voting…" : "Cast vote"}
+        {action.isPending
+          ? "Voting…"
+          : dao === "bee" && power === 0n
+            ? "No Bee LP voting power"
+            : "Cast vote"}
       </button>
       <PqcConsent
         contract={dao}
@@ -746,8 +802,19 @@ type ProposeArgSpec = { key: string; label: string; kind: "uint" | "uint32" | "a
  * simulation shows the real revert reason if an encoding is wrong.
  */
 const PROPOSE_ARGS: Partial<Record<ContractKey, ProposeArgSpec[]>> = {
-  // bee: no advanced form. The ABI exposes the full 10-argument
-  // createOffGridBeeHabitatProposal; use the console for that layout.
+  // Verified against obs-arbitrum-bee-dao/contracts/BeeHabitatDAO.sol:942-993.
+  bee: [
+    { key: "desc", label: "description (string)", kind: "string", def: "Off-grid bee habitat proposal", hint: "non-empty" },
+    { key: "acres", label: "targetAcresForBees (uint256)", kind: "uint", def: "20", hint: "≥ 20" },
+    { key: "index", label: "proposedBeePopulationIndex (uint256)", kind: "uint", def: "1000", hint: "≤ 500000" },
+    { key: "funding", label: "requestedFunding (uint256, wei)", kind: "uint", def: "1000000000000000000", hint: "> 0 (1 OBS)" },
+    { key: "recipient", label: "payoutRecipient (address)", kind: "address", def: DUMMY, hint: "non-zero" },
+    { key: "solar", label: "solarAndBatteryEquipped (bool)", kind: "bool", def: "true", hint: "must be true" },
+    { key: "water", label: "atmosphericWaterGenEquipped (bool)", kind: "bool", def: "true", hint: "must be true" },
+    { key: "land", label: "landAcquisitionIncluded (bool)", kind: "bool", def: "true", hint: "must be true" },
+    { key: "equipment", label: "equipmentAcquisitionIncluded (bool)", kind: "bool", def: "true", hint: "must be true" },
+    { key: "honey", label: "honeyProductionAndDistribution (bool)", kind: "bool", def: "true", hint: "must be true" },
+  ],
   corral: [
     { key: "a0", label: "arg0 (uint256)", kind: "uint", def: "0" },
     { key: "a1", label: "arg1 (uint256)", kind: "uint", def: "6", hint: "must be ≥ 6" },
@@ -805,8 +872,12 @@ function ProposeCard({ dao }: { dao: ContractKey }) {
       : memberFn
         ? [{ fn: memberFn, args: [who] }]
         : [];
-  const beeReads = useReadMany("bee", memberCalls, { enabled: dao === "bee" && !!address });
-  const memReads = useReadMany(dao, memberCalls, { enabled: !!address });
+  const beeReads = useReadMany("bee", memberCalls, {
+    enabled: dao === "bee" && !!address,
+    allowFailure: true,
+    refetchInterval: 15_000,
+  });
+  const memReads = useReadMany(dao, memberCalls, { enabled: !!address, refetchInterval: 15_000, allowFailure: true });
   const vaultRead = useReadMany(dao, [{ fn: "isVaultUnlocked" }], { enabled: dao === "dac" && !!address });
 
   // LP / voting-power line: the balance this DAO counts for proposals and
@@ -818,7 +889,7 @@ function ProposeCard({ dao }: { dao: ContractKey }) {
     dao,
     powerSpec?.fn ?? "proposalCount",
     powerSpec ? (powerSpec.args?.(who) ?? [who]) : [],
-    { enabled: !!address && !!powerSpec && dao !== "bee" },
+    { enabled: !!address && !!powerSpec && dao !== "bee", refetchInterval: 15_000, staleTime: 0 },
   );
   const powerValue: unknown = dao === "bee" ? beeReads.data?.getVotingPower : powerRead.data;
   /** The token the proposal rules demand, lifted from the DAO-specific note. */
@@ -835,8 +906,8 @@ function ProposeCard({ dao }: { dao: ContractKey }) {
       const threshold = beeReads.data?.PROPOSAL_THRESHOLD;
       member = typeof power === "bigint" && typeof threshold === "bigint" && power >= threshold;
       memberReason = member
-        ? "Voting power meets the proposal threshold."
-        : "Voting power is below the ≥50 OBS proposal threshold.";
+        ? `Bee LP voting power (${fmt(power, 18, 4)}) meets the proposal threshold (${fmt(threshold, 18, 4)}).`
+        : `Bee voting power is ${typeof power === "bigint" ? fmt(power, 18, 4) : "—"} / ≥${typeof threshold === "bigint" ? fmt(threshold, 18, 4) : "50"} LP. The 100 LP/month ceiling is admin/robot-issued via issueMonthlyLpTokens and expires each 30-day epoch; joinDAO() grants membership only.`;
     } else if (dao === "dac") {
       member = memReads.data?.isMember === true && vaultRead.data?.isVaultUnlocked === true;
       memberReason = member
@@ -900,6 +971,10 @@ function ProposeCard({ dao }: { dao: ContractKey }) {
     }
     if (!hasFn(dao, spec.fn)) {
       setDescError(`${spec.fn} is missing from the recovered ${dao} ABI, so it cannot be encoded here — add it (or call the exact selector in the console) first.`);
+      return;
+    }
+    if (inputCount !== 1) {
+      setDescError(`${sig} expects ${inputCount} arguments, so a description-only call cannot be encoded. Use the full form below or the raw contract console.`);
       return;
     }
     setDescError("");
@@ -1012,18 +1087,20 @@ function ProposeCard({ dao }: { dao: ContractKey }) {
             {inputCount > 1 ? (
               <p className="mt-2 text-xs leading-5 text-ink-500">
                 <span className="mono break-all">{sig}</span> takes {inputCount} arguments, so a description-only
-                call is a best-effort probe: the built-in simulation reports the real revert reason before your
-                wallet signs.
+                call cannot be encoded here.
+                {argSpecs.length > 0
+                  ? " Fill the full argument form below to submit this proposal."
+                  : " Use the raw contract console with the exact selector."}
               </p>
             ) : null}
             {descError ? <p className="mt-2 text-xs text-red-300">{descError}</p> : null}
             <button
               className="btn btn-violet mt-3 w-full"
-              disabled={!address || !member || memberLoading || descAction.isPending || !description.trim()}
+              disabled={!address || !member || memberLoading || descAction.isPending || !description.trim() || inputCount !== 1}
               aria-busy={descAction.isPending}
               onClick={submitDescription}
             >
-              {descAction.isPending ? "Proposing (sign in wallet)…" : "Propose & sign transaction"}
+              {descAction.isPending ? "Proposing (sign in wallet)…" : inputCount !== 1 ? "Full argument form required" : "Propose & sign transaction"}
             </button>
             <ActionBanner {...descAction} onReset={descAction.reset} successText="Proposal submitted" />
           </div>
@@ -1187,11 +1264,19 @@ function MemberStateReads({ dao }: { dao: ContractKey }) {
   );
 }
 
-function DacLpRail() {
+/**
+ * Manage your LP rail, pinned into the DAO console so a wallet can join/claim
+ * and immediately see the new state without changing pages. Membership is read
+ * from DAC's isMember(address) (bool) and refetched on mount, on a 15s poll and
+ * after every receipt via useAction's query invalidation — so the purple button
+ * flips to "✓ Member" once joined and never offers Join again for a member.
+ */
+function DacLpRail({ showBeeContext = false }: { showBeeContext?: boolean }) {
   const { address } = useAccount();
   const who = address ?? DUMMY;
   const joinAction = useAction();
-  const { data } = useReadMany(
+  const claimAction = useAction();
+  const { data, isError } = useReadMany(
     "dac",
     [
       { fn: "lpBalances", args: [who] },
@@ -1199,58 +1284,157 @@ function DacLpRail() {
       { fn: "lastClaimEpoch", args: [who] },
       { fn: "currentEpoch" },
     ],
-    { enabled: !!address, refetchInterval: 15_000 },
+    { enabled: !!address, refetchInterval: 15_000, staleTime: 0, allowFailure: true },
+  );
+  // Bee's own expiring monthly LP ledger — kept separate from DAC's lpBalances.
+  const { data: beeData } = useReadMany(
+    "bee",
+    [
+      { fn: "getVotingPower", args: [who] },
+      { fn: "monthlyLpBalances", args: [who] },
+      { fn: "MONTHLY_LP_ISSUANCE" },
+      { fn: "PROPOSAL_THRESHOLD" },
+      { fn: "currentEpoch" },
+    ],
+    { enabled: showBeeContext && !!address, refetchInterval: 15_000, staleTime: 0, allowFailure: true },
   );
   const lp = typeof data?.lpBalances === "bigint" ? data.lpBalances : undefined;
-  const isMember = typeof data?.isMember === "boolean" ? data.isMember : undefined;
+  const isMember = memberState(data?.isMember);
   const lastClaim = typeof data?.lastClaimEpoch === "bigint" ? data.lastClaimEpoch : undefined;
   const epoch = typeof data?.currentEpoch === "bigint" ? data.currentEpoch : undefined;
-  const eligible = isMember === true && epoch !== undefined && lastClaim !== undefined && lastClaim >= epoch;
+  // The receipt flips the label immediately; the invalidated read keeps it there.
+  const member = isMember === true || (joinAction.isSuccess && isMember !== false);
+  const claimedCurrent = member && epoch !== undefined && lastClaim !== undefined && lastClaim >= epoch;
+  const canClaim = member && epoch !== undefined && lastClaim !== undefined && lastClaim < epoch;
   const stateKnown =
     !!address && lp !== undefined && isMember !== undefined && epoch !== undefined && lastClaim !== undefined;
-  const spendable = stateKnown ? (eligible ? lp : 0n) : undefined;
+  const spendable = stateKnown ? (claimedCurrent ? lp : 0n) : undefined;
+  // Only offer Join when the read positively says "not a member". While
+  // checking (undefined), the button stays disabled as "Checking…".
+  const joinDisabled = !address || isMember !== false || joinAction.isPending;
+  const joinLabel = !address
+    ? "Connect wallet to join"
+    : joinAction.isPending
+      ? "Joining…"
+      : isMember === undefined
+        ? "Checking…"
+        : member
+          ? "✓ Member"
+          : "Join DAC DAO";
+
+  const beePower = typeof beeData?.getVotingPower === "bigint" ? beeData.getVotingPower : undefined;
+  const beeLedger = Array.isArray(beeData?.monthlyLpBalances) ? beeData.monthlyLpBalances : undefined;
+  const beeLedgerBalance = Array.isArray(beeLedger) && typeof beeLedger[0] === "bigint" ? beeLedger[0] : undefined;
+  const beeLedgerEpoch = Array.isArray(beeLedger) && typeof beeLedger[1] === "bigint" ? beeLedger[1] : undefined;
+  const beeCap = typeof beeData?.MONTHLY_LP_ISSUANCE === "bigint" ? beeData.MONTHLY_LP_ISSUANCE : undefined;
+  const beeThreshold = typeof beeData?.PROPOSAL_THRESHOLD === "bigint" ? beeData.PROPOSAL_THRESHOLD : undefined;
+  const beeEpoch = typeof beeData?.currentEpoch === "bigint" ? beeData.currentEpoch : undefined;
+
   return (
     <div className="mt-4 rounded-xl border border-fuchsia-500/20 bg-fuchsia-500/5 p-3">
       <div className="mb-3 flex items-center justify-between gap-3">
         <TokenPair size={36} linked />
         <span className="text-xs text-ink-400">DAC LP — the monthly voting rail</span>
       </div>
-      <Row k="Your LP balance" v={address ? fmt(lp, 18, 4) : "Connect a wallet"} />
-      <Row
-        k="Membership"
-        v={
-          !address
-            ? "Connect a wallet"
-            : isMember === undefined
-              ? "Checking…"
-              : isMember
-                ? "Member"
-                : "Not a member"
-        }
-      />
-      <Row
-        k="Epoch / last claim"
-        v={
-          !address
-            ? "Connect a wallet"
-            : epoch !== undefined
-              ? `${epoch.toString()} / ${lastClaim !== undefined ? lastClaim.toString() : "—"}`
-              : "—"
-        }
-      />
-      <Row
-        k="Spendable voting weight"
-        v={!address ? "Connect a wallet" : spendable !== undefined ? `${fmt(spendable, 18, 4)} LP` : "Checking…"}
-      />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="text-sm font-semibold">Manage your LP rail</div>
+        <button
+          className="btn btn-violet btn-sm"
+          disabled={joinDisabled}
+          aria-busy={joinAction.isPending}
+          onClick={() => void joinAction.write({ contract: "dac", fn: "joinDAO", value: 0n })}
+        >
+          {joinLabel}
+        </button>
+      </div>
+      <p className="mt-1 text-xs leading-5 text-ink-400">
+        <span className="mono">joinDAO()</span> grants 100 LP for the current epoch; one claim per 30-day epoch resets
+        your LP to 100. Membership is required to claim and vote.
+      </p>
+      <div className="mt-3">
+        <Row k="Your LP balance" v={address ? fmt(lp, 18, 4) : "Connect a wallet"} />
+        <Row
+          k="Membership"
+          v={
+            !address
+              ? "Connect a wallet"
+              : isMember === undefined
+                ? "Checking…"
+                : member
+                  ? <span className="text-emerald-300">Member</span>
+                  : <span className="text-amber-300">Not a member</span>
+          }
+        />
+        <Row
+          k="Epoch / last claim"
+          v={
+            !address
+              ? "Connect a wallet"
+              : epoch !== undefined
+                ? `${epoch.toString()} / ${lastClaim !== undefined ? lastClaim.toString() : "—"}`
+                : "—"
+          }
+        />
+        <Row
+          k="Spendable voting weight"
+          v={!address ? "Connect a wallet" : spendable !== undefined ? `${fmt(spendable, 18, 4)} LP` : "Checking…"}
+        />
+      </div>
+      {isError && <p className="mt-2 text-xs text-red-300">Could not read DAC membership / LP state from Arbitrum.</p>}
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <button
+          className="btn btn-ghost btn-sm"
+          disabled={!canClaim || claimAction.isPending}
+          aria-busy={claimAction.isPending}
+          onClick={() => {
+            if (!confirmRecoveredWrite("dac", "Unresolved_cd19ffc4", [])) return;
+            void claimAction.write({ contract: "dac", fn: "Unresolved_cd19ffc4", value: 0n });
+          }}
+        >
+          {claimAction.isPending
+            ? "Claiming…"
+            : claimedCurrent
+              ? `✓ Claimed epoch ${epoch?.toString() ?? ""}`
+              : canClaim
+                ? `Claim ${fmt(100n * 10n ** 18n, 18, 0)} LP (epoch ${epoch?.toString() ?? ""})`
+                : "Claim LP"}
+        </button>
+        <Link href="/lp" className="btn btn-ghost btn-sm">LP dashboard</Link>
+      </div>
+      {address && isMember === false && (
+        <p className="mt-2 text-xs text-amber-300">Join DAC DAO above — the claim selector reverts for non-members.</p>
+      )}
+      <ActionBanner {...joinAction} onReset={joinAction.reset} successText="DAC membership recorded — 100 LP active for this epoch" />
+      <ActionBanner {...claimAction} onReset={claimAction.reset} successText="100 LP claimed for this epoch" />
       <p className="mt-2 text-xs leading-5 text-ink-500">
         Membership and LP come from <span className="mono">joinDAO()</span> and the monthly epoch claim, not from
         depositing OBS into the vault. Voting deducts from <span className="mono">lpBalances</span> and requires a
         claim in the current epoch.
       </p>
-      <div className="mt-2 flex flex-wrap items-center gap-2">
-        <Link href="/lp" className="btn btn-violet btn-sm">LP dashboard</Link>
-        <span className="text-xs text-ink-500">Join, claim, and vote on the LP rail.</span>
-      </div>
+      {showBeeContext && (
+        <div className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3">
+          <div className="text-xs font-semibold text-amber-200">Bee DAO LP vs DAC LP</div>
+          <p className="mt-1 text-xs leading-5 text-ink-400">
+            Bee&apos;s <span className="mono">getVotingPower(address)</span> reads Bee&apos;s own expiring monthly
+            ledger, NOT DAC <span className="mono">lpBalances</span>. Bee allows up to{" "}
+            <span className="mono">{fmt(beeCap, 18, 0)} LP</span> per member per 30-day epoch, issued by the
+            admin/robot via <span className="mono">issueMonthlyLpTokens(address,uint256)</span>; unused LP expires at
+            the epoch boundary. <span className="mono">joinDAO()</span> only records Bee membership.
+          </p>
+          <Row k="Bee voting power" v={address ? fmt(beePower, 18, 4) : "Connect a wallet"} />
+          <Row
+            k="Bee LP ledger (balance / epoch)"
+            v={
+              !address
+                ? "Connect a wallet"
+                : beeLedgerBalance !== undefined
+                  ? `${fmt(beeLedgerBalance, 18, 4)} / ${beeLedgerEpoch?.toString() ?? "—"}${beeEpoch !== undefined && beeLedgerEpoch !== undefined && beeLedgerEpoch < beeEpoch ? " (expired)" : ""}`
+                  : "—"
+            }
+          />
+          <Row k="Bee proposal threshold" v={fmt(beeThreshold, 18, 4)} />
+        </div>
+      )}
     </div>
   );
 }
@@ -1292,7 +1476,7 @@ function JoinCard({ dao }: { dao: ContractKey }) {
     // Both entry points are keyed by address (forest's members(uint256) is
     // shadowed by isMember(address)), so the wallet is always the argument.
     args: [address ?? DUMMY],
-    query: { enabled: !!address && !!memberFn, staleTime: 10_000 },
+    query: { enabled: !!address && !!memberFn, staleTime: 0, refetchInterval: 15_000 },
   });
   // Fallback: some contracts expose membership under both names; check the
   // alternate too so a joined wallet is detected automatically.
@@ -1301,20 +1485,43 @@ function JoinCard({ dao }: { dao: ContractKey }) {
     abi: getContractAbi(dao).abi,
     functionName: (altMemberFn ?? memberFn ?? "isMember") as "isMember",
     args: [address ?? DUMMY],
-    query: { enabled: !!address && !!altMemberFn, staleTime: 10_000 },
+    query: { enabled: !!address && !!altMemberFn, staleTime: 0, refetchInterval: 15_000 },
   });
 
   // Bee eligibility (informational): proposals require unexpired LP voting
-  // power >= PROPOSAL_THRESHOLD. joinDAO() membership is tracked separately.
-  const beeReads = useReadMany("bee", [{ fn: "getVotingPower", args: [address ?? DUMMY] }, { fn: "PROPOSAL_THRESHOLD" }], { enabled: dao === "bee" && !!address });
+  // power >= PROPOSAL_THRESHOLD. joinDAO() membership is tracked separately;
+  // poll so LP issued by the admin/robot is picked up without a manual reload.
+  const beeReads = useReadMany(
+    "bee",
+    [
+      { fn: "getVotingPower", args: [address ?? DUMMY] },
+      { fn: "PROPOSAL_THRESHOLD" },
+      { fn: "MONTHLY_LP_ISSUANCE" },
+      { fn: "currentEpoch" },
+    ],
+    { enabled: dao === "bee" && !!address, refetchInterval: 15_000, staleTime: 0, allowFailure: true },
+  );
   const beePower = typeof beeReads.data?.getVotingPower === "bigint" ? beeReads.data.getVotingPower : undefined;
   const beeThreshold = typeof beeReads.data?.PROPOSAL_THRESHOLD === "bigint" ? beeReads.data.PROPOSAL_THRESHOLD : undefined;
+  const beeCap = typeof beeReads.data?.MONTHLY_LP_ISSUANCE === "bigint" ? beeReads.data.MONTHLY_LP_ISSUANCE : undefined;
+  const beeEpoch = typeof beeReads.data?.currentEpoch === "bigint" ? beeReads.data.currentEpoch : undefined;
   const beeEligible = typeof beePower === "bigint" && typeof beeThreshold === "bigint" && beePower >= beeThreshold;
 
   // Ant: contributeDAI is the real join/contribution action.
   const antAmountWei = (() => {
     try { return antAmount.trim() ? parseUnits(antAmount, 18) : 0n; } catch { return 0n; }
   })();
+
+  // Ant's contributeDAI pulls DAI via transferFrom, so allowance must be set.
+  const antApproveAction = useAction();
+  const { data: antAllowance } = useReadContract({
+    address: ARB_DAI,
+    abi: erc20Abi,
+    functionName: "allowance",
+    args: [address ?? DUMMY, CONTRACTS.ant.address],
+    query: { enabled: dao === "ant" && !!address, refetchInterval: 15_000, staleTime: 0 },
+  });
+  const antApproved = typeof antAllowance === "bigint" && antAmountWei > 0n && antAllowance >= antAmountWei;
 
   // The label flips to "You are a member" the moment the receipt lands;
   // useAction invalidates every read on success, so the refetched membership
@@ -1361,15 +1568,16 @@ function JoinCard({ dao }: { dao: ContractKey }) {
           {dao === "bee" ? (
             <div className="mt-2 space-y-2">
               <p className="max-w-2xl text-sm leading-6 text-ink-300">
-                <b className="text-ink-100">How to join Bee DAO:</b> press Join DAO to call <span className="mono">joinDAO()</span> on-chain. Joining is open and records your wallet in the <span className="mono">member(address)</span> mapping; it grants no LP voting weight.
+                <b className="text-ink-100">How to join Bee DAO:</b> press Join DAO to call <span className="mono">joinDAO()</span> on-chain. Joining is open and records your wallet in the <span className="mono">member(address)</span> mapping; it grants no Bee LP voting weight.
               </p>
               <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs leading-5 text-ink-300">
-                <div><span className="text-ink-400">Your voting power:</span> <span className="mono text-ink-100">{address ? (typeof beePower === "bigint" ? fmt(beePower, 18, 4) : "—") : "connect a wallet"}</span></div>
+                <div><span className="text-ink-400">Your Bee voting power:</span> <span className="mono text-ink-100">{address ? (typeof beePower === "bigint" ? fmt(beePower, 18, 4) : "—") : "connect a wallet"}</span></div>
                 <div className="mt-1"><span className="text-ink-400">Proposal threshold:</span> <span className="mono text-ink-100">{typeof beeThreshold === "bigint" ? fmt(beeThreshold, 18, 4) : "50 LP (default)"}</span></div>
+                <div className="mt-1"><span className="text-ink-400">Monthly LP ceiling / epoch:</span> <span className="mono text-ink-100">{typeof beeCap === "bigint" ? fmt(beeCap, 18, 0) : "100"} LP · 30 days (epoch {beeEpoch?.toString() ?? "—"})</span></div>
                 <div className="mt-2 text-ink-400">
                   {address && beeEligible
-                    ? "Your unexpired LP voting power meets the proposal threshold."
-                    : "Proposals additionally require ≥50 unexpired LP voting power via getVotingPower(address) ≥ PROPOSAL_THRESHOLD()."}
+                    ? "Your unexpired Bee LP voting power meets the proposal threshold."
+                    : "Bee's 100 LP/month is a per-member issuance ceiling enforced by the admin/robot-only issueMonthlyLpTokens(address,uint256); LP expires at each 30-day epoch boundary. Until LP is issued to your wallet, getVotingPower(address) is 0 and proposals/votes need ≥50 unexpired Bee LP. The open 100 LP/month rail is DAC DAO (join + monthly claim) below."}
                 </div>
               </div>
             </div>
@@ -1380,8 +1588,25 @@ function JoinCard({ dao }: { dao: ContractKey }) {
               </p>
               <label className="block max-w-sm">
                 <span className="label">DAI amount to contribute (18 decimals)</span>
-                <input className="input mt-1.5" value={antAmount} onChange={(e) => setAntAmount(e.target.value)} placeholder="0.0" inputMode="decimal" />
+                <input className="input mt-1.5" value={antAmount} onChange={(e) => setAntAmount(normalizeAmountInput(e.target.value))} placeholder="0.0" inputMode="decimal" />
               </label>
+              {address && antAmountWei > 0n && !antApproved && (
+                <button
+                  className="btn btn-ghost btn-sm"
+                  disabled={antApproveAction.isPending}
+                  onClick={() =>
+                    void antApproveAction.write({
+                      contract: "obs",
+                      fn: "approve",
+                      to: ARB_DAI,
+                      data: encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [CONTRACTS.ant.address, antAmountWei] }),
+                    })
+                  }
+                >
+                  {antApproveAction.isPending ? "Approving…" : "1 · Approve DAI"}
+                </button>
+              )}
+              <ActionBanner {...antApproveAction} onReset={antApproveAction.reset} successText="DAI allowance updated" />
             </div>
           ) : (
             <div className="mt-1.5 max-w-2xl space-y-2">
@@ -1399,14 +1624,11 @@ function JoinCard({ dao }: { dao: ContractKey }) {
         {dao === "ant" ? (
           <button
             className="btn btn-primary min-h-12 min-w-56 px-7"
-            disabled={antJoinAction.isPending || ( !!address && antAmountWei <= 0n )}
+            disabled={!address || antJoinAction.isPending || antAmountWei <= 0n || !antApproved}
             aria-busy={antJoinAction.isPending}
-            onClick={() => {
-              if (!address) { void antJoinAction.write({ contract: "ant", fn: "contributeDAI", args: [0n] }); return; }
-              void antJoinAction.write({ contract: "ant", fn: "contributeDAI", args: [antAmountWei] });
-            }}
+            onClick={() => void antJoinAction.write({ contract: "ant", fn: "contributeDAI", args: [antAmountWei], value: 0n })}
           >
-            {antJoinAction.isPending ? "Contributing…" : !address ? "Connect wallet to join" : "Join / Contribute DAI"}
+            {antJoinAction.isPending ? "Contributing…" : !address ? "Connect wallet to join" : antApproved ? "2 · Join / Contribute DAI" : "Approve DAI first"}
           </button>
         ) : (
           <button
@@ -1439,9 +1661,11 @@ function ActionPanel({ dao }: { dao: ContractKey }) {
   const [amount, setAmount] = useState("");
   const [proposalId, setProposalId] = useState("0");
   const [support, setSupport] = useState(true);
+  const { address } = useAccount();
   // One action state per write so a banner always belongs to the button that
-  // produced it (deposit / finalize / vote must not share a banner).
+  // produced it (approve / deposit / finalize / vote must not share a banner).
   const depositAction = useAction();
+  const approveAction = useAction();
   const finalizeAction = useAction();
   const voteAvailable = !!VOTE_SPEC[dao] && hasFn(dao, VOTE_SPEC[dao]!.fn);
 
@@ -1464,6 +1688,19 @@ function ActionPanel({ dao }: { dao: ContractKey }) {
     try { return amount.trim() ? parseUnits(amount, 18) : 0n; } catch { return 0n; }
   })();
 
+  // depositToVault / depositOBS pull OBS; contributeDAI pulls canonical DAI.
+  const depositToken = depositFn === "contributeDAI"
+    ? { address: ARB_DAI, symbol: "DAI" }
+    : { address: CONTRACTS.obs.address, symbol: "OBS" };
+  const { data: allowance } = useReadContract({
+    address: depositToken.address,
+    abi: erc20Abi,
+    functionName: "allowance",
+    args: [address ?? DUMMY, CONTRACTS[dao].address],
+    query: { enabled: !!depositFn && !!address, refetchInterval: 15_000, staleTime: 0 },
+  });
+  const approved = amountWei > 0n && typeof allowance === "bigint" && allowance >= amountWei;
+
   // MemberStateReads only renders for corral/iskon: skip the card when
   // neither it nor a deposit entry point would produce any content.
   const showTreasury = !!depositFn || dao === "corral" || dao === "iskon";
@@ -1479,11 +1716,11 @@ function ActionPanel({ dao }: { dao: ContractKey }) {
                 <div className="rounded-xl border border-ink-800 bg-ink-900/50 p-3">
                   <div className="text-sm font-semibold">Deposit into vault</div>
                   <div className="mt-1 text-xs text-ink-400">
-                    {depositFn === "contributeDAI" ? "DAI contribution" : "OBS contribution"} · approve the token first.
+                    <span className="mono">{depositFn}(uint256)</span> · transfers {depositToken.symbol} via transferFrom, so approve first.
                     {dao === "dac" && (
                       <span className="mt-1 block text-amber-200/80">
                         Deposits fund the DAC vault only — they do not grant membership, LP, or voting weight. Use
-                        Join DAO and the monthly LP claim on the LP dashboard.
+                        Join DAO and the monthly LP claim in the LP rail.
                       </span>
                     )}
                   </div>
@@ -1496,8 +1733,35 @@ function ActionPanel({ dao }: { dao: ContractKey }) {
                       inputMode="decimal"
                       aria-label="Deposit amount"
                     />
-                    <button className="btn btn-ghost btn-sm" disabled={!amountWei || depositAction.isPending} onClick={() => void depositAction.write({ contract: dao, fn: depositFn, args: [amountWei] })}>Deposit</button>
+                    <button
+                      className="btn btn-ghost btn-sm"
+                      disabled={!approved || !address || depositAction.isPending}
+                      onClick={() => void depositAction.write({ contract: dao, fn: depositFn, args: [amountWei], value: 0n })}
+                    >
+                      {depositAction.isPending ? "Depositing…" : "Deposit"}
+                    </button>
                   </div>
+                  {address && amountWei > 0n && (
+                    <button
+                      className="btn btn-ghost btn-sm mt-2"
+                      disabled={approved || approveAction.isPending}
+                      onClick={() =>
+                        void approveAction.write({
+                          contract: "obs",
+                          fn: "approve",
+                          to: depositToken.address,
+                          data: encodeFunctionData({
+                            abi: erc20Abi,
+                            functionName: "approve",
+                            args: [CONTRACTS[dao].address, amountWei],
+                          }),
+                        })
+                      }
+                    >
+                      {approveAction.isPending ? "Approving…" : approved ? `✓ ${depositToken.symbol} approved` : `Approve ${depositToken.symbol}`}
+                    </button>
+                  )}
+                  <ActionBanner {...approveAction} onReset={approveAction.reset} successText={`${depositToken.symbol} allowance updated`} />
                   <ActionBanner {...depositAction} onReset={depositAction.reset} successText="Deposit submitted" />
                 </div>
               )}
@@ -1520,12 +1784,11 @@ function ActionPanel({ dao }: { dao: ContractKey }) {
             <div className="mt-3 rounded-xl border border-ink-800 bg-ink-900/50 p-3">
               <div className="flex items-center gap-2">
                 <div className="flex-1"><div className="text-sm font-semibold">Lifecycle action</div><div className="mono mt-1 text-xs text-ink-400">{finalizer}(proposalId)</div></div>
-                <button className="btn btn-ghost btn-sm" disabled={finalizeAction.isPending} onClick={() => void finalizeAction.write({ contract: dao, fn: finalizer, args: [BigInt(proposalId || "0")] })}>Run</button>
+                <button className="btn btn-ghost btn-sm" disabled={!address || finalizeAction.isPending} onClick={() => void finalizeAction.write({ contract: dao, fn: finalizer, args: [BigInt(proposalId || "0")], value: 0n })}>Run</button>
               </div>
               <ActionBanner {...finalizeAction} onReset={finalizeAction.reset} successText="Lifecycle action submitted" />
             </div>
           )}
-          {dao !== "dac" && <DacLpRail />}
         </Card>
       </div>
       <DaoOps dao={dao} />
@@ -1602,8 +1865,12 @@ export function DaoConsole({ dao }: { dao: ContractKey }) {
             </>
           ) : (
             <>
-              <p className="text-sm leading-6 text-ink-300">Voting power, membership and proposal windows are read from this DAO&apos;s own storage. If a method is bytecode-only, its selector remains available in the contract console.</p>
-              <DacLpRail />
+              <p className="text-sm leading-6 text-ink-300">
+                {dao === "bee"
+                  ? "Bee reads its own expiring monthly LP ledger for voting power; DAC LP is the open 100 LP/month rail across the DAO suite. The two ledgers are separate on-chain."
+                  : "Voting power, membership and proposal windows are read from this DAO's own storage. If a method is bytecode-only, its selector remains available in the contract console."}
+              </p>
+              <DacLpRail showBeeContext={dao === "bee"} />
             </>
           )}
         </Card>
