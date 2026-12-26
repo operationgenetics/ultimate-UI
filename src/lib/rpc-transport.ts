@@ -146,8 +146,13 @@ function watchChainChanges(provider: InjectedProvider) {
  */
 const lazyInjectedProvider = {
   async request(args: { method: string; params?: unknown }) {
-    // Short wait: a read should not hang forever on browsers with no wallet.
-    const provider = await waitForInjectedProvider(2_000);
+    // When CSP is not known-blocked, only use an already-present provider;
+    // waiting 2s when there is no wallet would stall every read on normal
+    // (non-CSP) RPC failures. When CSP IS blocked, the injected provider is
+    // the only path, so wait briefly for late injection.
+    const provider = externalConnectBlocked
+      ? await waitForInjectedProvider(2_000)
+      : getInjectedProvider();
     if (!provider) {
       throw new Error("External RPC blocked by CSP and no injected wallet provider found.");
     }
