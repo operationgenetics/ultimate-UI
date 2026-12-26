@@ -980,13 +980,29 @@ export default function PosPage() {
 
       <div className="mt-5 grid gap-5 lg:grid-cols-2">
         <Storefront />
-        <TerminalCard />
-        <MerchantStation />
-        <ConsentPanel />
-        <ReplayInspector />
-        <MerchantOpsPanel />
-        <AdminPanel owner={owner} />
+        <Card>
+          <SectionTitle right={<span className="chip chip-emerald">simple checkout</span>}>Customer checkout</SectionTitle>
+          <p className="text-sm leading-6 text-ink-400 mb-3">Owner connects wallet. Customer scans the QR or taps Pay OBS — funds go directly to the owner wallet on Arbitrum One.</p>
+          <div className="rounded-xl border border-ink-800 bg-ink-900/50 p-3 text-sm text-ink-300 space-y-2">
+            <div><span className="text-ink-500">Owner wallet: </span><span className="mono text-xs">{owner || "Connect wallet"}</span></div>
+            <div><span className="text-ink-500">Payment: </span>OBS (ERC20) direct transfer</div>
+            <div><span className="text-ink-500">QR: </span>shown in the order panel when total &gt; 0</div>
+          </div>
+        </Card>
       </div>
+
+      <details className="mt-5 rounded-2xl border border-ink-800 bg-ink-900/30 p-4">
+        <summary className="cursor-pointer text-sm font-semibold text-ink-100">Advanced POS (on-chain PQC consent / merchant / admin)</summary>
+        <p className="mt-2 text-xs text-ink-400">For on-chain POS contract operations (merchant registration, PQC consent proof checkout, replay protection, admin). Most shops only need the QR + Pay OBS checkout above.</p>
+        <div className="mt-4 grid gap-5 lg:grid-cols-2">
+          <TerminalCard />
+          <MerchantStation />
+          <ConsentPanel />
+          <ReplayInspector />
+          <MerchantOpsPanel />
+          <AdminPanel owner={owner} />
+        </div>
+      </details>
     </div>
   );
 }
