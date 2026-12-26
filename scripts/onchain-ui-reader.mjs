@@ -30,6 +30,7 @@ const registry = getAddress(REGISTRY_ADDRESS);
 const client = createPublicClient({ transport: viemHttp(RPC_URL), chain: arbitrum });
 const abi = [
   {type:'function',name:'latestVersion',stateMutability:'view',inputs:[],outputs:[{type:'uint256'}]},
+  {type:'function',name:'currentVersion',stateMutability:'view',inputs:[],outputs:[{type:'uint256'}]},
   {type:'function',name:'getPaths',stateMutability:'view',inputs:[{name:'version',type:'uint256'}],outputs:[{type:'string[]'}]},
   {type:'function',name:'getAsset',stateMutability:'view',inputs:[{name:'version',type:'uint256'},{name:'path',type:'string'}],outputs:[{name:'contentType',type:'string'},{name:'totalSize',type:'uint256'},{name:'contentHash',type:'bytes32'},{name:'chunks',type:'address[]'},{name:'exists',type:'bool'}]},
 ];
@@ -39,9 +40,14 @@ let version;
 let paths = [];
 
 async function init() {
-  version = VERSION_ARG === 'latest'
-    ? await client.readContract({ address: registry, abi, functionName: 'latestVersion' })
-    : BigInt(VERSION_ARG);
+  if (VERSION_ARG === 'latest' || VERSION_ARG === 'current') {
+    let v = 0n;
+    try { v = await client.readContract({ address: registry, abi, functionName: 'currentVersion' }); } catch {}
+    if (v === 0n) v = await client.readContract({ address: registry, abi, functionName: 'latestVersion' });
+    version = v;
+  } else {
+    version = BigInt(VERSION_ARG);
+  }
   paths = await client.readContract({ address: registry, abi, functionName: 'getPaths', args: [version] });
   console.log(`Registry ${registry} version ${version} assets ${paths.length}`);
 }

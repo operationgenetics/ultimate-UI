@@ -27,9 +27,11 @@ contract OnchainAssetRegistry {
     event OwnerTransferred(address indexed previousOwner, address indexed newOwner);
     event AssetPublished(uint256 indexed version, string indexed path, bytes32 contentHash, uint256 totalSize, uint256 chunkCount);
     event VersionFinalized(uint256 indexed version, string label, uint256 assetCount);
+    event CurrentVersionSet(uint256 indexed version);
 
     address public owner;
-    uint256 public latestVersion;
+    uint256 public latestVersion;   // highest published version id (append-only)
+    uint256 public currentVersion;  // entry-point version served by readers (can be set to any existing finalized version)
     mapping(uint256 => VersionMeta) public versions;
     // version => path => asset
     mapping(uint256 => mapping(string => AssetRecord)) private _assets;
@@ -160,7 +162,15 @@ contract OnchainAssetRegistry {
     function finalizeVersion(uint256 version) external onlyOwner {
         VersionMeta storage v = versions[version];
         if (!v.exists) revert VersionNotFound();
+        if (currentVersion == 0) currentVersion = version; // first finalized becomes current by default
         emit VersionFinalized(version, v.label, v.assetCount);
+    }
+
+    /// @notice Sets the current version served by readers. Does not modify any published asset data.
+    function setCurrentVersion(uint256 version) external onlyOwner {
+        if (!versions[version].exists) revert VersionNotFound();
+        currentVersion = version;
+        emit CurrentVersionSet(version);
     }
 
     function getVersion(uint256 version) external view returns (VersionMeta memory) {
