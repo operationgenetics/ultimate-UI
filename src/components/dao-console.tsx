@@ -105,13 +105,48 @@ function readConfig(key: ContractKey, address?: string) {
       { fn: "totalDaiRaised" },
       { fn: "proposalPassed", args: [0n] },
     ],
-    art: [],
-    water: [],
-    ecobrick: [],
-    hemp: [],
-    leyline: [],
-    mexico: [],
-    vault: [],
+    art: [
+      { fn: "proposalCount" },
+      { fn: "memberCount" },
+      { fn: "getCurrentMonth" },
+      { fn: "totalDaiRaised" },
+    ],
+    water: [
+      { fn: "proposalCount" },
+      { fn: "memberCount" },
+      { fn: "getCurrentMonth" },
+      { fn: "totalDaiRaised" },
+    ],
+    ecobrick: [
+      { fn: "proposalCount" },
+      { fn: "memberCount" },
+      { fn: "getCurrentMonth" },
+      { fn: "totalDaiRaised" },
+    ],
+    hemp: [
+      { fn: "proposalCount" },
+      { fn: "memberCount" },
+      { fn: "getCurrentMonth" },
+      { fn: "totalDaiRaised" },
+    ],
+    leyline: [
+      { fn: "proposalCount" },
+      { fn: "memberCount" },
+      { fn: "getCurrentMonth" },
+      { fn: "totalDaiRaised" },
+    ],
+    mexico: [
+      { fn: "proposalCount" },
+      { fn: "memberCount" },
+      { fn: "getCurrentMonth" },
+      { fn: "totalDaiRaised" },
+    ],
+    vault: [
+      { fn: "proposalCount" },
+      { fn: "memberCount" },
+      { fn: "getCurrentMonth" },
+      { fn: "totalDaiRaised" },
+    ],
     obs: [],
     wots: [],
     loan: [],
@@ -262,7 +297,13 @@ function Proposals({ dao }: { dao: ContractKey }) {
   // proposal id, so voting never needs a separate id round-trip.
   const [voteFor, setVoteFor] = useState<string | null>(null);
   const [support, setSupport] = useState(true);
-  const voteAvailable = !!VOTE_SPEC[dao] && hasFn(dao, VOTE_SPEC[dao]!.fn);
+  const voteSpec = (() => {
+    const s = VOTE_SPEC[dao];
+    if (s && hasFn(dao, s.fn)) return s;
+    const fn = (["vote", "castVote"] as const).find((n) => hasFn(dao, n));
+    return fn ? { fn, boolDirection: true } : undefined;
+  })();
+  const voteAvailable = !!voteSpec;
   const { data, isLoading, error } = useQuery({
     queryKey: ["proposals", dao],
     queryFn: async () => {
@@ -353,6 +394,13 @@ const VOTE_SPEC: Partial<Record<ContractKey, { fn: string; weightFn?: string; bo
   corral: { fn: "Unresolved_d46a5d7e", weightFn: "votingPower" },
   dac: { fn: "Unresolved_d46a5d7e", weightFn: "lpBalances" },
   ant: { fn: "Unresolved_8e3abd59" },
+  art: { fn: "vote", boolDirection: true },
+  water: { fn: "vote", boolDirection: true },
+  ecobrick: { fn: "vote", boolDirection: true },
+  hemp: { fn: "vote", boolDirection: true },
+  leyline: { fn: "vote", boolDirection: true },
+  mexico: { fn: "vote", boolDirection: true },
+  vault: { fn: "vote", boolDirection: true },
 };
 
 /**
@@ -439,7 +487,12 @@ function VoteBox({
   setSupport: (v: boolean) => void;
 }) {
   const { address } = useAccount();
-  const spec = VOTE_SPEC[dao];
+  const spec = (() => {
+    const s = VOTE_SPEC[dao];
+    if (s && hasFn(dao, s.fn)) return s;
+    const fn = (["vote", "castVote"] as const).find((n) => hasFn(dao, n));
+    return fn ? { fn, boolDirection: true } : undefined;
+  })();
   const action = useAction();
   const [weight, setWeight] = useState("");
   const who = address ?? DUMMY;
@@ -508,7 +561,7 @@ function VoteBox({
     votedFn ? [BigInt(proposalId || "0"), who] : [],
     { enabled: !!votedFn && !!address },
   );
-  if (!spec || !hasFn(dao, spec.fn)) return null;
+  if (!spec) return null;
 
   const dacMember = memberState(dacMemberData);
   const dacLastClaim = typeof dacLastClaimData === "bigint" ? dacLastClaimData : undefined;
@@ -848,7 +901,13 @@ function parseProposeArg(spec: ProposeArgSpec, v: string): unknown {
 }
 
 function ProposeCard({ dao }: { dao: ContractKey }) {
-  const spec = PROPOSE_SPEC[dao];
+  const spec = PROPOSE_SPEC[dao] ?? (() => {
+    const candidates = ["createProposal", "propose", "submitProposal"] as const;
+    const fnName = candidates.find((n) => hasFn(dao, n));
+    return fnName
+      ? { fn: fnName, note: "Member-gated proposal creation (detected from ABI). Write a description and sign; the on-chain simulation will show the real revert reason if any rule is not met." }
+      : undefined;
+  })();
   const abi = getContractAbi(dao).abi;
   const fn = spec ? abi.find((i) => i.type === "function" && i.name === spec.fn) : undefined;
   const sig =
@@ -929,9 +988,14 @@ function ProposeCard({ dao }: { dao: ContractKey }) {
         const membersResult = memReads.data?.[memberFn ?? ""];
         member = typeof membersResult === "bigint" ? membersResult > 0n : !!membersResult;
         memberReason = member ? "Membership confirmed." : "You are not a member of this DAO.";
-      } else {
+      } else if (memberFn) {
         member = memReads.data?.[memberFn ?? ""] === true;
         memberReason = member ? "Membership confirmed." : "You are not a member of this DAO.";
+      } else {
+        // No membership getter in ABI (common for newly wired DAOs) — don't block;
+        // the on-chain simulation/wallet will enforce the real rule.
+        member = true;
+        memberReason = "Membership not readable from ABI — you can still try; the transaction will simulate before signing.";
       }
     }
   }
@@ -1458,7 +1522,8 @@ function JoinCard({ dao }: { dao: ContractKey }) {
   const joinAction = useAction();
   const antJoinAction = useAction();
   const [antAmount, setAntAmount] = useState("");
-  const joinAvailable = hasFn(dao, "joinDAO");
+  const joinFn = (["joinDAO", "joinDao", "registerMember", "join"] as const).find((fn) => hasFn(dao, fn));
+  const joinAvailable = !!joinFn;
   const { address } = useAccount();
   const abiFns = getContractAbi(dao).abi.filter((i) => i.type === "function").map((i) => i.name);
   const memberFn = abiFns.includes("isMember")
@@ -1612,7 +1677,7 @@ function JoinCard({ dao }: { dao: ContractKey }) {
             <div className="mt-1.5 max-w-2xl space-y-2">
               <p className="text-sm leading-6 text-ink-300">
                 {joinAvailable
-                  ? "Normal join: press the button to call joinDAO() on-chain and register your wallet as a member. Joining unlocks the proposal form, treasury deposits and monthly votes below."
+                  ? `Normal join: press the button to call ${joinFn}() on-chain and register your wallet as a member. Joining unlocks the proposal form, treasury deposits and monthly votes below.`
                   : JOIN_NOTES[dao] ?? "No membership entry point in the recovered ABI."}
           </p>
               {address ? <p className="text-xs text-ink-500">Connected wallet: <span className="mono text-ink-300">{address.slice(0,6)}…{address.slice(-4)}</span>{isMember ? " — membership detected on-chain." : memberFn ? " — checking on-chain membership automatically." : ""}</p> : <p className="text-xs text-amber-200/90">Connect your wallet to auto-detect membership on-chain.</p>}
@@ -1635,7 +1700,7 @@ function JoinCard({ dao }: { dao: ContractKey }) {
             className="btn btn-primary min-h-12 min-w-56 px-7"
             disabled={!joinAvailable || isMember || busy}
             aria-busy={busy}
-            onClick={() => void joinAction.write({ contract: dao, fn: "joinDAO" })}
+            onClick={() => joinFn && void joinAction.write({ contract: dao, fn: joinFn })}
           >
             {joinAction.isPending
               ? "Joining…"
@@ -1667,7 +1732,16 @@ function ActionPanel({ dao }: { dao: ContractKey }) {
   const depositAction = useAction();
   const approveAction = useAction();
   const finalizeAction = useAction();
-  const voteAvailable = !!VOTE_SPEC[dao] && hasFn(dao, VOTE_SPEC[dao]!.fn);
+  const claimAction = useAction();
+  const [claimAmount, setClaimAmount] = useState("0");
+  const claimFn = (["claimMonthlyLP", "claimMonthlyLpTokens"] as const).find((n) => hasFn(dao, n));
+  const voteSpec = (() => {
+    const s = VOTE_SPEC[dao];
+    if (s && hasFn(dao, s.fn)) return s;
+    const fn = (["vote", "castVote"] as const).find((n) => hasFn(dao, n));
+    return fn ? { fn, boolDirection: true } : undefined;
+  })();
+  const voteAvailable = !!voteSpec;
 
   const depositFn =
     dao === "bee" ? "depositToVault" :
@@ -1772,6 +1846,31 @@ function ActionPanel({ dao }: { dao: ContractKey }) {
 
         <Card>
           <SectionTitle>Vote / finalize</SectionTitle>
+          {claimFn && (
+            <div className="mb-3 rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <div className="text-sm font-semibold">Claim monthly LP</div>
+                  <div className="mono mt-1 text-xs text-ink-400">{claimFn}({claimFn === "claimMonthlyLpTokens" ? "uint256 amount" : ""})</div>
+                  <p className="mt-1 text-xs text-ink-500">Claim your monthly LP allocation for this DAO (no admin action).</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  {claimFn === "claimMonthlyLpTokens" && (
+                    <input className="input w-28" value={claimAmount} onChange={(e) => setClaimAmount(e.target.value.replace(/\D/g, ""))} placeholder="amount" inputMode="numeric" aria-label="Claim amount" />
+                  )}
+                  <button
+                    className="btn btn-primary btn-sm"
+                    disabled={!address || claimAction.isPending}
+                    aria-busy={claimAction.isPending}
+                    onClick={() => void claimAction.write({ contract: dao, fn: claimFn, args: claimFn === "claimMonthlyLpTokens" ? [BigInt(claimAmount || "0")] : [] })}
+                  >
+                    {claimAction.isPending ? "Claiming…" : "Claim Monthly LP"}
+                  </button>
+                </div>
+              </div>
+              <ActionBanner {...claimAction} onReset={claimAction.reset} successText="Monthly LP claimed" />
+            </div>
+          )}
           {voteAvailable ? (
             <VoteBox dao={dao} proposalId={proposalId} setProposalId={setProposalId} support={support} setSupport={setSupport} />
           ) : (

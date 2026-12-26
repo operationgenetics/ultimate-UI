@@ -13,6 +13,13 @@ const THEMES: Record<string, string> = {
   dac: "from-fuchsia-400/20 to-violet-500/5",
   forest: "from-green-400/20 to-emerald-500/5",
   ant: "from-cyan-400/20 to-sky-500/5",
+  art: "from-rose-400/20 to-orange-500/5",
+  water: "from-sky-400/20 to-blue-500/5",
+  ecobrick: "from-amber-400/20 to-orange-500/5",
+  hemp: "from-lime-400/20 to-emerald-500/5",
+  leyline: "from-violet-400/20 to-indigo-500/5",
+  mexico: "from-red-400/20 to-emerald-500/5",
+  vault: "from-slate-300/20 to-emerald-500/5",
 };
 
 export default function DaosPage() {
@@ -20,8 +27,8 @@ export default function DaosPage() {
     <div>
       <PageHeader
         title="DAO operating room"
-        subtitle="Seven live treasuries, each with its own membership, vault, proposal lifecycle and voting rules. Read state without a wallet; sign writes from the DAO console."
-        right={<span className="chip chip-violet">LP rail · DAC DAO</span>}
+        subtitle="Thirteen live treasuries, each with its own membership, vault, proposal lifecycle and voting rules. Read state without a wallet; sign writes from the DAO console."
+        right={<span className="chip chip-violet">13 DAOs · LP rail</span>}
       />
 
       <div className="mb-5 grid gap-4 overflow-hidden rounded-2xl border border-fuchsia-500/20 bg-gradient-to-br from-fuchsia-500/10 via-ink-900/80 to-violet-500/10 p-5 sm:grid-cols-[1fr_auto] sm:items-center sm:p-7">

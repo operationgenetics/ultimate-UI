@@ -56,11 +56,7 @@ function NetworkBanner() {
   if (isConnected) return null;
   return (
     <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
-      <span>
-        {isConnected
-          ? "Your wallet is on another network. Switch to Arbitrum One to write transactions."
-          : "Connect a wallet to trade OBS, join a DAO, vote, lend or operate the POS terminal."}
-      </span>
+      <span>Connect a wallet to trade OBS, join a DAO, vote, lend or operate the POS terminal.</span>
       <span className="chip chip-warn">Target chain · 42161</span>
     </div>
   );
@@ -173,7 +169,9 @@ function DaoPulse() {
                 ? [{ fn: "proposalCount" }, { fn: "getCurrentMonthId" }]
                 : dao.key === "ant"
                   ? [{ fn: "proposalCount" }, { fn: "currentEpoch" }, { fn: "totalDaiRaised" }]
-                  : [{ fn: "proposalCount" }, { fn: "memberCount" }];
+                  : dao.key === "art" || dao.key === "water" || dao.key === "ecobrick" || dao.key === "hemp" || dao.key === "leyline" || dao.key === "mexico" || dao.key === "vault"
+                    ? [{ fn: "proposalCount" }, { fn: "memberCount" }, { fn: "getCurrentMonth" }]
+                    : [{ fn: "proposalCount" }, { fn: "memberCount" }];
     return { dao, calls };
   });
 
@@ -244,9 +242,9 @@ function DaoPulseCard({
 function ArchitectureCard() {
   return (
     <Card className="overflow-hidden">
-      <SectionTitle>One interface, eleven contracts</SectionTitle>
+      <SectionTitle>One interface, every live contract</SectionTitle>
       <p className="text-sm leading-6 text-ink-300">
-        OBSCURA keeps every read and write pointed at the live Arbitrum deployments.
+        OBSCURA keeps every read and write pointed at the live Arbitrum deployments — core contracts plus 13 community DAOs.
         No mock balances, no hidden backend signer: your wallet signs every state change.
       </p>
       <div className="mt-5 space-y-3">
