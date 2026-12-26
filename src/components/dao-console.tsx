@@ -355,7 +355,7 @@ function Proposals({ dao }: { dao: ContractKey }) {
       const { RPC_URL } = await import("@/lib/contracts");
       const client = createPublicClient({ chain: arbitrum, transport: http(RPC_URL) });
       const addr = CONTRACTS[dao].address as `0x${string}`;
-      const abi = CONTRACTS[dao].abi as any;
+      const abi = (CONTRACTS[dao] as any).abi as any;
       const countFn = ["proposalCount","getProposalCount"].find((n) => (abi as any[]).some((f:any)=>f?.type==="function" && f?.name===n));
       if (!countFn) return { items: [] as Array<Record<string, unknown>>, total: 0 };
       const total = Number(await client.readContract({ address: addr, abi, functionName: countFn as any }) as bigint);
@@ -770,7 +770,7 @@ function VoteBox({
                       : "Not a member"
               }
             />
-            <Row k="Your LP balance" v={address ? fmt(power, (dao==='forest'||dao==='ant')?0:18, 4) : "Connect a wallet"} />
+            <Row k="Your LP balance" v={address ? fmt(power, ((dao as string)==='forest'||(dao as string)==='ant')?0:18, 4) : "Connect a wallet"} />
             <Row
               k="Current epoch / last claim"
               v={
@@ -792,7 +792,7 @@ function VoteBox({
                   ? "Join DAC DAO first — voting requires membership and an LP claim in the current epoch."
                   : dacLastClaim !== undefined && dacEpoch !== undefined && dacLastClaim < dacEpoch
                     ? `Your LP was last claimed in epoch ${dacLastClaim.toString()}; claim epoch ${dacEpoch.toString()} on the LP dashboard to activate voting weight.`
-                    : `Current epoch ${dacEpoch?.toString() ?? "—"} is claimed; up to ${fmt(power, (dao==='forest'||dao==='ant')?0:18, 4)} LP is spendable.`}
+                    : `Current epoch ${dacEpoch?.toString() ?? "—"} is claimed; up to ${fmt(power, ((dao as string)==='forest'||(dao as string)==='ant')?0:18, 4)} LP is spendable.`}
             </p>
           )}
         </>
@@ -1100,8 +1100,8 @@ function ProposeCard({ dao }: { dao: ContractKey }) {
       const threshold = beeReads.data?.PROPOSAL_THRESHOLD;
       member = typeof power === "bigint" && typeof threshold === "bigint" && power >= threshold;
       memberReason = member
-        ? `Bee LP voting power (${fmt(power, (dao==='forest'||dao==='ant')?0:18, 4)}) meets the proposal threshold (${fmt(threshold, (dao==='forest'||dao==='ant')?0:18, 4)}).`
-        : `Bee voting power is ${typeof power === "bigint" ? fmt(power, (dao==='forest'||dao==='ant')?0:18, 4) : "—"} / ≥${typeof threshold === "bigint" ? fmt(threshold, (dao==='forest'||dao==='ant')?0:18, 4) : "50"} LP. Claim monthly LP yourself (max 100 LP/epoch, expires each 30-day epoch; no admin issuance). joinDAO() grants membership only.`;
+        ? `Bee LP voting power (${fmt(power, ((dao as string)==='forest'||(dao as string)==='ant')?0:18, 4)}) meets the proposal threshold (${fmt(threshold, ((dao as string)==='forest'||(dao as string)==='ant')?0:18, 4)}).`
+        : `Bee voting power is ${typeof power === "bigint" ? fmt(power, ((dao as string)==='forest'||(dao as string)==='ant')?0:18, 4) : "—"} / ≥${typeof threshold === "bigint" ? fmt(threshold, ((dao as string)==='forest'||(dao as string)==='ant')?0:18, 4) : "50"} LP. Claim monthly LP yourself (max 100 LP/epoch, expires each 30-day epoch; no admin issuance). joinDAO() grants membership only.`;
     } else if (dao === "dac") {
       member = memReads.data?.isMember === true && vaultRead.data?.isVaultUnlocked === true;
       memberReason = member
@@ -1870,6 +1870,12 @@ function ActionPanel({ dao }: { dao: ContractKey }) {
   const claimAction = useAction();
   const [claimAmount, setClaimAmount] = useState("100");
   const claimFn = (["claimMonthlyLP", "claimMonthlyLpTokens"] as const).find((n) => hasFn(dao, n));
+  const powerRead = useRead<bigint>(
+    dao, "getVotingPower",
+    [address ?? DUMMY],
+    { enabled: !!address && dao === "bee" },
+  );
+  const power = powerRead.data;
   const voteSpec = (() => {
     const s = VOTE_SPEC[dao];
     if (s && hasFn(dao, s.fn)) return s;

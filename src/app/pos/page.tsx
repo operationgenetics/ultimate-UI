@@ -996,7 +996,7 @@ export default function PosPage() {
 
       <StatGrid>
         <Stat label="Terminal" value={data?.paused === undefined ? "Unknown" : data?.paused ? "Paused" : "Online"} sub="POS contract status" tone={data?.paused === undefined ? undefined : data?.paused ? "warn" : "ok"} />
-        <Stat label="Accepts" value="OBS" sub="on Arbitrum One" tone="emerald" />
+        <Stat label="Accepts" value="OBS" sub="on Arbitrum One" tone="ok" />
         <Stat label="Security" value="PQC + ECDSA" sub="WOTS+ consent proofs" tone="violet" />
         <Stat label="Fees" value="On-chain" sub="no card processor" />
       </StatGrid>
