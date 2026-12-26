@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useHydratedAccount as useAccount } from "@/lib/use-hydrated-account";
 import { useWriteContract } from "wagmi";
+import QRCode from "qrcode";
 import { encodeAbiParameters, isAddress, parseUnits, type Hex } from "viem";
 import {
   ActionBanner,
@@ -573,6 +574,7 @@ function Storefront() {
   const [catalogContract, setCatalogContract] = useState("");
   const [chainStatus, setChainStatus] = useState("");
   const [receiveTo, setReceiveTo] = useState("");
+  const [qrDataUrl, setQrDataUrl] = useState("");
 
   useEffect(() => {
     try {
@@ -618,6 +620,19 @@ function Storefront() {
 
   const summary = Object.entries(cart).map(([id,qty]) => { const p = products.find(x=>x.id===id); return p ? `${qty}x ${p.name}` : null; }).filter(Boolean).join(", ");
   const copyTotal = async () => { try { await navigator.clipboard.writeText(total.toFixed(2)); setCopied(true); setTimeout(()=>setCopied(false), 1500);} catch {} };
+
+  useEffect(() => {
+    const make = async () => {
+      try {
+        if (!/^0x[0-9a-fA-F]{40}$/.test(receiveTo) || total <= 0) { setQrDataUrl(""); return; }
+        const amountWei = (BigInt(Math.round(total * 1000000)) * 10n**12n).toString();
+        const payUrl = `ethereum:0x57f77AeD5605Be539C055A56fB267D38d794Ec4A@42161/transfer?address=${receiveTo}&uint256=${amountWei}`;
+        const url = await QRCode.toDataURL(payUrl, { width: 220, margin: 1, color: { dark: "#111827", light: "#ffffff" } });
+        setQrDataUrl(url);
+      } catch { setQrDataUrl(""); }
+    };
+    void make();
+  }, [receiveTo, total]);
 
   const { writeContractAsync } = useWriteContract();
   const saveOnChain = async () => {
@@ -887,21 +902,17 @@ function Storefront() {
                 <input className="input mono" value={receiveTo} onChange={(e)=>setReceiveTo(e.target.value.trim())} placeholder={address || "0x... owner wallet"} />
               </Field>
               <p className={`text-xs mt-1 ${sub}`}>Defaults to connected wallet. Funds go to this address.</p>
-              {/^0x[0-9a-fA-F]{40}$/.test(receiveTo) && total > 0 && (() => {
-                const amountWei = (BigInt(Math.round(total * 1000000)) * 10n**12n).toString();
-                const payUrl = `ethereum:0x57f77AeD5605Be539C055A56fB267D38d794Ec4A@42161/transfer?address=${receiveTo}&uint256=${amountWei}`;
-                return (
+              {/^0x[0-9a-fA-F]{40}$/.test(receiveTo) && total > 0 && (
                 <div className="flex flex-col items-center gap-2 py-3">
-                  <img
-                    src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(payUrl)}`}
-                    alt="OBS payment QR"
-                    className="rounded-xl bg-white p-2"
-                    width={200}
-                    height={200}
-                  />
+                  {qrDataUrl ? (
+                    <img src={qrDataUrl} alt="OBS payment QR" className="rounded-xl bg-white p-2" width={220} height={220} />
+                  ) : (
+                    <div className="h-[220px] w-[220px] rounded-xl bg-ink-950/40 animate-pulse" />
+                  )}
                   <div className={`text-xs text-center ${sub}`}>Scan to pay <span className="font-semibold" style={{color:accent}}>{total.toFixed(2)} OBS</span><br/><span className="mono">{shortAddr(receiveTo,6)}</span></div>
+                  <div className={`text-[11px] text-center ${sub}`}>Arbitrum One · OBS token transfer</div>
                 </div>
-              ); })()}
+              )}
               <button
                 className="btn btn-primary w-full mt-2"
                 style={{background: accent, color:"#04120c"}}
