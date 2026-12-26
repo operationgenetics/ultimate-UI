@@ -97,7 +97,7 @@ function readConfig(key: ContractKey, address?: string) {
       { fn: "proposalCount" },
       { fn: "getCurrentMonthId" },
       { fn: "isMember", args: [who] },
-      { fn: "getVotingWeight", args: [who, 0n] },
+      { fn: "getVotingWeight", args: [who] },
     ],
     ant: [
       { fn: "proposalCount" },
@@ -295,7 +295,7 @@ function memberState(v: unknown): boolean | undefined {
 }
 
 /** Reads whose label says "your" must never show the placeholder wallet's data. */
-const WALLET_SCOPED_READ = /power|lpBalances|lastClaimEpoch|members|isMember|hasStaked|stakedOn|monthlyClaimed|approvedMembers/i;
+const WALLET_SCOPED_READ = /power|weight|lpBalance|lpBalances|getEffectiveLPBalance|lastClaimEpoch|members|isMember|hasStaked|stakedOn|monthlyClaimed|approvedMembers/i;
 
 function DaoStats({ dao }: { dao: ContractKey }) {
   const { address } = useAccount();
