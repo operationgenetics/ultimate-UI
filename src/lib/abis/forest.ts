@@ -594,6 +594,23 @@ export const forestAbi = [
   },
   {
     "type": "function",
+    "name": "getVotingWeight",
+    "inputs": [
+      {
+        "name": "member",
+        "type": "address"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "isMember",
     "inputs": [
       {

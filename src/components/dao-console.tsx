@@ -457,7 +457,7 @@ const VOTE_POWER: Partial<Record<ContractKey, { fn: string; args?: (who: `0x${st
   corral: { fn: "votingPower" },
   iskon: { fn: "getVotingWeight" },
   dac: { fn: "lpBalances" },
-  forest: { fn: "getVotingWeight", args: (who) => [who, 0n] },
+  forest: { fn: "getVotingWeight", args: (who) => [who] },
   ant: { fn: "getVotingWeight" },
   grow: { fn: "getEffectiveLPBalance" },
   art: { fn: "getVotingPower" },
