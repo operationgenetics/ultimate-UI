@@ -1,4 +1,4 @@
-/* HempOffGridDAO - real deployed ABI (Arbitrum One 0x8ae5a26ad0f2c99a29da5345dfe046b3949f272f) */
+/* HempOffGridDAO - real deployed ABI (Arbitrum One 0x198383cda8aa91cf6d2b3afeda4728517d4e8bb5; supersedes 0x8ae5a26ad0f2c99a29da5345dfe046b3949f272f) */
 export const hempAbi = [
   // Membership (no public self-join; members admitted by registry admin)
   { type: "function", name: "claimMonthlyLP", stateMutability: "nonpayable", inputs: [], outputs: [] },

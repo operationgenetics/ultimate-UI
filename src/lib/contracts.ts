@@ -209,7 +209,7 @@ const CONTRACTS_BASE: Record<ContractKey, ContractMeta> = {
     key: "ant",
     name: "Obscura Antarctica DAO",
     short: "ANT",
-    address: "0xdd8e1a9bb10b8c73e74f8ef9554f423bcc84e539",
+    address: "0x219019680321b9a2ecaa4fcfc28aeb3908ca46b2",
     role: "Epoch research DAO",
     blurb:
       "DAI-funded research epochs: contribute DAI, propose projects per epoch, execute or cancel once the epoch decides.",
@@ -253,7 +253,7 @@ const CONTRACTS_BASE: Record<ContractKey, ContractMeta> = {
     key: "hemp",
     name: "Hemp Off-Grid DAO",
     short: "HEMP",
-    address: "0x8ae5a26ad0f2c99a29da5345dfe046b3949f272f",
+    address: "0x198383cda8aa91cf6d2b3afeda4728517d4e8bb5",
     role: "Off-grid hemp DAO",
     blurb:
       "Hemp off-grid DAO for community-governed hemp and off-grid infrastructure funding.",
