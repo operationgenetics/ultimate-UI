@@ -532,23 +532,183 @@ function ReplayInspector() {
   );
 }
 
+type Product = { id: string; name: string; price: string; emoji: string; };
+const DEFAULT_PRODUCTS: Product[] = [
+  { id: "p1", name: "Coffee", price: "2.50", emoji: "☕" },
+  { id: "p2", name: "Fresh Bread", price: "4.00", emoji: "🥖" },
+  { id: "p3", name: "House Special", price: "12.00", emoji: "🍽️" },
+  { id: "p4", name: "Handmade Good", price: "18.00", emoji: "🎁" },
+];
+
+function Storefront() {
+  const [name, setName] = useState("My OBS Shop");
+  const [products, setProducts] = useState<Product[]>(DEFAULT_PRODUCTS);
+  const [cart, setCart] = useState<Record<string, number>>({});
+  const [newName, setNewName] = useState("");
+  const [newPrice, setNewPrice] = useState("");
+  const [newEmoji, setNewEmoji] = useState("🛍️");
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem("obs-storefront");
+      if (raw) {
+        const p = JSON.parse(raw);
+        if (p?.name) setName(p.name);
+        if (Array.isArray(p?.products) && p.products.length) setProducts(p.products);
+      }
+    } catch {}
+  }, []);
+  useEffect(() => {
+    try { localStorage.setItem("obs-storefront", JSON.stringify({ name, products })); } catch {}
+  }, [name, products]);
+
+  const addToCart = (id: string) => setCart((c) => ({ ...c, [id]: (c[id] || 0) + 1 }));
+  const dec = (id: string) => setCart((c) => { const n = { ...c }; if ((n[id]||0) <= 1) delete n[id]; else n[id] = (n[id]||0)-1; return n; });
+  const clear = () => setCart({});
+  const total = products.reduce((sum, p) => sum + (Number(p.price || 0) * (cart[p.id] || 0)), 0);
+  const count = Object.values(cart).reduce((a,b)=>a+b,0);
+
+  const addProduct = () => {
+    if (!newName.trim() || !newPrice.trim()) return;
+    setProducts((ps) => [...ps, { id: `p${Date.now()}`, name: newName.trim(), price: newPrice.trim(), emoji: newEmoji || "🛍️" }]);
+    setNewName(""); setNewPrice(""); setNewEmoji("🛍️");
+  };
+  const removeProduct = (id: string) => { setProducts((ps)=>ps.filter(p=>p.id!==id)); setCart((c)=>{const n={...c}; delete n[id]; return n;}); };
+
+  const summary = Object.entries(cart).map(([id,qty]) => {
+    const p = products.find(x=>x.id===id); return p ? `${qty}x ${p.name}` : null;
+  }).filter(Boolean).join(", ");
+
+  const copyTotal = async () => {
+    try { await navigator.clipboard.writeText(total.toFixed(2)); setCopied(true); setTimeout(()=>setCopied(false), 1500);} catch {}
+  };
+
+  return (
+    <Card className="lg:col-span-2">
+      <SectionTitle right={<span className="chip chip-emerald">your store</span>}>Shop setup</SectionTitle>
+      <p className="mb-4 text-sm leading-6 text-ink-400">Set up your shop name and products, build an order, and charge in OBS. Product list is saved on this device.</p>
+      <div className="grid gap-5 lg:grid-cols-[1.1fr_0.9fr]">
+        <div>
+          <Field label="Shop name" hint="shown to you">
+            <input className="input" value={name} onChange={(e)=>setName(e.target.value)} placeholder="My OBS Shop" />
+          </Field>
+          <div className="mt-4">
+            <div className="label mb-2">Products</div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {products.map((p) => (
+                <div key={p.id} className="flex items-center justify-between gap-3 rounded-xl border border-ink-800 bg-ink-900/50 p-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-ink-950 text-xl">{p.emoji}</div>
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-medium text-ink-100">{p.name}</div>
+                      <div className="mono text-xs text-emerald-300">{p.price} OBS</div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button className="btn btn-ghost btn-sm" onClick={()=>addToCart(p.id)}>Add</button>
+                    <button className="text-xs text-ink-500 hover:text-red-300" onClick={()=>removeProduct(p.id)} aria-label={`Remove ${p.name}`}>✕</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="mt-4 rounded-xl border border-dashed border-ink-700 bg-ink-900/30 p-3">
+            <div className="label mb-2">Add a product</div>
+            <div className="grid gap-2 sm:grid-cols-[80px_1fr_140px_auto]">
+              <input className="input" value={newEmoji} onChange={(e)=>setNewEmoji(e.target.value)} placeholder="🛍️" aria-label="Emoji" />
+              <input className="input" value={newName} onChange={(e)=>setNewName(e.target.value)} placeholder="Product name" aria-label="Product name" />
+              <input className="input" value={newPrice} onChange={(e)=>setNewPrice(e.target.value.replace(/[^0-9.]/g,''))} placeholder="Price (OBS)" aria-label="Price in OBS" />
+              <button className="btn btn-primary btn-sm" onClick={addProduct}>Add product</button>
+            </div>
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-emerald-500/20 bg-gradient-to-b from-emerald-500/10 to-ink-900/40 p-4">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <div className="label">Current order</div>
+              <div className="mt-1 text-lg font-semibold text-ink-100">{name}</div>
+            </div>
+            <span className="chip chip-emerald">{count} item{count===1?"":"s"}</span>
+          </div>
+          <div className="mt-4 space-y-2">
+            {Object.keys(cart).length === 0 ? (
+              <div className="rounded-xl border border-ink-800 bg-ink-950/40 p-4 text-sm text-ink-400">Add products to build an order.</div>
+            ) : Object.entries(cart).map(([id, qty]) => {
+              const p = products.find(x=>x.id===id); if(!p) return null;
+              return (
+                <div key={id} className="flex items-center justify-between gap-3 rounded-xl border border-ink-800 bg-ink-950/40 p-3">
+                  <div className="text-sm text-ink-200">{p.emoji} {p.name} <span className="text-ink-500">× {qty}</span></div>
+                  <div className="flex items-center gap-2">
+                    <span className="mono text-xs text-emerald-300">{(Number(p.price||0)*qty).toFixed(2)} OBS</span>
+                    <button className="btn btn-ghost btn-xs" onClick={()=>dec(id)}>−</button>
+                    <button className="btn btn-ghost btn-xs" onClick={()=>addToCart(id)}>+</button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <div className="mt-4 border-t border-ink-800 pt-4">
+            <div className="flex items-end justify-between gap-3">
+              <div>
+                <div className="label">Total</div>
+                {summary && <div className="mt-1 text-xs text-ink-500">{summary}</div>}
+              </div>
+              <div className="text-right">
+                <div className="text-3xl font-semibold text-ink-50">{total.toFixed(2)} <span className="text-base text-emerald-300">OBS</span></div>
+              </div>
+            </div>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button className="btn btn-primary" onClick={copyTotal}>{copied ? "Copied!" : "Copy total (OBS)"}</button>
+              <button className="btn btn-ghost" onClick={clear}>Clear order</button>
+            </div>
+            <p className="mt-3 text-xs text-ink-500">Copy the total and paste it into the checkout amount below. Connect your wallet and use the on-chain POS tools to settle payments.</p>
+          </div>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
 export default function PosPage() {
   const { data } = useReadMany("pos", [{ fn: "owner" }, { fn: "paused" }, { fn: "isMerchantRegistered", args: [NO_WALLET] }]);
   const owner = asAddress(data?.owner);
   return (
     <div>
       <PageHeader
-        title={<span className="flex flex-wrap items-center gap-3"><TokenPair size={38} linked />Point of Sale</span>}
-        subtitle="Merchant registration and consent-proof settlement for OBS payments. The terminal contracts PQC verifier state into every protected checkout."
+        title={<span className="flex flex-wrap items-center gap-3"><TokenPair size={38} linked />OBS Point of Sale</span>}
+        subtitle="A simple shop counter for small businesses: list products, build an order, and accept OBS on Arbitrum One. On-chain merchant registration and PQC consent tools are below."
         right={<LinkPill href="/console?contract=pos">Raw POS console</LinkPill>}
       />
+
+      <div className="mb-5 grid gap-4 lg:grid-cols-3">
+        <div className="rounded-2xl border border-ink-800 bg-ink-900/60 p-4">
+          <div className="text-2xl">🛍️</div>
+          <div className="mt-2 text-sm font-semibold text-ink-100">1. Set up your shop</div>
+          <p className="mt-1 text-xs leading-5 text-ink-400">Add products and prices in OBS. Your catalog is saved locally on this device.</p>
+        </div>
+        <div className="rounded-2xl border border-ink-800 bg-ink-900/60 p-4">
+          <div className="text-2xl">🧾</div>
+          <div className="mt-2 text-sm font-semibold text-ink-100">2. Build an order</div>
+          <p className="mt-1 text-xs leading-5 text-ink-400">Tap products to add them, see the total instantly, and copy the OBS amount.</p>
+        </div>
+        <div className="rounded-2xl border border-ink-800 bg-ink-900/60 p-4">
+          <div className="text-2xl">🔐</div>
+          <div className="mt-2 text-sm font-semibold text-ink-100">3. Settle on-chain</div>
+          <p className="mt-1 text-xs leading-5 text-ink-400">Register your merchant and use the POS consent/checkout tools to record payment on Arbitrum.</p>
+        </div>
+      </div>
+
       <StatGrid>
         <Stat label="Terminal" value={data?.paused === undefined ? "Unknown" : data?.paused ? "Paused" : "Online"} sub="POS contract status" tone={data?.paused === undefined ? undefined : data?.paused ? "warn" : "ok"} />
-        <Stat label="Merchant entry" value="registerMerchant" sub="bytes32 PQC root" tone="violet" />
-        <Stat label="Consent" value="WOTS+ gated" sub="verifier checked per proof" tone="ok" />
-        <Stat label="Replay protection" value="3 rails" sub="leaves · nonces · proofs" />
+        <Stat label="Accepts" value="OBS" sub="on Arbitrum One" tone="emerald" />
+        <Stat label="Security" value="PQC + ECDSA" sub="WOTS+ consent proofs" tone="violet" />
+        <Stat label="Fees" value="On-chain" sub="no card processor" />
       </StatGrid>
+
       <div className="mt-5 grid gap-5 lg:grid-cols-2">
+        <Storefront />
         <TerminalCard />
         <MerchantStation />
         <ConsentPanel />
