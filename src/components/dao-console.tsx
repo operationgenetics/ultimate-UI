@@ -348,26 +348,58 @@ function Proposals({ dao }: { dao: ContractKey }) {
   })();
   const voteAvailable = !!voteSpec;
   const { data, isLoading, error } = useQuery({
-    queryKey: ["proposals", dao],
+    queryKey: ["proposals-rpc", dao],
     queryFn: async () => {
-      const r = await fetch(apiUrl(`/api/proposals?contract=${dao}&limit=200`));
-      if (!r.ok) throw new Error("Indexer unavailable");
-      return (await r.json()) as { items: Array<Record<string, unknown>>; total: number };
+      const { createPublicClient, http } = await import("viem");
+      const { arbitrum } = await import("viem/chains");
+      const { RPC_URL } = await import("@/lib/contracts");
+      const client = createPublicClient({ chain: arbitrum, transport: http(RPC_URL) });
+      const addr = CONTRACTS[dao].address as `0x${string}`;
+      const abi = CONTRACTS[dao].abi as any;
+      const countFn = ["proposalCount","getProposalCount"].find((n) => (abi as any[]).some((f:any)=>f?.type==="function" && f?.name===n));
+      if (!countFn) return { items: [] as Array<Record<string, unknown>>, total: 0 };
+      const total = Number(await client.readContract({ address: addr, abi, functionName: countFn as any }) as bigint);
+      const ids = Array.from({length: Math.min(total, 50)}, (_,i)=> total - i); // newest first
+      const getter = ["getProposal","proposals","getProposalDetails"].find((n) => (abi as any[]).some((f:any)=>f?.type==="function" && f?.name===n));
+      const items: Array<Record<string, unknown>> = [];
+      for (const id of ids) {
+        let raw: any = undefined;
+        if (getter) {
+          try { raw = await client.readContract({ address: addr, abi, functionName: getter as any, args: [BigInt(id)] }); } catch {}
+        }
+        // best-effort decode common shapes
+        const obj: any = Array.isArray(raw) ? {} : (raw ?? {});
+        const get = (k:string) => obj?.[k] ?? undefined;
+        const desc = get('description') ?? get('desc') ?? (Array.isArray(raw) ? raw.find((x:any)=>typeof x==="string" && x.length>3 && !x.startsWith("0x")) : undefined);
+        const forVotes = get('forVotes') ?? get('yesVotes') ?? get('votesFor') ?? get('forWeight');
+        const againstVotes = get('againstVotes') ?? get('noVotes') ?? get('votesAgainst') ?? get('againstWeight');
+        const executed = get('executed');
+        const passed = get('passed');
+        const status = executed === true ? 'executed' : passed === true ? 'passed' : passed === false && executed === false ? 'active' : 'on-chain';
+        items.push({
+          proposalId: id,
+          description: typeof desc === 'string' ? desc : "On-chain proposal",
+          status,
+          tally: {
+            for: typeof forVotes === 'bigint' ? Number(forVotes/10n**18n) : (typeof forVotes === 'number' ? forVotes : 0),
+            against: typeof againstVotes === 'bigint' ? Number(againstVotes/10n**18n) : (typeof againstVotes === 'number' ? againstVotes : 0),
+            total: typeof forVotes === 'bigint' && typeof againstVotes === 'bigint' ? Number((forVotes+againstVotes)/10n**18n) : 0,
+          },
+          blockNumber: "—",
+        });
+      }
+      return { items, total };
     },
     staleTime: 15_000,
   });
   if (isLoading) return <div className="space-y-3"><div className="skeleton h-20 w-full" /><div className="skeleton h-20 w-full" /></div>;
-  if (error) return <Empty text="Historical indexer not connected on this deployment. Direct proposal counts remain available in the live reads below." />;
+  if (error) return <Empty text="Could not load proposals on-chain. Direct proposal counts remain available in the live reads below." />;
   if (!data?.items.length)
     return (
       <Empty
         text={
           <>
-            No proposals indexed yet.{" "}
-            <Link href={`/console?contract=${dao}`} className="underline text-emerald-300">
-              Use the contract console
-            </Link>{" "}
-            to create one with the recovered selector.
+            No proposals found on-chain yet. Use the proposal form above to create one (members, 50 LP).
           </>
         }
       />
@@ -384,7 +416,7 @@ function Proposals({ dao }: { dao: ContractKey }) {
             ? proposal.status.trim().toLowerCase()
             : "unknown";
         return (
-          <div key={`${proposal.txHash}-${i}`} className="rounded-xl border border-ink-800 bg-ink-900/50 p-4">
+          <div key={`${dao}-${proposal.proposalId}-${i}`} className="rounded-xl border border-ink-800 bg-ink-900/50 p-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <div className="label">Proposal #{String(proposal.proposalId)}</div>

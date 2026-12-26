@@ -25,7 +25,6 @@ const LINKS = [
   { href: "/token", label: "OBS Token" },
   { href: "/send", label: "Send" },
   { href: "/daos", label: "DAOs" },
-  { href: "/lp", label: "LP Voting" },
   { href: "/loans", label: "Lending" },
   { href: "/pos", label: "Point of Sale" },
   { href: "/activity", label: "Activity" },
