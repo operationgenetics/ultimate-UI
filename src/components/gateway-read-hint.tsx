@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { getInjectedProvider, isIpfsGatewayHost, waitForInjectedProvider } from "@/lib/rpc-transport";
+import { getInjectedProvider, isIpfsGatewayHost, isStrictCspGateway, waitForInjectedProvider } from "@/lib/rpc-transport";
 
 /**
  * Subtle hint shown on strict-CSP IPFS gateways (e.g. Filebase) when no
@@ -13,7 +13,10 @@ export function GatewayReadHint() {
   const [show, setShow] = useState(false);
 
   useEffect(() => {
-    if (!isIpfsGatewayHost()) return;
+    // Only show on gateways known to block external RPC (Filebase) or any IPFS
+    // gateway where no provider appears — but on permissive gateways (dweb.link)
+    // HTTP RPC works, so avoid a misleading hint.
+    if (!isStrictCspGateway()) return;
     if (getInjectedProvider()) return;
     let cancelled = false;
     // Wait briefly for late wallet injection (MetaMask mobile).

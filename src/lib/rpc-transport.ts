@@ -138,6 +138,13 @@ export function isExternalConnectBlocked(): boolean {
   return externalConnectBlocked;
 }
 
+/** True for gateways known to enforce strict CSP (Filebase). */
+export function isStrictCspGateway(): boolean {
+  if (typeof window === "undefined") return false;
+  const { hostname } = window.location;
+  return hostname.endsWith(".filebase.io") || hostname === "ipfs.filebase.io";
+}
+
 /** Exposed for UI hints: reads need a wallet-injected provider on strict-CSP gateways. */
 export function shouldPreferInjectedProvider(): boolean {
   installCspMonitor();
@@ -211,11 +218,12 @@ function getOrWaitForProvider(waitMs: number): Promise<InjectedProvider | undefi
  */
 const lazyInjectedProvider = {
   async request(args: { method: string; params?: unknown }) {
-    // When external RPC is blocked/unavailable (CSP or IPFS gateway), the
-    // injected provider is the only path, so wait briefly for late injection.
-    // Otherwise only use an already-present provider to avoid stalling normal
-    // reads when no wallet exists.
-    const provider = shouldPreferInjectedProvider()
+    // When CSP is known-blocked (or Filebase strict gateway), wait briefly for
+    // late-injected wallets because the injected provider is the only viable path.
+    // On permissive IPFS gateways (dweb.link) don't wait — fall back to HTTP fast
+    // when no wallet is present.
+    const mustWaitForInjected = externalConnectBlocked || isStrictCspGateway();
+    const provider = mustWaitForInjected
       ? await getOrWaitForProvider(2_000)
       : getInjectedProvider();
     if (!provider) {
@@ -303,38 +311,38 @@ export function cspAwareHttp(url: string, config: HttpTransportConfig = {}): Tra
 }
 
 /**
- * CSP-resilient RPC transport for any viem/wagmi client:
- * public HTTP RPC first (unchanged when allowed), injected EIP-1193 wallet
- * provider when CSP blocks external fetches.
+ * CSP-resilient RPC transport for any viem/wagmi client.
  *
- * On IPFS gateways (where strict CSP blocks external fetch) use the injected
- * wallet provider directly to avoid a doomed/hanging HTTP attempt.
+ * - Normal origins: HTTP first (unchanged), injected wallet provider when
+ *   CSP/network blocks external fetch.
+ * - IPFS gateways: prefer injected wallet provider first (works under strict
+ *   Filebase-style CSP even when external fetch is blocked), then fall back to
+ *   HTTP for permissive gateways (dweb.link/ipfs.io) when no wallet is present.
  */
 export function cspResilientRpcTransport(...urls: string[]): Transport {
-  // On IPFS gateways external RPC is blocked by strict CSP; go straight to the
-  // injected wallet provider. This is decided at creation time (module load in
-  // browser) so the transport never attempts a blocked fetch.
-  if (typeof window !== "undefined" && isIpfsGatewayHost()) {
-    return injectedRpcTransport();
-  }
   const httpFallback = fallback(urls.map((url) => cspAwareHttp(url)));
   const injected = injectedRpcTransport();
+  const preferInjectedFirst = typeof window !== "undefined" && isIpfsGatewayHost();
   return (options) => {
     const http = httpFallback(options);
     const inj = injected(options);
     return {
       ...http,
       async request(args: any) {
-        // On strict-CSP gateways the external HTTP RPC is blocked; go
-        // straight to the injected wallet provider so reads don't hang.
-        if (shouldPreferInjectedProvider()) {
+        if (preferInjectedFirst || shouldPreferInjectedProvider()) {
           try {
             return await inj.request(args);
           } catch (e) {
-            // If the injected path fails (no wallet / wrong chain), fall back
-            // to HTTP so the real error surfaces when HTTP is actually usable.
-            if (isExternalConnectBlocked()) throw e;
-            return await http.request(args);
+            // On a confirmed CSP-blocked gateway with no usable wallet, HTTP
+            // is also blocked — surface the wallet/CSP error.
+            if (isExternalConnectBlocked() && !getInjectedProvider()) throw e;
+            // Otherwise let HTTP try (permissive IPFS gateway, or transient
+            // injected-provider failure on normal origin).
+            try {
+              return await http.request(args);
+            } catch {
+              throw e;
+            }
           }
         }
         try {
