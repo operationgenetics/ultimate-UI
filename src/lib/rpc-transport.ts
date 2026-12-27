@@ -77,15 +77,44 @@ export function waitForInjectedProvider(
  * console errors and no stuck loading.
  *
  * IMPORTANT: never infer "CSP blocked" from generic fetch/network errors or
- * from a failure count. Public RPCs rate-limit, return JSON-RPC errors, and
- * transiently fail; misclassifying those as CSP would permanently poison the
- * transport and strand every read (the observed "some parts of page not
- * loading" symptom). The only definitive signal is a CSP violation event; when
- * one is not available, the per-request fallback (http -> injected provider)
- * still handles a real CSP block without any global state.
+ * from a failure count on normal origins. Public RPCs rate-limit, return
+ * JSON-RPC errors, and transiently fail; misclassifying those as CSP would
+ * permanently poison the transport. On IPFS gateways (where strict CSP like
+ * Filebase's `default-src 'self'` is expected) an external fetch failure is
+ * treated as blocked so we stop retrying the doomed path and use the injected
+ * wallet provider immediately.
  */
 let externalConnectBlocked = false;
 let cspMonitorInstalled = false;
+
+/** True when served from an IPFS gateway path/host (Filebase, ipfs.io, dweb, etc.). */
+export function isIpfsGatewayHost(): boolean {
+  if (typeof window === "undefined") return false;
+  const { hostname, pathname } = window.location;
+  if (pathname.startsWith("/ipfs/") || pathname.startsWith("/ipns/")) return true;
+  return (
+    hostname === "ipfs.io" ||
+    hostname.endsWith(".ipfs.io") ||
+    hostname.endsWith(".ipfs.dweb.link") ||
+    hostname.endsWith(".filebase.io") ||
+    hostname.includes("ipfs.")
+  );
+}
+
+/** Generic browser network failure (CSP block often surfaces as this). */
+function isNetworkFetchError(error: unknown): boolean {
+  let current: unknown = error;
+  for (let depth = 0; depth < 5 && current != null; depth++) {
+    if (current instanceof TypeError) {
+      const msg = current.message.toLowerCase();
+      if (msg.includes("failed to fetch") || msg.includes("networkerror") || msg.includes("load failed")) return true;
+    }
+    const text = current instanceof Error ? current.message : String(current);
+    if (/failed to fetch|networkerror|load failed/i.test(text)) return true;
+    current = (current as { cause?: unknown }).cause;
+  }
+  return false;
+}
 
 function installCspMonitor() {
   if (cspMonitorInstalled || typeof document === "undefined") return;
@@ -109,9 +138,15 @@ export function isExternalConnectBlocked(): boolean {
   return externalConnectBlocked;
 }
 
+/** Exposed for UI hints: reads need a wallet-injected provider on strict-CSP gateways. */
+export function shouldPreferInjectedProvider(): boolean {
+  installCspMonitor();
+  return externalConnectBlocked || isIpfsGatewayHost();
+}
+
 /** Match only explicit CSP wording. Generic "Failed to fetch"/NetworkError are
- *  intentionally excluded: they happen for rate limits, outages and CORS-less
- *  network faults and must NOT flip the global "CSP blocked" latch. */
+ *  intentionally excluded on normal origins: they happen for rate limits,
+ *  outages and CORS-less faults and must NOT flip the global latch there. */
 function isCspErrorMessage(error: unknown): boolean {
   let current: unknown = error;
   for (let depth = 0; depth < 5 && current != null; depth++) {
@@ -122,6 +157,16 @@ function isCspErrorMessage(error: unknown): boolean {
     current = (current as { cause?: unknown }).cause;
   }
   return false;
+}
+
+function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms);
+    promise.then(
+      (value) => { clearTimeout(timer); resolve(value); },
+      (err) => { clearTimeout(timer); reject(err); },
+    );
+  });
 }
 
 /** Cache of verified chain IDs per injected provider, invalidated on chainChanged. */
@@ -146,28 +191,35 @@ function watchChainChanges(provider: InjectedProvider) {
  */
 const lazyInjectedProvider = {
   async request(args: { method: string; params?: unknown }) {
-    // When CSP is not known-blocked, only use an already-present provider;
-    // waiting 2s when there is no wallet would stall every read on normal
-    // (non-CSP) RPC failures. When CSP IS blocked, the injected provider is
-    // the only path, so wait briefly for late injection.
-    const provider = externalConnectBlocked
+    // When external RPC is blocked/unavailable (CSP or IPFS gateway), the
+    // injected provider is the only path, so wait briefly for late injection.
+    // Otherwise only use an already-present provider to avoid stalling normal
+    // reads when no wallet exists.
+    const provider = shouldPreferInjectedProvider()
       ? await waitForInjectedProvider(2_000)
       : getInjectedProvider();
     if (!provider) {
-      throw new Error("External RPC blocked by CSP and no injected wallet provider found.");
+      throw new Error(
+        "External RPC blocked by CSP and no injected wallet provider found. Install/unlock a wallet (e.g. MetaMask) on Arbitrum One to load live data on this gateway.",
+      );
     }
     watchChainChanges(provider);
     if (verifiedChains.get(provider) !== CHAIN_ID) {
-      const raw = await provider.request({ method: "eth_chainId" });
+      // eth_call does not need account connection, but we must confirm chain.
+      const raw = await withTimeout(
+        provider.request({ method: "eth_chainId" }),
+        8_000,
+        "Wallet eth_chainId",
+      );
       const id = typeof raw === "string" ? Number.parseInt(raw, 16) : NaN;
       verifiedChains.set(provider, id);
       if (id !== CHAIN_ID) {
         throw new Error(
-          `Injected wallet is on chain ${Number.isNaN(id) ? "unknown" : id}, expected Arbitrum One (${CHAIN_ID}).`,
+          `Injected wallet is on chain ${Number.isNaN(id) ? "unknown" : id}, expected Arbitrum One (${CHAIN_ID}). Switch wallet network to load live data.`,
         );
       }
     }
-    return provider.request(args as never);
+    return withTimeout(provider.request(args as never), 20_000, `Wallet ${args.method}`);
   },
 };
 
@@ -187,7 +239,9 @@ export function injectedRpcTransport(): Transport {
  * gateways work even when the violation event is not observed in time.
  */
 export function cspAwareHttp(url: string, config: HttpTransportConfig = {}): Transport {
-  const base = http(url, { ...config, retryCount: 0 });
+  // A bounded timeout prevents hung requests from leaving the UI in a perpetual
+  // loading state when a gateway or RPC silently stalls.
+  const base = http(url, { timeout: 10_000, ...config, retryCount: 0 });
   const blocked = custom(
     {
       async request() {
@@ -211,10 +265,14 @@ export function cspAwareHttp(url: string, config: HttpTransportConfig = {}): Tra
       try {
         return await request(...args);
       } catch (error) {
-        // A definitive CSP wording in the error is a safe extra signal (some
-        // environments surface it without a violation event). Generic network
-        // failures are NOT treated as CSP — see module comment above.
-        if (!externalConnectBlocked && isCspErrorMessage(error)) {
+        // Definitive CSP wording is always safe. On IPFS gateways, a generic
+        // external fetch failure is also treated as blocked (Filebase-style
+        // strict CSP surfaces as "Failed to fetch") so we stop retrying the
+        // doomed HTTP path and use the injected wallet provider.
+        if (
+          !externalConnectBlocked &&
+          (isCspErrorMessage(error) || (isIpfsGatewayHost() && isNetworkFetchError(error)))
+        ) {
           externalConnectBlocked = true;
         }
         throw error;

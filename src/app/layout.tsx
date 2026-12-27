@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { Providers } from "./providers";
 import { AppNav } from "@/components/app-nav";
+import { GatewayReadHint } from "@/components/gateway-read-hint";
 import { LP_IMAGE_IPFS_URL } from "@/lib/contracts";
 
 const geistSans = Geist({
@@ -154,6 +155,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               paddingRight: "max(1rem, env(safe-area-inset-right))",
             }}
           >
+            <GatewayReadHint />
             {children}
           </main>
           <footer

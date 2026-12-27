@@ -34,13 +34,23 @@ const metricValue = (value: unknown) => {
 };
 
 /** Compact alert for failed on-chain reads, with a retry. */
-function ReadError({ onRetry }: { onRetry: () => void }) {
+function ReadError({ onRetry, message }: { onRetry: () => void; message?: string }) {
+  const gatewayBlocked =
+    typeof message === "string" &&
+    (message.includes("no injected wallet provider") ||
+      message.includes("External RPC blocked by CSP") ||
+      message.includes("blocked by CSP") ||
+      message.includes("expected Arbitrum One"));
   return (
     <div
       role="alert"
       className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-200"
     >
-      <span>Couldn&apos;t read live data from Arbitrum One.</span>
+      <span>
+        {gatewayBlocked
+          ? "Connect a wallet on Arbitrum One to load live data on this IPFS gateway (external RPC is blocked by CSP)."
+          : "Couldn’t read live data from Arbitrum One."}
+      </span>
       <button type="button" className="btn btn-ghost btn-sm" onClick={onRetry}>
         Retry
       </button>
@@ -130,6 +140,7 @@ function TokenSnapshot() {
       </div>
       {hasError && (
         <ReadError
+          message={(reads.find((r) => r.error)?.error as Error | undefined)?.message}
           onRetry={() =>
             reads.forEach((read) => {
               if (read.error) void read.refetch();
@@ -315,6 +326,7 @@ export default function Home() {
   const {
     data: stats,
     isLoading: statsLoading,
+    error: statsError,
     refetch: refetchStats,
   } = useReadMany(
     "obs",
@@ -396,6 +408,13 @@ export default function Home() {
       </StatGrid>
       {(statsUnavailable || blockError) && (
         <ReadError
+          message={
+            (statsError as Error | undefined)?.message ??
+            (blockError as Error | undefined)?.message ??
+            (stats
+              ? (Object.values(stats).find(isReadCallError) as { __error: string } | undefined)?.__error
+              : undefined)
+          }
           onRetry={() => {
             if (statsUnavailable) void refetchStats();
             if (blockError) void refetchBlock();
