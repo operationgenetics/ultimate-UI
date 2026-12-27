@@ -151,18 +151,83 @@
       return nativeSetAttribute.call(this, name, value);
     };
   }
-  if (typeof HTMLImageElement !== "undefined") {
-    ["src", "srcset"].forEach(function (prop) {
-      var desc = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, prop);
-      if (!desc || !desc.set) return;
-      Object.defineProperty(HTMLImageElement.prototype, prop, {
-        configurable: true,
-        enumerable: desc.enumerable,
-        get: desc.get,
-        set: function (value) {
-          return desc.set.call(this, prop === "srcset" ? rewriteSrcset(value) : rewrite(value));
-        },
-      });
+
+  function patchProperty(proto, prop, transform) {
+    if (!proto) return;
+    var desc = Object.getOwnPropertyDescriptor(proto, prop);
+    if (!desc || !desc.set) return;
+    Object.defineProperty(proto, prop, {
+      configurable: true,
+      enumerable: desc.enumerable,
+      get: desc.get,
+      set: function (value) {
+        try {
+          value = transform ? transform(value) : rewrite(value);
+        } catch {}
+        return desc.set.call(this, value);
+      },
     });
+  }
+
+  if (typeof HTMLImageElement !== "undefined") {
+    patchProperty(HTMLImageElement.prototype, "src");
+    patchProperty(HTMLImageElement.prototype, "srcset", rewriteSrcset);
+  }
+  if (typeof HTMLScriptElement !== "undefined") {
+    patchProperty(HTMLScriptElement.prototype, "src");
+  }
+  if (typeof HTMLLinkElement !== "undefined") {
+    patchProperty(HTMLLinkElement.prototype, "href");
+  }
+  if (typeof HTMLSourceElement !== "undefined") {
+    patchProperty(HTMLSourceElement.prototype, "src");
+    patchProperty(HTMLSourceElement.prototype, "srcset", rewriteSrcset);
+  }
+  if (typeof HTMLIFrameElement !== "undefined") {
+    patchProperty(HTMLIFrameElement.prototype, "src");
+  }
+
+  // Catch dynamic script/link insertion where src/href is assigned before
+  // insertion or via non-patched code paths.
+  function rewriteNodeUrl(node) {
+    try {
+      if (!node || node.nodeType !== 1) return;
+      var tag = node.tagName;
+      if (tag === "SCRIPT") {
+        var s = node.getAttribute("src");
+        var rs = rewrite(s);
+        if (rs !== s) node.setAttribute("src", rs);
+      } else if (tag === "LINK") {
+        var h = node.getAttribute("href");
+        var rh = rewrite(h);
+        if (rh !== h) node.setAttribute("href", rh);
+      } else if (tag === "IMG" || tag === "SOURCE") {
+        var is = node.getAttribute("src");
+        var ris = rewrite(is);
+        if (ris !== is) node.setAttribute("src", ris);
+        var ss = node.getAttribute("srcset");
+        if (ss) {
+          var rss = rewriteSrcset(ss);
+          if (rss !== ss) node.setAttribute("srcset", rss);
+        }
+      }
+    } catch {}
+  }
+
+  function patchInsert(proto, method) {
+    var native = proto && proto[method];
+    if (typeof native !== "function") return;
+    proto[method] = function (node) {
+      rewriteNodeUrl(node);
+      return native.apply(this, arguments);
+    };
+  }
+  if (typeof Node !== "undefined") {
+    patchInsert(Node.prototype, "appendChild");
+    patchInsert(Node.prototype, "insertBefore");
+  }
+  if (typeof Element !== "undefined") {
+    patchInsert(Element.prototype, "append");
+    patchInsert(Element.prototype, "prepend");
   }
 })();
