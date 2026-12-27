@@ -162,7 +162,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             className="border-t border-ink-800 py-6 text-center text-xs text-ink-400"
             style={{ paddingBottom: "calc(1.5rem + env(safe-area-inset-bottom))" }}
           >
-            OBSCURA · Arbitrum One (42161) · contracts recovered from on-chain bytecode ·
+            OBSCURA · Arbitrum One (42161) · 14 spec DAOs verified on-chain ·
             built for deployment
           </footer>
         </Providers>

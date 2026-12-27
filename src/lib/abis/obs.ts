@@ -2130,6 +2130,64 @@ export const obsAbi = [
   },
   {
     "type": "function",
+    "name": "WOTS_VERIFIER",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "address"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "wotsMerkleRoot",
+    "inputs": [{"name":"account","type":"address"}],
+    "outputs": [{"name":"","type":"bytes32"}],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "wotsTreeHeight",
+    "inputs": [{"name":"account","type":"address"}],
+    "outputs": [{"name":"","type":"uint8"}],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "wotsLeavesUsed",
+    "inputs": [{"name":"account","type":"address"}],
+    "outputs": [{"name":"","type":"uint256"}],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "registerWotsMerkleRoot",
+    "inputs": [{"name":"merkleRoot","type":"bytes32"},{"name":"height","type":"uint8"}],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "pqcTransfer",
+    "inputs": [
+      {"name":"to","type":"address"},
+      {"name":"value","type":"uint256"},
+      {"name":"proof","type":"tuple","components":[
+        {"name":"sigma","type":"bytes32[]"},
+        {"name":"pk","type":"bytes32[]"},
+        {"name":"r","type":"bytes32[]"},
+        {"name":"k","type":"uint256"},
+        {"name":"leafIndex","type":"uint256"},
+        {"name":"merkleProof","type":"bytes32[]"}
+      ]}
+    ],
+    "outputs": [{"name":"","type":"bool"}],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
     "name": "pqVerifier",
     "inputs": [],
     "outputs": [

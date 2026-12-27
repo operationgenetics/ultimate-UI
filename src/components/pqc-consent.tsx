@@ -22,6 +22,7 @@ export function PqcConsent({
   arg1,
   arg2,
   label = "Sign PQC consent",
+  onSigned,
 }: {
   contract: ContractKey;
   contractLabel?: string;
@@ -29,6 +30,7 @@ export function PqcConsent({
   arg1: bigint;
   arg2: bigint;
   label?: string;
+  onSigned?: (proof: PqcConsentProof | null) => void;
 }) {
   const { address } = useAccount();
   const [proof, setProof] = useState<PqcConsentProof | null>(null);
@@ -47,15 +49,15 @@ export function PqcConsent({
     // Yield once so the pending state paints before the ~1-2k keccak burst.
     timer.current = setTimeout(() => {
       try {
-        setProof(
-          signPqcConsent({
+        const next = signPqcConsent({
             user: address,
             contract: CONTRACTS[contract].address,
             action,
             arg1,
             arg2,
-          }),
-        );
+          });
+        setProof(next);
+        onSigned?.(next);
       } catch (e) {
         setSignError((e as Error).message || "Signing failed.");
       } finally {

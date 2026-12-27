@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { encodeFunctionData, formatUnits, isAddress, parseUnits, type Address } from "viem";
@@ -33,6 +33,10 @@ import { buildPaymentUri, parseQrPayload } from "@/lib/qr";
 import { loanPkHashFor } from "@/lib/wots";
 import { QrCode } from "@/components/qr-code";
 import { PqcConsent } from "@/components/pqc-consent";
+import { PqcToggle } from "@/components/pqc-toggle";
+import { usePqcMode } from "@/lib/use-pqc-mode";
+import { OBS_PQC_ACTION_TRANSFER, buildObsWotsTree, merkleProof, obsTransferActionHash, obsWotsMaster, signWots } from "@/lib/obs-wots";
+import { usePublicClient } from "wagmi";
 import { QrScanner } from "@/components/qr-scanner";
 
 /** Placeholder for "no wallet": never a contract or a real holder. */
@@ -63,76 +67,19 @@ function parseAmount(value: string) {
   }
 }
 
-/**
- * PQC enrollment toggle for senders.
- *
- * This switch reflects (and sets) the wallet's on-chain loan PQC enrollment:
- * flipping it on calls registerPqcKey(key0) on the loan contract, which is
- * permanent — there is no on-chain unregister, so once enrolled the switch
- * stays on. Scope is stated plainly: enrollment WOTS-signs loan-market
- * actions (stake/borrow/repay…); a plain OBS/DAI transfer remains a normal
- * wallet-signed ERC-20 transfer either way (the token has no per-transfer
- * WOTS gate).
- */
-function PqcToggle() {
-  const { address } = useAccount();
-  const { data: enrolled } = useRead<boolean>("loan", "isPqcEnrolled", [
-    address ?? NO_WALLET,
-  ]);
-  const action = useAction();
-  const on = enrolled === true;
-  return (
-    <div className="rounded-xl border border-violet-500/25 bg-violet-500/5 p-3">
-      <div className="flex items-center justify-between gap-3">
-      <div className="min-w-0">
-        <div className="text-sm font-semibold text-ink-100">
-          PQC enrollment <span className="text-violet-300">· WOTS+ attestation</span>
-        </div>
-        <p className="mt-0.5 text-xs leading-5 text-ink-400">
-          {on
-            ? "Enrolled (permanent). Loan actions from this wallet are WOTS+ signed; plain transfers stay wallet-signed."
-            : "Off — enroll to WOTS-sign loan actions with a quantum-resistant key. One-way on-chain switch."}
-        </p>
-      </div>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={on}
-        aria-label="Toggle PQC enrollment"
-        disabled={!address || on || action.isPending}
-        onClick={() =>
-          address &&
-          void action.write({
-            contract: "loan",
-            fn: "registerPqcKey",
-            args: [loanPkHashFor(address, CONTRACTS.loan.address, 0)],
-          })
-        }
-        className={`relative h-10 w-12 shrink-0 rounded-full transition ${
-          on ? "bg-violet-500" : "bg-ink-700"
-        } ${!address || on ? "cursor-default opacity-80" : "cursor-pointer hover:bg-violet-400/70"}`}
-        title={on ? "PQC enrolled — permanent" : "Enroll this wallet in PQC"}
-      >
-        <span
-          className={`absolute top-1/2 h-5 w-5 -translate-y-1/2 rounded-full bg-white shadow transition-all ${
-            on ? "left-6" : "left-1"
-          }`}
-        />
-      </button>
-      </div>
-      {!address && <p className="mt-1 text-xs text-ink-500">Connect a wallet to enroll.</p>}
-      <ActionBanner {...action} onReset={action.reset} successText="PQC enrollment recorded" />
-    </div>
-  );
-}
-
 function SendPanel() {
   const { address } = useAccount();
+  const publicClient = usePublicClient();
   const [asset, setAsset] = useState<AssetId>("obs");
   const [to, setTo] = useState("");
   const [amount, setAmount] = useState("");
   const [scanning, setScanning] = useState(false);
+  const [pqcSigned, setPqcSigned] = useState(false);
+  const [pqcStatus, setPqcStatus] = useState<string>("");
+  const pqcMode = usePqcMode();
   const action = useAction();
+
+  useEffect(() => { setPqcSigned(false); setPqcStatus(""); }, [asset, to, amount, address]);
 
   const { data: obsBalance, error: obsBalanceError } = useRead<bigint>("obs", "balanceOf", [address ?? NO_WALLET]);
   const { data: daiBalance, error: daiBalanceError } = useReadContract({
@@ -144,14 +91,14 @@ function SendPanel() {
     // error, painting the fresh page red. Wait for a wallet instead.
     query: { enabled: !!address },
   });
+  const { data: obsWotsRoot } = useRead<`0x${string}`>("obs", "wotsMerkleRoot", [address ?? NO_WALLET], { refetchInterval: 15_000, staleTime: 0 });
+  const { data: obsWotsLeavesUsed } = useRead<bigint>("obs", "wotsLeavesUsed", [address ?? NO_WALLET], { refetchInterval: 15_000, staleTime: 0 });
+  const { data: obsWotsNonce } = useRead<bigint>("obs", "wotsNonces", [address ?? NO_WALLET], { refetchInterval: 15_000, staleTime: 0 });
   const balance = address
     ? asset === "obs"
       ? obsBalance
       : (daiBalance as bigint | undefined)
     : undefined;
-  const { data: pqcEnrolled } = useRead<boolean>("loan", "isPqcEnrolled", [
-    address ?? NO_WALLET,
-  ]);
   const parsed = parseAmount(amount);
   const zeroAddress = "0x0000000000000000000000000000000000000000";
   // isAddress() accepts the zero address: sending there burns the tokens.
@@ -160,8 +107,48 @@ function SendPanel() {
   const selectedDao = DAOS.find((d) => d.address.toLowerCase() === to.toLowerCase());
 
   const send = async () => {
-    if (!validTo || parsed <= 0n) return;
+    if (!validTo || parsed <= 0n || !address) return;
     if (asset === "obs") {
+      if (pqcMode) {
+        // PQC mode: use OBS on-chain WOTS+ pqcTransfer (real contract verification).
+        const root = (obsWotsRoot as string | undefined) ?? "0x" + "00".repeat(32);
+        const hasRoot = /^0x[0-9a-fA-F]{64}$/.test(root) && !/^0x0{64}$/i.test(root);
+        const master = obsWotsMaster(address, CONTRACTS.obs.address);
+        const tree = buildObsWotsTree(master);
+        if (!hasRoot) {
+          setPqcStatus("Registering OBS WOTS+ root on-chain (1-time setup)...");
+          await action.write({ contract: "obs", fn: "registerWotsMerkleRoot", args: [tree.root, tree.height] });
+          setPqcStatus("OBS WOTS+ root registered. Press Send again to send with on-chain PQC proof.");
+          return;
+        }
+        const used = typeof obsWotsLeavesUsed === "bigint" ? Number(obsWotsLeavesUsed) : 0;
+        if (used >= tree.leaves.length) {
+          setPqcStatus("OBS WOTS+ tree exhausted (16/16 used). Rotate/register a new tree in the contract console.");
+          return;
+        }
+        const nonce = typeof obsWotsNonce === "bigint" ? obsWotsNonce : 0n;
+        const actionHash = obsTransferActionHash({
+          chainId: 42161n,
+          contract: CONTRACTS.obs.address,
+          from: address,
+          to: to as Address,
+          value: parsed,
+          wotsNonce: nonce,
+        });
+        const sig = signWots(actionHash, master, used);
+        const proof = {
+          sigma: sig.sigma,
+          pk: sig.pk,
+          r: sig.r,
+          k: sig.k,
+          leafIndex: BigInt(used),
+          merkleProof: merkleProof(tree.leaves, used),
+        };
+        setPqcStatus(`Submitting on-chain PQC transfer (WOTS+ leaf ${used + 1}/${tree.leaves.length})...`);
+        await action.write({ contract: "obs", fn: "pqcTransfer", args: [to as Address, parsed, proof] });
+        setPqcStatus("On-chain PQC transfer submitted.");
+        return;
+      }
       // 0xa9059cbb transfer(address,uint256): the recovered ABI has no resolved
       // name for it, so call the recorded selector placeholder.
       await action.write({ contract: "obs", fn: "Unresolved_a9059cbb", args: [to as Address, parsed] });
@@ -291,7 +278,6 @@ function SendPanel() {
           <Row k="To" v={validTo ? shortAddr(to, 6) : "—"} />
           <Row k="Amount" v={`${fmt(parsed, 18, 6)} ${selectedAsset.symbol}`} />
           <Row k="Network" v="Arbitrum One · 42161" />
-          <Row k="PQC enrolled (wallet)" v={pqcEnrolled ? <span className="text-violet-300">Yes</span> : "No"} />
         </div>
 
         <PqcConsent
@@ -300,7 +286,17 @@ function SendPanel() {
           arg1={parsed}
           arg2={validTo ? BigInt(to) : 0n}
           label="Sign transfer consent (PQC)"
+          onSigned={(p) => setPqcSigned(!!p?.verified)}
         />
+        {pqcMode && !pqcSigned && (
+          <p className="text-xs text-amber-300">PQC mode is on — sign PQC consent before sending.</p>
+        )}
+        {pqcMode && asset === "obs" && (
+          <p className="text-xs text-violet-200">
+            OBS PQC send: {(/^0x[0-9a-fA-F]{64}$/.test(String(obsWotsRoot ?? "")) && !/^0x0{64}$/i.test(String(obsWotsRoot ?? ""))) ? "WOTS+ root registered on-chain (pqcTransfer will be used)." : "WOTS+ root not registered yet — first send will register it (1 tx), then send with PQC proof."}
+          </p>
+        )}
+        {pqcStatus && <p className="text-xs text-ink-300">{pqcStatus}</p>}
 
         {(obsBalanceError || daiBalanceError) && (
           <p className="text-xs text-red-300">
@@ -309,7 +305,7 @@ function SendPanel() {
         )}
         <button
           className="btn btn-primary w-full"
-          disabled={!validTo || parsed <= 0n || parsed > (balance ?? 0n) || action.isPending}
+          disabled={!validTo || parsed <= 0n || parsed > (balance ?? 0n) || action.isPending || (pqcMode && !pqcSigned)}
           onClick={() => void send()}
         >
           {action.isPending ? "Sending…" : `Send ${selectedAsset.symbol}`}
@@ -451,8 +447,8 @@ export default function SendPage() {
         right={<span className="chip chip-ok">Arbitrum One · 42161</span>}
       />
       <StatGrid>
-        <Stat label="Your OBS" value={address ? fmt(obsBalance, 18, 4) : "—"} sub={address ? shortAddr(address) : "Connect a wallet"} tone="ok" />
-        <Stat label="Recipient options" value="11 contracts" sub="DAO vaults + core" tone="violet" />
+        <Stat label="Your OBS" value={address ? fmt(obsBalance, 18, 4) : "Connect a wallet"} sub={address ? shortAddr(address) : "Wallet-scoped read"} tone="ok" />
+        <Stat label="Recipient options" value={`${CONTRACT_LIST.length} contracts`} sub="DAO vaults + core" tone="violet" />
         <Stat label="QR" value="Generate + scan" sub="Camera on https/localhost" />
         <Stat label="Assets" value="OBS · DAI" sub="LP share shown as artwork" tone="warn" />
       </StatGrid>

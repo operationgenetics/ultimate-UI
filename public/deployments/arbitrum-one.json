@@ -1,0 +1,225 @@
+{
+  "network": "Arbitrum One",
+  "chainId": 42161,
+  "deployedAt": "2026-12-27T12:43:43Z",
+  "batchDeployer": "0xFb58d8CEC9880AaF5AEee58670E754fD636F1EeF",
+  "batches": [
+    {
+      "key": "A",
+      "from": 1,
+      "to": 5,
+      "tx": "0xaba17f2911c4aabb297240968a004801caf5a7b1eb1513ce5873abcd0f203637",
+      "block": 537148003,
+      "gasUsed": 13577852,
+      "timestamp": 1798375423,
+      "timestampUtc": "2026-12-27T12:43:43Z"
+    },
+    {
+      "key": "B",
+      "from": 6,
+      "to": 10,
+      "tx": "0x5d2e4ff29b593eff523013b6e4aa3df1d26a138db415c9850619fb82987dc89f",
+      "block": 537148028,
+      "gasUsed": 13555136,
+      "timestamp": 1798375431,
+      "timestampUtc": "2026-12-27T12:43:51Z"
+    },
+    {
+      "key": "C",
+      "from": 11,
+      "to": 14,
+      "tx": "0x7b74bf3332ca4e7b250754df88c96cd612ee24e1cb7a05f6d8dbdb048f1b8a0c",
+      "block": 537148054,
+      "gasUsed": 10813258,
+      "timestamp": 1798375440,
+      "timestampUtc": "2026-12-27T12:44:00Z"
+    }
+  ],
+  "spec": {
+    "obsToken": "0x57f77AeD5605Be539C055A56fB267D38d794Ec4A",
+    "pqcWotsVerifier": "0x5158443984BC23AAEdcc920Ee39e3f2fEA1E4588",
+    "robotAdmin": "0xaF570ce3b32D765b1236635B0f541a7487A1fB8e",
+    "bondingCurveThresholdDai": "5000000000000000000000000000",
+    "lpMonthlyAmount": "100000000000000000000",
+    "proposalCostLp": "50000000000000000000",
+    "epochSeconds": 2592000,
+    "minQuorumLp": "50000000000000000000",
+    "votingPeriodSeconds": 604800,
+    "bimonthlyIntervalSeconds": 5184000,
+    "maxBimonthlyBps": 1000,
+    "projectCount": 3
+  },
+  "verified": {
+    "allBytecodeMatchesCompiledArtifacts": true,
+    "allConstantsUniform": true,
+    "freshState": {
+      "fundsUnlocked": false,
+      "obsVaultBalance": "0",
+      "isImmutable": false,
+      "proposalCount": 0,
+      "memberCount": 0,
+      "roomieRobot": "0x0000000000000000000000000000000000000000",
+      "robotPqcPublicKeyHash": "0x0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "obsCurve": {
+      "totalDaiCollected": "0",
+      "daiReserve": "0"
+    }
+  },
+  "contracts": [
+    {
+      "index": 1,
+      "name": "AntarcticICE",
+      "label": "ObscuraAntarcticaDAO",
+      "address": "0xf4f0009520dd8ed319ab6b2c2021a27a01d527e7",
+      "source": "dao-spec-contracts/src/AntarcticICE.sol",
+      "batch": "A",
+      "deployTx": "0xaba17f2911c4aabb297240968a004801caf5a7b1eb1513ce5873abcd0f203637",
+      "runtimeSha256": "ad7f34bbe31517f02d0ce9eda2949f160558d56ad14709bb6ec299c5aebf1eb1",
+      "explorer": "https://arbiscan.io/address/0xf4f0009520dd8ed319ab6b2c2021a27a01d527e7"
+    },
+    {
+      "index": 2,
+      "name": "DirectAirCaptureDAO",
+      "label": "DirectAirCaptureDAO",
+      "address": "0x7038eac444333361d50888f2ea9b0f3e012a523f",
+      "source": "dao-spec-contracts/src/DirectAirCaptureDAO.sol",
+      "batch": "A",
+      "deployTx": "0xaba17f2911c4aabb297240968a004801caf5a7b1eb1513ce5873abcd0f203637",
+      "runtimeSha256": "8ffa03232fddce79166f08927d8588ba88280c79b51cb54065ec23e27c09800a",
+      "explorer": "https://arbiscan.io/address/0x7038eac444333361d50888f2ea9b0f3e012a523f"
+    },
+    {
+      "index": 3,
+      "name": "ArizonaForestationDAO",
+      "label": "ArizonaForestationDAO",
+      "address": "0x8ff8b865a29d433f957d4f9f063a68b072013e93",
+      "source": "dao-spec-contracts/src/ArizonaForestationDAO.sol",
+      "batch": "A",
+      "deployTx": "0xaba17f2911c4aabb297240968a004801caf5a7b1eb1513ce5873abcd0f203637",
+      "runtimeSha256": "59eb3352dda3c409877be1406ecc55342be54e788b5d4bac3a16959330175e50",
+      "explorer": "https://arbiscan.io/address/0x8ff8b865a29d433f957d4f9f063a68b072013e93"
+    },
+    {
+      "index": 4,
+      "name": "ObsCorralFarmDAO",
+      "label": "ObsCorralFarmDAO",
+      "address": "0xa4ae508edc0e9699da625a220c645f2b005d8bd0",
+      "source": "dao-spec-contracts/src/ObsCorralFarmDAO.sol",
+      "batch": "A",
+      "deployTx": "0xaba17f2911c4aabb297240968a004801caf5a7b1eb1513ce5873abcd0f203637",
+      "runtimeSha256": "9428ff6d324254f309155e13eaeb399a4146c27bdb0714c0eeae976fc6a08a92",
+      "explorer": "https://arbiscan.io/address/0xa4ae508edc0e9699da625a220c645f2b005d8bd0"
+    },
+    {
+      "index": 5,
+      "name": "USAVerticalGrowDAO",
+      "label": "USAVerticalGrowDAO",
+      "address": "0x27b4249f96ca0a055591eac7a1ff5fda9868a3bc",
+      "source": "dao-spec-contracts/src/USAVerticalGrowDAO.sol",
+      "batch": "A",
+      "deployTx": "0xaba17f2911c4aabb297240968a004801caf5a7b1eb1513ce5873abcd0f203637",
+      "runtimeSha256": "4ca8243b6cbc3592bdfaf04abb381f10d060dac027f608fc64a78206ef10d7cf",
+      "explorer": "https://arbiscan.io/address/0x27b4249f96ca0a055591eac7a1ff5fda9868a3bc"
+    },
+    {
+      "index": 6,
+      "name": "VerticalGrowIndiaIskonDAO",
+      "label": "VerticalGrowIndiaIskonDAO",
+      "address": "0x69b1bb152aa53946ff5e733de3313d5f1dbd73d0",
+      "source": "dao-spec-contracts/src/VerticalGrowIndiaIskonDAO.sol",
+      "batch": "B",
+      "deployTx": "0x5d2e4ff29b593eff523013b6e4aa3df1d26a138db415c9850619fb82987dc89f",
+      "runtimeSha256": "10403d4de798b3cccf4fedadf970020b93fb8f8d3ba72849448a89263775e828",
+      "explorer": "https://arbiscan.io/address/0x69b1bb152aa53946ff5e733de3313d5f1dbd73d0"
+    },
+    {
+      "index": 7,
+      "name": "BeeHabitatDAO",
+      "label": "BeeHabitatDAO",
+      "address": "0x57623246681aa94bc829be0a1c729c62047d3220",
+      "source": "dao-spec-contracts/src/BeeHabitatDAO.sol",
+      "batch": "B",
+      "deployTx": "0x5d2e4ff29b593eff523013b6e4aa3df1d26a138db415c9850619fb82987dc89f",
+      "runtimeSha256": "b1ff7e2310a22fbf66eea53069253d827f712a9ed027a26cfb52684c9d97582c",
+      "explorer": "https://arbiscan.io/address/0x57623246681aa94bc829be0a1c729c62047d3220"
+    },
+    {
+      "index": 8,
+      "name": "ArizonaArtDAO",
+      "label": "ArizonaArtDAO",
+      "address": "0x325cab606eaaae9691dcc57b9b0e685c6ef0e183",
+      "source": "dao-spec-contracts/src/ArizonaArtDAO.sol",
+      "batch": "B",
+      "deployTx": "0x5d2e4ff29b593eff523013b6e4aa3df1d26a138db415c9850619fb82987dc89f",
+      "runtimeSha256": "e072801c770c78e7a00270e925e8cf367695a2a3eb780d05184c8ad0bdc6351c",
+      "explorer": "https://arbiscan.io/address/0x325cab606eaaae9691dcc57b9b0e685c6ef0e183"
+    },
+    {
+      "index": 9,
+      "name": "ArizonaWatergenDAO",
+      "label": "ArizonaWatergenDAO",
+      "address": "0x81d642336d35cc6fe3a1b04c5f68f7b0572a40c7",
+      "source": "dao-spec-contracts/src/ArizonaWatergenDAO.sol",
+      "batch": "B",
+      "deployTx": "0x5d2e4ff29b593eff523013b6e4aa3df1d26a138db415c9850619fb82987dc89f",
+      "runtimeSha256": "ee1d437e0fdc8fe5d32726e5ae2a1137be80240c2a8a0e82a4fa802532091a3d",
+      "explorer": "https://arbiscan.io/address/0x81d642336d35cc6fe3a1b04c5f68f7b0572a40c7"
+    },
+    {
+      "index": 10,
+      "name": "EcoBrickDAO",
+      "label": "EcoBrickDAO",
+      "address": "0xb7fd11450b59d1219e98e3321341580b41c64efa",
+      "source": "dao-spec-contracts/src/EcoBrickDAO.sol",
+      "batch": "B",
+      "deployTx": "0x5d2e4ff29b593eff523013b6e4aa3df1d26a138db415c9850619fb82987dc89f",
+      "runtimeSha256": "b8d62b19e740d9b7ea0ce712f65c2b11f88c9bec8481d97ce2d4fbbc8930d60b",
+      "explorer": "https://arbiscan.io/address/0xb7fd11450b59d1219e98e3321341580b41c64efa"
+    },
+    {
+      "index": 11,
+      "name": "HempOffGridDAO",
+      "label": "HempOffGridDAO",
+      "address": "0x354ccf6b931ea31279c0851460482c3330187760",
+      "source": "dao-spec-contracts/src/HempOffGridDAO.sol",
+      "batch": "C",
+      "deployTx": "0x7b74bf3332ca4e7b250754df88c96cd612ee24e1cb7a05f6d8dbdb048f1b8a0c",
+      "runtimeSha256": "d4f1deb010e5f48624dc32efb0cdfda0beb065aa10755e72b2a7fac154c00d31",
+      "explorer": "https://arbiscan.io/address/0x354ccf6b931ea31279c0851460482c3330187760"
+    },
+    {
+      "index": 12,
+      "name": "LeyLineZigguratDAO",
+      "label": "LeyLineZigguratDAO",
+      "address": "0xf22c3c374586fdb4d16400cc5b2c9380547e3b70",
+      "source": "dao-spec-contracts/src/LeyLineZigguratDAO.sol",
+      "batch": "C",
+      "deployTx": "0x7b74bf3332ca4e7b250754df88c96cd612ee24e1cb7a05f6d8dbdb048f1b8a0c",
+      "runtimeSha256": "e24bc682e34bde41bac9c18115161fcbdaa5785d00758b05c3318abd7a15ccfa",
+      "explorer": "https://arbiscan.io/address/0xf22c3c374586fdb4d16400cc5b2c9380547e3b70"
+    },
+    {
+      "index": 13,
+      "name": "MexicoOffGridDAO",
+      "label": "MexicoOffGridDAO",
+      "address": "0x350bf52336638daaf0cf80b8ef1e581aa364dc40",
+      "source": "dao-spec-contracts/src/MexicoOffGridDAO.sol",
+      "batch": "C",
+      "deployTx": "0x7b74bf3332ca4e7b250754df88c96cd612ee24e1cb7a05f6d8dbdb048f1b8a0c",
+      "runtimeSha256": "84ec0c7b6cd736098adc8f9e9b9f2ba4ba69e42718bb3b0cda6072291a376e3d",
+      "explorer": "https://arbiscan.io/address/0x350bf52336638daaf0cf80b8ef1e581aa364dc40"
+    },
+    {
+      "index": 14,
+      "name": "NonPerishableWorldVaultDAO",
+      "label": "NonPerishableWorldVaultDAO",
+      "address": "0x77ca4fd1b3b7fb03a8831be30127c67a527269a3",
+      "source": "dao-spec-contracts/src/NonPerishableWorldVaultDAO.sol",
+      "batch": "C",
+      "deployTx": "0x7b74bf3332ca4e7b250754df88c96cd612ee24e1cb7a05f6d8dbdb048f1b8a0c",
+      "runtimeSha256": "ab9ec7c5c86d6b2a10c226868c498f21fbdc62838bf35f07d34e10923b8d58d9",
+      "explorer": "https://arbiscan.io/address/0x77ca4fd1b3b7fb03a8831be30127c67a527269a3"
+    }
+  ]
+}

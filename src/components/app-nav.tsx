@@ -19,6 +19,7 @@ import {
   toErrorMessage,
   WalletDiagnostics,
 } from "@/components/wallet-diagnostics";
+import { PqcToggle } from "@/components/pqc-toggle";
 
 const LINKS = [
   { href: "/", label: "Dashboard" },
@@ -615,6 +616,7 @@ export function AppNav() {
           </Suspense>
 
           <div className="ml-auto flex items-center gap-3">
+            <div className="hidden sm:block"><PqcToggle compact /></div>
             <NetworkChip />
             <ConnectWalletButton />
             <ConnectedAccountButton />

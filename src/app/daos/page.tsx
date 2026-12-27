@@ -27,8 +27,8 @@ export default function DaosPage() {
     <div>
       <PageHeader
         title="DAO operating room"
-        subtitle="Thirteen live treasuries, each with its own membership, vault, proposal lifecycle and voting rules. Read state without a wallet; sign writes from the DAO console."
-        right={<span className="chip chip-violet">13 DAOs · LP rail</span>}
+        subtitle={`${DAOS.length} live treasuries, each with its own membership, vault, proposal lifecycle and voting rules. Read state without a wallet; sign writes from the DAO console.`}
+        right={<span className="chip chip-violet">{DAOS.length} DAOs · LP rail</span>}
       />
 
       <div className="mb-5 grid gap-4 overflow-hidden rounded-2xl border border-fuchsia-500/20 bg-gradient-to-br from-fuchsia-500/10 via-ink-900/80 to-violet-500/10 p-5 sm:grid-cols-[1fr_auto] sm:items-center sm:p-7">
@@ -36,11 +36,11 @@ export default function DaosPage() {
           <TokenPair size={56} linked className="hidden sm:inline-flex" />
           <div>
           <div className="label text-fuchsia-300">Monthly voting layer</div>
-          <h2 className="mt-2 text-xl font-bold text-ink-50">Your DAC LP share is the governance passport.</h2>
+          <h2 className="mt-2 text-xl font-bold text-ink-50">Monthly LP is the governance passport.</h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-ink-300">
-            DAC DAO exposes <span className="mono text-fuchsia-200">lpBalances(address)</span>.
-            OBSCURA surfaces that balance next to every DAO and keeps the monthly claim
-            history visible.
+            Every DAO runs the same unified spec: join with <span className="mono text-fuchsia-200">joinDAO()</span>,
+            claim <span className="mono text-fuchsia-200">100 LP</span> per 30-day epoch, propose with 50 LP, and vote
+            1 LP = 1 vote. The LP dashboard surfaces DAC&apos;s membership, epoch claim and voting weight live on-chain.
           </p>
           </div>
         </div>
@@ -71,8 +71,8 @@ export default function DaosPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="label">Developer mode</div>
-            <h2 className="mt-1 text-lg font-semibold">Every recovered function is still callable.</h2>
-            <p className="mt-1 text-sm text-ink-400">Use the raw contract console for unresolved bytecode selectors and live gas simulations.</p>
+            <h2 className="mt-1 text-lg font-semibold">Every spec function is callable.</h2>
+            <p className="mt-1 text-sm text-ink-400">Use the raw contract console for every function, event and live gas simulation on the new spec ABIs.</p>
           </div>
           <LinkPill href="/console">Open contract console</LinkPill>
         </div>

@@ -4,9 +4,10 @@ import Link from "next/link";
 import { useMemo } from "react";
 import { useBlockNumber } from "wagmi";
 import { useHydratedAccount as useAccount } from "@/lib/use-hydrated-account";
-import { DAOS } from "@/lib/contracts";
+import { DAO_KEYS, DAOS } from "@/lib/contracts";
 import { getSitePointerAddress } from "@/lib/site-pointer";
 import { isReadCallError, useRead, useReadMany } from "@/lib/hooks";
+import { metricDataKey, useDaoMetrics, type MetricCall } from "@/lib/verified-reads";
 import { fmt, shortAddr } from "@/lib/format";
 import {
   Card,
@@ -23,8 +24,14 @@ import { ObsTokenImage, TokenPair } from "@/components/token-images";
 /** Placeholder for "no wallet": never a contract or a real holder. */
 const NO_WALLET = "0x0000000000000000000000000000000000000001" as const;
 
-/** Compact label for a DAO read, e.g. proposalCount → proposal. */
-const callLabel = (fn: string) => fn.replace(/^get/, "").replace(/Count$/, "");
+/** Human-readable label for a DAO pulse metric. */
+const PULSE_LABELS: Record<string, string> = {
+  proposalCount: "Proposals",
+  getProjectCount: "Projects",
+  memberCount: "Members",
+  getCurrentEpoch: "Epoch",
+};
+const callLabel = (key: string) => PULSE_LABELS[key] ?? key.replace(/^_+get/, "").replace(/Count$/, "");
 
 /** One metric's value: only the read that reverted becomes "unavailable". */
 const metricValue = (value: unknown) => {
@@ -88,12 +95,14 @@ function TokenSnapshot() {
   const hasError = reads.some((read) => read.error);
   const headerLoading = nameRead.isLoading || symbolRead.isLoading;
   // Skeleton while a read is in flight; "—" (via fmt) once it has failed.
-  const amount = (read: { data?: bigint; isLoading: boolean }, dp = 2) =>
-    read.isLoading ? (
-      <span className="skeleton inline-block h-6 w-24 align-middle" />
-    ) : (
-      fmt(read.data, 18, dp)
-    );
+  const amount = (read: { data?: unknown; isLoading: boolean }, dp = 2) => {
+    if (read.isLoading) {
+      return <span className="skeleton inline-block h-6 w-24 align-middle" />;
+    }
+    if (isReadCallError(read.data)) return "unavailable";
+    if (read.data === undefined || read.data === null) return "—";
+    return fmt(read.data, 18, dp);
+  };
 
   return (
     <Card className="relative overflow-hidden lg:col-span-2" hover>
@@ -152,9 +161,9 @@ function TokenSnapshot() {
         <span className="text-xs text-ink-400">
           {remainingRead.isLoading ? (
             <span className="skeleton inline-block h-4 w-32 align-middle" />
-          ) : (
-            `${fmt(remainingRead.data, 18, 0)} OBS remaining to mint`
-          )}
+          ) : isReadCallError(remainingRead.data)
+            ? "unavailable"
+            : `${fmt(remainingRead.data, 18, 0)} OBS remaining to mint`}
         </span>
         <div className="flex gap-2">
           <LinkPill href="/token">Trade OBS</LinkPill>
@@ -165,33 +174,23 @@ function TokenSnapshot() {
   );
 }
 
+/**
+ * Every DAO in the live spec suite exposes the same unified AntarcticICE
+ * interface, so the home pulse reads the same three getters from all 14.
+ */
+const PULSE_CALLS: Record<string, MetricCall[]> = Object.fromEntries(
+  DAO_KEYS.map((key) => [
+    key,
+    [{ fn: "proposalCount" }, { fn: "memberCount" }, { fn: "getCurrentEpoch" }],
+  ]),
+);
 function DaoPulse() {
-  const cards = DAOS.map((dao) => {
-    const calls =
-      dao.key === "bee"
-        ? [{ fn: "getProposalCount" }, { fn: "getProjectCount" }, { fn: "getVaultBalance" }]
-        : dao.key === "corral"
-          ? [{ fn: "proposalCount" }, { fn: "memberCount" }, { fn: "vaultBalance" }]
-          : dao.key === "dac"
-            ? [{ fn: "proposalCount" }, { fn: "memberCount" }, { fn: "currentEpoch" }]
-            : dao.key === "iskon"
-              ? [{ fn: "proposalCount" }, { fn: "getMemberCount" }, { fn: "getCurrentMonth" }]
-              : dao.key === "forest"
-                ? [{ fn: "proposalCount" }, { fn: "getCurrentMonthId" }]
-                : dao.key === "ant"
-                  ? [{ fn: "proposalCount" }, { fn: "currentEpoch" }, { fn: "totalDaiRaised" }]
-                  : dao.key === "art" || dao.key === "water" || dao.key === "ecobrick" || dao.key === "hemp" || dao.key === "leyline" || dao.key === "mexico" || dao.key === "vault"
-                    ? [{ fn: "proposalCount" }, { fn: "memberCount" }, { fn: "getCurrentMonth" }]
-                    : [{ fn: "proposalCount" }, { fn: "memberCount" }];
-    return { dao, calls };
-  });
-
   return (
     <Card className="lg:col-span-2">
       <SectionTitle right={<LinkPill href="/daos">All DAOs</LinkPill>}>DAO pulse</SectionTitle>
       <div className="grid gap-2 sm:grid-cols-2">
-        {cards.map(({ dao, calls }) => (
-          <DaoPulseCard key={dao.key} dao={dao} calls={calls} />
+        {DAOS.map((dao) => (
+          <DaoPulseCard key={dao.key} dao={dao} calls={PULSE_CALLS[dao.key] ?? []} />
         ))}
       </div>
     </Card>
@@ -203,12 +202,14 @@ function DaoPulseCard({
   calls,
 }: {
   dao: (typeof DAOS)[number];
-  calls: { fn: string }[];
+  calls: MetricCall[];
 }) {
-  // allowFailure keeps a reverting read (e.g. Grow's memberCount) from
-  // rejecting the bundle: it becomes { __error } and its siblings still render.
-  const { data, isLoading } = useReadMany(dao.key, calls, { allowFailure: true });
+  // allowFailure keeps a reverting read from rejecting the bundle: it becomes
+  // { __error } and its siblings still render.
+  const { data, isLoading } = useDaoMetrics(dao.key, calls, { allowFailure: true });
   const [primary, ...secondary] = calls;
+  const labelOf = (c: MetricCall) => ("label" in c && c.label ? c.label : callLabel("fn" in c ? c.fn : c.verified));
+  const valueOf = (c: MetricCall | undefined) => (c ? data?.[metricDataKey(c)] : undefined);
   return (
     <Link
       href={`/daos/${dao.key}`}
@@ -226,17 +227,19 @@ function DaoPulseCard({
           <span className="skeleton inline-block h-5 w-12" />
         ) : (
           <>
-            <div className={`mono text-sm ${isReadCallError(data?.[primary.fn]) ? "text-ink-500" : "text-ink-50"}`}>
-              {metricValue(data?.[primary.fn])}
+            <div className={`mono text-sm ${isReadCallError(valueOf(primary)) ? "text-ink-500" : "text-ink-50"}`}>
+              {metricValue(valueOf(primary))}
             </div>
-            <div className="text-xs text-ink-400">{callLabel(primary.fn)}</div>
+            <div className="text-xs text-ink-400">{labelOf(primary)}</div>
             {secondary.length > 0 && (
               <div className="mt-1 space-y-0.5 text-[10px] leading-tight text-ink-500">
-                {secondary.map(({ fn }) => (
-                  <div key={fn} className="whitespace-nowrap">
-                    {callLabel(fn)}{" "}
-                    <span className={isReadCallError(data?.[fn]) ? "text-ink-500" : "text-ink-400"}>
-                      {metricValue(data?.[fn])}
+                {secondary.map((c, i) => (
+                  <div key={i} className="whitespace-nowrap">
+                    {labelOf(c)}{" "}
+                    <span className={isReadCallError(valueOf(c)) ? "text-ink-500" : "text-ink-400"}>
+                      {valueOf(c) !== undefined && !isReadCallError(valueOf(c))
+                        ? metricValue(valueOf(c))
+                        : "unavailable"}
                     </span>
                   </div>
                 ))}
@@ -255,7 +258,7 @@ function ArchitectureCard() {
     <Card className="overflow-hidden">
       <SectionTitle>One interface, every live contract</SectionTitle>
       <p className="text-sm leading-6 text-ink-300">
-        OBSCURA keeps every read and write pointed at the live Arbitrum deployments — core contracts plus 13 community DAOs.
+        OBSCURA keeps every read and write pointed at the live Arbitrum deployments — core contracts plus {DAOS.length} community DAOs.
         No mock balances, no hidden backend signer: your wallet signs every state change.
       </p>
       <div className="mt-5 space-y-3">
@@ -372,7 +375,7 @@ export default function Home() {
               Ship value. <span className="text-emerald-300">Vote monthly.</span> Stay verifiable.
             </h1>
             <p className="mt-3 max-w-2xl text-sm leading-6 text-ink-300 sm:text-base">
-              Trade the OBS curve, route capital through DAOs, use the DAC LP share as the
+              Trade the OBS curve, route capital through DAOs, use expiring monthly LP as the
               voting rail and verify merchant consent with a post-quantum signature.
             </p>
           </div>
@@ -401,8 +404,8 @@ export default function Home() {
       </div>
 
       <StatGrid>
-        <Stat label="OBS supply" value={statsLoading ? undefined : isReadCallError(stats?.totalSupply) ? "unavailable" : fmt(stats?.totalSupply as bigint, 18, 0)} sub={typeof stats?.totalSupply === "bigint" ? `${capProgress.toFixed(2)}% of cap` : undefined} tone="ok" />
-        <Stat label="OBS price" value={statsLoading ? undefined : isReadCallError(stats?.currentPrice) ? "unavailable" : `${fmt(stats?.currentPrice as bigint, 18, 7)} DAI`} sub="Bonding curve quote" tone="violet" />
+        <Stat label="OBS supply" value={statsLoading ? "Loading…" : isReadCallError(stats?.totalSupply) ? "unavailable" : fmt(stats?.totalSupply as bigint, 18, 0)} sub={typeof stats?.totalSupply === "bigint" ? `${capProgress.toFixed(2)}% of cap` : undefined} tone="ok" />
+        <Stat label="OBS price" value={statsLoading ? "Loading…" : isReadCallError(stats?.currentPrice) ? "unavailable" : `${fmt(stats?.currentPrice as bigint, 18, 7)} DAI`} sub="Bonding curve quote" tone="violet" />
         <Stat label="DAO deployments" value={String(DAOS.length)} sub="Treasuries + governance" />
         <Stat label="Chain" value="42161" sub="Arbitrum One" tone="warn" />
       </StatGrid>
@@ -436,7 +439,7 @@ export default function Home() {
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-ink-800 pt-5">
         <div>
           <div className="label">Governance rail</div>
-          <p className="mt-1 text-sm text-ink-300">DAC LP is the monthly vote token across the DAO suite.</p>
+          <p className="mt-1 text-sm text-ink-300">Every DAO issues 100 expiring LP per member each 30-day epoch — 50 LP proposes, 1 LP = 1 vote.</p>
         </div>
         <DaoQuickLinks />
       </div>

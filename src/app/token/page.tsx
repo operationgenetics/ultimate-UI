@@ -8,7 +8,7 @@ import { useReadContract } from "wagmi";
 import { useHydratedAccount as useAccount } from "@/lib/use-hydrated-account";
 import { ActionBanner, Card, Field, PageHeader, Row, SectionTitle, Stat, StatGrid, Tabs } from "@/components/ui";
 import { CONTRACTS, OBS_IMAGE_CID, OBS_IMAGE_URL } from "@/lib/contracts";
-import { useAction, useRead, useReadMany } from "@/lib/hooks";
+import { isReadCallError, useAction, useRead, useReadMany } from "@/lib/hooks";
 import { fmt, normalizeAmountInput, shortAddr } from "@/lib/format";
 import { ARB_DAI, erc20Abi } from "@/lib/external";
 import { PqcConsent } from "@/components/pqc-consent";
@@ -67,8 +67,8 @@ function TokenBalances() {
   return (
     <>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Stat label="Your OBS" value={fmt(obs, 18, 4)} sub={address ? shortAddr(address) : "Connect a wallet"} tone="ok" />
-        <Stat label="Your DAI" value={fmt(dai.data as bigint | undefined, 18, 4)} sub="Arbitrum DAI" tone="violet" />
+        <Stat label="Your OBS" value={address ? fmt(obs, 18, 4) : "Connect a wallet"} sub={address ? shortAddr(address) : "Wallet-scoped read"} tone="ok" />
+        <Stat label="Your DAI" value={address ? fmt(dai.data as bigint | undefined, 18, 4) : "Connect a wallet"} sub="Arbitrum DAI" tone="violet" />
       </div>
       {(obsError || dai.isError) && (
         <p className="mt-2 text-xs text-red-300">Could not read your token balances.</p>
@@ -182,10 +182,10 @@ function BuyPanel() {
         </Field>
         {badSlippage && <p className="text-xs text-red-300">slippage must be between 0 and 50%</p>}
         <div className="rounded-xl border border-ink-800 bg-ink-950/40 p-3">
-          <Row k="Curve quote" v={quoteLoading ? "quoting…" : `${fmt(cost, 18, 8)} DAI`} />
+          <Row k="Curve quote" v={quoteLoading ? "quoting…" : tokens > 0n ? `${fmt(cost, 18, 8)} DAI` : "Enter an OBS amount"} />
           <Row k="Max spend" v={`${fmt(maxDai, 18, 8)} DAI`} />
-          <Row k="DAI allowance" v={fmt(allowance, 18, 4)} />
-          <Row k="Your DAI" v={daiLoading ? "reading…" : fmt(daiBalance, 18, 4)} />
+          <Row k="DAI allowance" v={address ? fmt(allowance, 18, 4) : "Connect a wallet"} />
+          <Row k="Your DAI" v={!address ? "Connect a wallet" : daiLoading ? "reading…" : fmt(daiBalance, 18, 4)} />
         </div>
         {quoteError && <p className="text-xs text-red-300">Could not quote the curve cost.</p>}
         {allowanceError && <p className="text-xs text-red-300">Could not read your DAI allowance.</p>}
@@ -270,7 +270,7 @@ function ExitPanel() {
         and calculates the payout at execution time.
       </p>
       <div className="space-y-4">
-        <Field label="OBS amount" hint={`balance ${fmt(balance, 18, 4)}`}>
+        <Field label="OBS amount" hint={address ? `balance ${fmt(balance, 18, 4)}` : "connect wallet"}>
           <div className="relative">
             <input className="input pr-16" value={amount} onChange={(e) => setAmount(normalizeAmountInput(e.target.value))} placeholder="100" inputMode="decimal" />
             <span className="absolute right-3 top-2.5 text-xs text-ink-400">OBS</span>
@@ -298,7 +298,7 @@ function ExitPanel() {
             k="Estimated DAI out (quoteExit)"
             v={quoteLoading ? "quoting…" : daiOut !== undefined ? `${fmt(daiOut, 18, 8)} DAI` : "Enter an amount"}
           />
-          <Row k="Minimum DAI out" v={minOut !== undefined ? `${fmt(minOut, 18, 8)} DAI` : "—"} />
+          <Row k="Minimum DAI out" v={minOut !== undefined ? `${fmt(minOut, 18, 8)} DAI` : "Enter an amount"} />
           <Row
             k="Quote status"
             v={
@@ -307,7 +307,7 @@ function ExitPanel() {
               ) : daiOut !== undefined ? (
                 <span className="text-emerald-300">ok</span>
               ) : (
-                "—"
+                "Enter an amount"
               )
             }
           />
@@ -370,7 +370,7 @@ function GovernancePanel() {
       { fn: "nonces", args: [address ?? NO_WALLET] },
     ],
     // These are all wallet-scoped: never read (or show) the placeholder's data.
-    { enabled: !!address },
+    { enabled: !!address, allowFailure: true },
   );
   const action = useAction();
   return (
@@ -422,8 +422,9 @@ export default function TokenPage() {
     { fn: "totalBurned" },
     { fn: "BASE_PRICE" },
     { fn: "SLOPE" },
+    { fn: "WOTS_VERIFIER" },
     { fn: "pqVerifier" },
-  ]);
+  ], { allowFailure: true });
   const [tab, setTab] = useState("trade");
 
   return (
@@ -451,7 +452,7 @@ export default function TokenPage() {
 
       <StatGrid>
         <Stat label="Total supply" value={fmt(data?.totalSupply as bigint, 18, 2)} sub={`${data?.symbol ?? "OBS"}`} tone="ok" />
-        <Stat label="Current price" value={`${fmt(data?.currentPrice as bigint, 18, 8)} DAI`} sub="Live curve read" tone="violet" />
+        <Stat label="Current price" value={isReadCallError(data?.currentPrice) ? "unavailable" : `${fmt(data?.currentPrice as bigint, 18, 8)} DAI`} sub="Live curve read" tone="violet" />
         <Stat label="DAI reserve" value={fmt(data?.daiReserve as bigint, 18, 2)} sub="Liquidity backing" tone="warn" />
         <Stat label="Remaining mintable" value={fmt(data?.remainingMintable as bigint, 18, 2)} sub={`cap ${fmt(data?.MAX_SUPPLY as bigint, 18, 0)}`} />
       </StatGrid>
@@ -479,7 +480,8 @@ export default function TokenPage() {
             <div className="mt-5 space-y-2 text-sm text-ink-400">
               <Row k="Permit" v="EIP-2612" />
               <Row k="Votes" v="ERC-5805 style checkpoints" />
-              <Row k="PQC hook" v="Linked verifier" />
+              <Row k="WOTS+ verifier" v={<span className="mono text-xs">{String(data?.WOTS_VERIFIER ?? "—")}</span>} />
+              <Row k="Hybrid PQ attestor role" v={<span className="mono text-xs">{String(data?.pqVerifier ?? "—")}</span>} />
             </div>
           </Card>
         </div>
@@ -501,7 +503,8 @@ export default function TokenPage() {
             <SectionTitle>Addresses</SectionTitle>
             <Row k="OBS" v={<span className="mono text-xs">{CONTRACTS.obs.address}</span>} />
             <Row k="DAI" v={<span className="mono text-xs">{ARB_DAI}</span>} />
-            <Row k="PQC verifier" v={<span className="mono text-xs">{String(data?.pqVerifier ?? "linked on-chain")}</span>} />
+            <Row k="WOTS+ verifier (on-chain)" v={<span className="mono text-xs">{String(data?.WOTS_VERIFIER ?? "—")}</span>} />
+            <Row k="Hybrid PQ attestor role" v={<span className="mono text-xs">{String(data?.pqVerifier ?? "—")}</span>} />
             <Row k="Token image" v={<span className="mono text-xs">{OBS_IMAGE_CID}</span>} />
             <p className="mt-5 text-xs leading-5 text-ink-500">
               Reads are decoded against the recovered ABI. Unresolved bytecode selectors

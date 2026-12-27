@@ -253,18 +253,22 @@ function ApproveObs({
 
 function PqcCard() {
   const { address } = useAccount();
-  const { data, error: pqcError } = useReadMany("loan", [
-    { fn: "isPqcEnrolled", args: [address ?? LOAN] },
-    { fn: "pqcNonce", args: [address ?? LOAN] },
-    { fn: "pqcKeyHash", args: [address ?? LOAN] },
-  ]);
+  const { data, error: pqcError } = useReadMany(
+    "loan",
+    [
+      { fn: "isPqcEnrolled", args: [address ?? LOAN] },
+      { fn: "pqcNonce", args: [address ?? LOAN] },
+      { fn: "pqcKeyHash", args: [address ?? LOAN] },
+    ],
+    { enabled: !!address, allowFailure: true },
+  );
   const action = useAction();
   const enrolled = data?.isPqcEnrolled === true;
   const nonce = typeof data?.pqcNonce === "bigint" ? data.pqcNonce : undefined;
   const keyHash = typeof data?.pqcKeyHash === "string" ? data.pqcKeyHash : undefined;
   return (
     <Card>
-      <SectionTitle right={<span className={enrolled ? "chip chip-ok" : "chip chip-warn"}>{enrolled ? "Enrolled" : "Not enrolled"}</span>}>
+      <SectionTitle right={<span className={enrolled ? "chip chip-ok" : "chip chip-warn"}>{!address ? "Connect wallet" : enrolled ? "Enrolled" : "Not enrolled"}</span>}>
         PQC enrollment
       </SectionTitle>
       <p className="text-sm leading-6 text-ink-400">
@@ -277,9 +281,21 @@ function PqcCard() {
         for your wallet signature.
       </p>
       <div className="mt-3">
-        <Row k="Enrolled" v={enrolled ? <span className="text-emerald-300">Yes</span> : <span className="text-amber-300">No — enroll to transact</span>} />
-        <Row k="Key index (nonce)" v={nonce !== undefined ? nonce.toString() : "—"} />
-        <Row k="Current key hash" v={keyHash ? <span className="mono text-xs">{shortAddr(keyHash, 8)}</span> : "—"} />
+        <Row
+          k="Enrolled"
+          v={
+            !address
+              ? "Connect a wallet"
+              : enrolled
+                ? <span className="text-emerald-300">Yes</span>
+                : <span className="text-amber-300">No — enroll to transact</span>
+          }
+        />
+        <Row k="Key index (nonce)" v={!address ? "Connect a wallet" : nonce !== undefined ? nonce.toString() : "—"} />
+        <Row
+          k="Current key hash"
+          v={!address ? "Connect a wallet" : keyHash ? <span className="mono text-xs">{shortAddr(keyHash, 8)}</span> : "—"}
+        />
       </div>
       {pqcError && (
         <p className="mt-2 text-xs text-red-300">
@@ -413,7 +429,7 @@ function StakePanel() {
           </button>
         </div>
         <div className="rounded-xl border border-ink-800 bg-ink-950/40 p-3">
-          <Row k="Shares you would receive" v={fmt(sharesQuote, 18, 4)} />
+          <Row k="Shares you would receive" v={wei > 0n ? fmt(sharesQuote, 18, 4) : "Enter an amount"} />
           <Row k="Minimum stake" v={`${fmt(minStake as bigint, 18, 4)} OBS`} />
         </div>
         {badAmount && <p className="text-xs text-red-300">invalid amount</p>}
@@ -482,7 +498,7 @@ function UnstakePanel() {
       <div className="space-y-3">
         <AmountInput
           label="Shares to burn"
-          hint={`you hold ${fmt(myShares, 18, 4)}`}
+          hint={address ? `you hold ${fmt(myShares, 18, 4)}` : "connect wallet"}
           value={shares}
           onChange={setShares}
           suffix="SH"
@@ -495,8 +511,8 @@ function UnstakePanel() {
           </p>
         )}
         <div className="rounded-xl border border-ink-800 bg-ink-950/40 p-3">
-          <Row k="You would receive" v={`${fmt(assetsQuote, 18, 4)} OBS`} />
-          <Row k="Your shares" v={fmt(myShares, 18, 4)} />
+          <Row k="You would receive" v={wei > 0n ? `${fmt(assetsQuote, 18, 4)} OBS` : "Enter an amount"} />
+          <Row k="Your shares" v={address ? fmt(myShares, 18, 4) : "Connect a wallet"} />
         </div>
         <div className="flex gap-2">
           <button
@@ -543,8 +559,9 @@ function BorrowPanel() {
   const { data: ceiling } = useRead<bigint>("loan", "scoreLtvCeiling", [address ?? LOAN], {
     enabled: !!address,
   });
-  const { data: rate } = useRead<bigint>("loan", "annualRateFor", [score ?? 0n, term], {
-    enabled: score !== undefined && score !== null,
+  // Public rate quote: genesis score 500 when no wallet is connected (the
+  // contract returns the same rate for score 0), live score once connected.
+  const { data: rate } = useRead<bigint>("loan", "annualRateFor", [score ?? 500n, term], {
     staleTime: 3_000,
   });
   const { data: termSecs } = useRead<bigint>("loan", "termSeconds", [term], { staleTime: 60_000 });
@@ -618,8 +635,8 @@ function BorrowPanel() {
           />
           <Row k="Your LTV ceiling" v={!address ? "Connect a wallet" : pct(ceiling as bigint)} />
           <Row k="Rate for this term" v={`${pct(rate as bigint)} / year`} />
-          <Row k="Loan-to-value" v={ltv !== undefined ? `${ltv.toFixed(2)}%` : "—"} />
-          <Row k="Max borrow at ceiling" v={maxAmt ? `${fmt(maxAmt, 18, 4)} OBS` : "—"} />
+          <Row k="Loan-to-value" v={ltv !== undefined ? `${ltv.toFixed(2)}%` : "Enter amount + collateral"} />
+          <Row k="Max borrow at ceiling" v={!address ? "Connect a wallet" : maxAmt ? `${fmt(maxAmt, 18, 4)} OBS` : "Enter collateral"} />
           <Row
             k="Contract eligibility"
             v={
@@ -847,7 +864,7 @@ function PositionCard() {
     ],
     // Every read here is "your" position: without a wallet the placeholder
     // address would be shown as the visitor's.
-    { enabled: !!address, refetchInterval: 15_000 },
+    { enabled: !!address, allowFailure: true, refetchInterval: 15_000 },
   );
   const debt = Array.isArray(data?.debtOf) ? (data.debtOf as [bigint, bigint]) : undefined;
   const loan = Array.isArray(data?.loans) ? (data.loans as unknown[]) : undefined;
@@ -910,7 +927,7 @@ function RiskCard() {
     { fn: "LIQUIDATION_BOUNTY_BPS" },
     { fn: "LIQUIDATION_HEADROOM_BPS" },
     { fn: "solvency" },
-  ]);
+  ], { allowFailure: true });
   const solv = Array.isArray(data?.solvency) ? (data.solvency as bigint[]) : undefined;
   return (
     <Card>
@@ -967,7 +984,7 @@ function LiquidationsCard() {
       { fn: "isLiquidatable", args: [probe] },
       { fn: "debtOf", args: [probe] },
     ],
-    { enabled: !!who, refetchInterval: 15_000 },
+    { enabled: !!who, allowFailure: true, refetchInterval: 15_000 },
   );
   const liq = Array.isArray(status?.isLiquidatable)
     ? (status.isLiquidatable as [boolean, string])
@@ -1137,7 +1154,7 @@ export default function LoansPage() {
     { fn: "totalPrincipalOut" },
     { fn: "utilizationBps" },
     { fn: "stakerAprBps" },
-  ]);
+  ], { allowFailure: true });
   const apr = Array.isArray(data?.stakerAprBps) ? (data.stakerAprBps as bigint[]) : undefined;
   const util = data?.utilizationBps as bigint | undefined;
   const utilPct = util !== undefined ? Math.min(100, Number(util) / 100) : 0;

@@ -66,7 +66,7 @@ function TerminalCard() {
     { fn: "pqcVerifier" },
     { fn: "MAX_CONSENT_WINDOW" },
     { fn: "CONSENT_TYPEHASH" },
-  ]);
+  ], { allowFailure: true });
   const known = (k: string) => data?.[k] !== undefined;
   const verifier = asAddress(data?.pqcVerifier);
   const owner = asAddress(data?.owner);
@@ -111,7 +111,7 @@ function MerchantStation() {
     { fn: "isMerchantRegistered", args: [who] },
     { fn: "merchants", args: [who] },
     { fn: "getMerchantStats", args: [who] },
-  ]);
+  ], { allowFailure: true });
   const shaped = /^0x[0-9a-fA-F]{64}$/.test(commitment);
   const isZero = commitment.toLowerCase() === ZERO_COMMITMENT;
   const valid = shaped && !isZero;
@@ -501,7 +501,7 @@ function ReplayInspector() {
     { fn: "usedLeaves", args: [hash32(leaf)] },
     { fn: "usedProofs", args: [hash32(proof)] },
     { fn: "usedNonces", args: [ownerOk ? nonceOwner : NO_WALLET, /^\d+$/.test(nonce) ? BigInt(nonce || "0") : 0n] },
-  ]);
+  ], { allowFailure: true });
   const flag = (v: unknown, valid: boolean) =>
     !valid ? <span className="text-xs text-ink-500">enter a value</span> : v === undefined ? "Unknown" : v ? <span className="text-amber-300">used</span> : <span className="text-emerald-300">unused</span>;
   return (
@@ -970,7 +970,7 @@ function Storefront() {
   );
 }
 export default function PosPage() {
-  const { data } = useReadMany("pos", [{ fn: "owner" }, { fn: "paused" }, { fn: "isMerchantRegistered", args: [NO_WALLET] }]);
+  const { data } = useReadMany("pos", [{ fn: "owner" }, { fn: "paused" }, { fn: "isMerchantRegistered", args: [NO_WALLET] }], { allowFailure: true });
   const owner = asAddress(data?.owner);
   return (
     <div>

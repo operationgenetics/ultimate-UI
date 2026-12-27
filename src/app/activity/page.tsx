@@ -2,11 +2,11 @@
 
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { createPublicClient, parseAbiItem, formatUnits, type Address } from "viem";
+import { createPublicClient, parseAbiItem, type Address, type Log } from "viem";
 import { arbitrum } from "viem/chains";
-import { Card, Empty, PageHeader, SectionTitle, Stat, StatGrid, Tabs } from "@/components/ui";
+import { Card, Empty, PageHeader, SectionTitle, Stat, Tabs } from "@/components/ui";
 import { TokenPair } from "@/components/token-images";
-import { CHAIN_ID, CONTRACTS, DAO_KEYS, DAOS, RPC_URL } from "@/lib/contracts";
+import { CONTRACTS, DAO_KEYS, DAOS, RPC_URL } from "@/lib/contracts";
 import { fmt, shortAddr } from "@/lib/format";
 import { cspResilientRpcTransport } from "@/lib/rpc-transport";
 
@@ -28,12 +28,13 @@ type EventItem = {
 type TransferItem = { from: string; to: string; value: bigint; txHash: string; blockNumber: number; logIndex: number };
 
 const TRANSFER = parseAbiItem("event Transfer(address indexed from, address indexed to, uint256 value)");
-const PROPOSAL_CREATED = parseAbiItem("event ProposalCreated(uint256 indexed proposalId, address indexed proposer)");
-const VOTED = parseAbiItem("event Voted(uint256 indexed proposalId, address indexed voter, bool support, uint256 weight)");
-const MEMBER_JOINED = parseAbiItem("event MemberJoined(address indexed member)");
-const LP_CLAIMED = parseAbiItem("event MonthlyLPClaimed(address indexed member, uint256 epoch, uint256 amount)");
+const PROPOSAL_CREATED = parseAbiItem("event ProposalCreated(uint256 indexed proposalId, address indexed proposer, uint256 indexed projectId, uint256 obsAmount, address recipient, string description, uint256 deadline, uint256 costPaid)");
+const MEMBER_JOINED = parseAbiItem("event MemberJoined(address indexed member, uint256 timestamp)");
+const LP_CLAIMED = parseAbiItem("event MonthlyLPIssued(address indexed member, uint256 indexed epoch, uint256 amount)");
 
 const DAO_ADDRS = DAOS.map((d) => ({ key: d.key, addr: d.address as Address, short: d.short }));
+
+type DaoLog = Log & { __dao: string; args: Record<string, unknown> };
 
 async function fetchRecent() {
   const latest = await client.getBlockNumber();
@@ -47,15 +48,15 @@ async function fetchRecent() {
     Promise.all(DAO_ADDRS.map((d) => client.getLogs({ address: d.addr, event: LP_CLAIMED, fromBlock, toBlock: latest }).then(logs => logs.map(l => ({...l, __dao:d.key}))).catch(() => []))).then(r => r.flat()),
   ]);
 
-  const tItems: TransferItem[] = transfers.slice(-80).reverse().map((l: any) => ({
-    from: l.args.from, to: l.args.to, value: l.args.value ?? 0n,
+  const tItems: TransferItem[] = transfers.slice(-80).reverse().map((l) => ({
+    from: l.args.from as string, to: l.args.to as string, value: (l.args.value ?? 0n) as bigint,
     txHash: l.transactionHash, blockNumber: Number(l.blockNumber), logIndex: Number(l.logIndex),
   }));
 
   const ev: EventItem[] = [];
-  for (const l of proposalLogs as any[]) ev.push({ contract: l.__dao, name: "ProposalCreated", txHash: l.transactionHash, blockNumber: Number(l.blockNumber), logIndex: Number(l.logIndex), address: l.address, args: { proposalId: String(l.args.proposalId ?? ""), proposer: l.args.proposer } });
-  for (const l of joinLogs as any[]) ev.push({ contract: l.__dao, name: "MemberJoined", txHash: l.transactionHash, blockNumber: Number(l.blockNumber), logIndex: Number(l.logIndex), address: l.address, args: { member: l.args.member } });
-  for (const l of claimLogs as any[]) ev.push({ contract: l.__dao, name: "MonthlyLPClaimed", txHash: l.transactionHash, blockNumber: Number(l.blockNumber), logIndex: Number(l.logIndex), address: l.address, args: { member: l.args.member, epoch: String(l.args.epoch ?? ""), amount: String(l.args.amount ?? "") } });
+  for (const l of proposalLogs as DaoLog[]) ev.push({ contract: l.__dao, name: "ProposalCreated", txHash: l.transactionHash!, blockNumber: Number(l.blockNumber), logIndex: Number(l.logIndex), address: l.address, args: { proposalId: String(l.args.proposalId ?? ""), proposer: l.args.proposer, projectId: String(l.args.projectId ?? "") } });
+  for (const l of joinLogs as DaoLog[]) ev.push({ contract: l.__dao, name: "MemberJoined", txHash: l.transactionHash!, blockNumber: Number(l.blockNumber), logIndex: Number(l.logIndex), address: l.address, args: { member: l.args.member, timestamp: String(l.args.timestamp ?? "") } });
+  for (const l of claimLogs as DaoLog[]) ev.push({ contract: l.__dao, name: "MonthlyLPIssued", txHash: l.transactionHash!, blockNumber: Number(l.blockNumber), logIndex: Number(l.logIndex), address: l.address, args: { member: l.args.member, epoch: String(l.args.epoch ?? ""), amount: String(l.args.amount ?? "") } });
   ev.sort((a,b) => b.blockNumber - a.blockNumber || b.logIndex - a.logIndex);
 
   // leaderboard
