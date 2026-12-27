@@ -184,6 +184,26 @@ function watchChainChanges(provider: InjectedProvider) {
 }
 
 /**
+ * Wait for late-injected wallets only once per page load. After the first
+ * wait, subsequent calls fail fast when no provider exists so reads don't hang
+ * in a perpetual loading state on strict-CSP gateways without a wallet.
+ */
+let initialProviderWait: Promise<InjectedProvider | undefined> | null = null;
+
+function getOrWaitForProvider(waitMs: number): Promise<InjectedProvider | undefined> {
+  const existing = getInjectedProvider();
+  if (existing) return Promise.resolve(existing);
+  if (initialProviderWait) return initialProviderWait;
+  initialProviderWait = waitForInjectedProvider(waitMs).then((p) => {
+    // If nothing appeared, keep the resolved null so later calls fail fast.
+    // A provider that appears after the window is still picked up by the
+    // direct getInjectedProvider() check above on future calls.
+    return p;
+  });
+  return initialProviderWait;
+}
+
+/**
  * Lazy EIP-1193 provider usable directly as a viem `custom()` transport.
  * Resolution happens per request so late-injected wallets work, and the chain
  * is verified once per provider so a wallet on another chain never answers
@@ -196,7 +216,7 @@ const lazyInjectedProvider = {
     // Otherwise only use an already-present provider to avoid stalling normal
     // reads when no wallet exists.
     const provider = shouldPreferInjectedProvider()
-      ? await waitForInjectedProvider(2_000)
+      ? await getOrWaitForProvider(2_000)
       : getInjectedProvider();
     if (!provider) {
       throw new Error(
@@ -286,10 +306,43 @@ export function cspAwareHttp(url: string, config: HttpTransportConfig = {}): Tra
  * CSP-resilient RPC transport for any viem/wagmi client:
  * public HTTP RPC first (unchanged when allowed), injected EIP-1193 wallet
  * provider when CSP blocks external fetches.
+ *
+ * On IPFS gateways (where strict CSP blocks external fetch) use the injected
+ * wallet provider directly to avoid a doomed/hanging HTTP attempt.
  */
 export function cspResilientRpcTransport(...urls: string[]): Transport {
-  return fallback([
-    ...urls.map((url) => cspAwareHttp(url)),
-    injectedRpcTransport(),
-  ]);
+  // On IPFS gateways external RPC is blocked by strict CSP; go straight to the
+  // injected wallet provider. This is decided at creation time (module load in
+  // browser) so the transport never attempts a blocked fetch.
+  if (typeof window !== "undefined" && isIpfsGatewayHost()) {
+    return injectedRpcTransport();
+  }
+  const httpFallback = fallback(urls.map((url) => cspAwareHttp(url)));
+  const injected = injectedRpcTransport();
+  return (options) => {
+    const http = httpFallback(options);
+    const inj = injected(options);
+    return {
+      ...http,
+      async request(args: any) {
+        // On strict-CSP gateways the external HTTP RPC is blocked; go
+        // straight to the injected wallet provider so reads don't hang.
+        if (shouldPreferInjectedProvider()) {
+          try {
+            return await inj.request(args);
+          } catch (e) {
+            // If the injected path fails (no wallet / wrong chain), fall back
+            // to HTTP so the real error surfaces when HTTP is actually usable.
+            if (isExternalConnectBlocked()) throw e;
+            return await http.request(args);
+          }
+        }
+        try {
+          return await http.request(args);
+        } catch (e) {
+          return await inj.request(args);
+        }
+      },
+    } as any;
+  };
 }
