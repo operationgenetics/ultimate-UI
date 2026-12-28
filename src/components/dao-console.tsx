@@ -24,6 +24,7 @@ import {
 } from "@/components/ui";
 import { TokenPair } from "@/components/token-images";
 import { PqcConsent } from "@/components/pqc-consent";
+import { usePqcMode } from "@/lib/use-pqc-mode";
 
 const DUMMY = "0x0000000000000000000000000000000000000001" as const;
 
@@ -904,7 +905,9 @@ function ActionPanel({ dao }: { dao: ContractKey }) {
   const [amount, setAmount] = useState("");
   const [proposalId, setProposalId] = useState("0");
   const [support, setSupport] = useState(true);
+  const [depositPqcSigned, setDepositPqcSigned] = useState(false);
   const { address } = useAccount();
+  const pqcMode = usePqcMode();
   const depositAction = useAction();
   const approveAction = useAction();
   const claimAction = useAction();
@@ -952,7 +955,7 @@ function ActionPanel({ dao }: { dao: ContractKey }) {
                   />
                   <button
                     className="btn btn-ghost btn-sm"
-                    disabled={!approved || !address || depositAction.isPending}
+                    disabled={!approved || !address || depositAction.isPending || (pqcMode && !depositPqcSigned)}
                     onClick={() => void depositAction.write({ contract: dao, fn: depositFn, args: [amountWei], value: 0n })}
                   >
                     {depositAction.isPending ? "Depositing…" : "Deposit"}
@@ -978,6 +981,17 @@ function ActionPanel({ dao }: { dao: ContractKey }) {
                     {approveAction.isPending ? "Approving…" : approved ? `✓ ${depositToken.symbol} approved` : `Approve ${depositToken.symbol}`}
                   </button>
                 )}
+                <div className="mt-2">
+                  <PqcConsent
+                    contract={dao}
+                    action="depositOBS"
+                    arg1={amountWei}
+                    arg2={0n}
+                    label="Sign deposit consent (PQC/WOTS+)"
+                    onSigned={(proof) => setDepositPqcSigned(!!proof)}
+                  />
+                  {pqcMode && !depositPqcSigned && <p className="mt-1 text-xs text-amber-300">PQC mode is on — sign PQC/WOTS+ consent before deposit.</p>}
+                </div>
                 <ActionBanner {...approveAction} onReset={approveAction.reset} successText={`${depositToken.symbol} allowance updated`} />
                 <ActionBanner {...depositAction} onReset={depositAction.reset} successText="OBS deposit submitted" />
               </div>
