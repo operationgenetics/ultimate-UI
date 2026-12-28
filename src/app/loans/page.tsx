@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   encodeFunctionData,
   formatUnits,
@@ -589,6 +589,11 @@ function BorrowPanel() {
   const maxAmt = ceiling && coll > 0n ? (coll * (ceiling as bigint)) / 10000n : undefined;
   const availableBorrow = typeof availableLiquidity === "bigint" ? availableLiquidity : undefined;
   const actualBorrowable = maxAmt !== undefined && availableBorrow !== undefined ? (maxAmt < availableBorrow ? maxAmt : availableBorrow) : maxAmt ?? availableBorrow;
+  useEffect(() => {
+    if (actualBorrowable !== undefined && actualBorrowable > 0n && collateral.trim() && !amount.trim()) {
+      setAmount(formatUnits(actualBorrowable, 18));
+    }
+  }, [actualBorrowable, collateral, amount]);
 
   const borrow = async () => {
     if (!amt || !coll || busy) return;
@@ -617,8 +622,15 @@ function BorrowPanel() {
       </p>
       <div className="space-y-3">
         <div className="grid gap-3 sm:grid-cols-2">
-          <AmountInput label="Amount to borrow" value={amount} onChange={setAmount} />
-          <AmountInput label="Collateral (OBS)" value={collateral} onChange={setCollateral} />
+          <Field label="Amount to borrow" hint={actualBorrowable !== undefined ? `Max available now: ${fmt(actualBorrowable, 18, 4)} OBS` : "Enter collateral to auto-calculate"}>
+            <div className="flex gap-2">
+              <input className="input" value={amount} onChange={(e) => setAmount(normalizeAmountInput(e.target.value))} placeholder="0.0" inputMode="decimal" />
+              <button type="button" className="btn btn-ghost btn-sm" disabled={actualBorrowable === undefined || actualBorrowable <= 0n} onClick={() => actualBorrowable !== undefined && setAmount(formatUnits(actualBorrowable, 18))}>Max</button>
+            </div>
+          </Field>
+          <Field label="Collateral (OBS)" hint={maxAmt !== undefined ? `LTV allows up to ${fmt(maxAmt, 18, 4)} OBS` : "OBS locked as collateral"}>
+            <input className="input" value={collateral} onChange={(e) => { const v = normalizeAmountInput(e.target.value); setCollateral(v); }} placeholder="0.0" inputMode="decimal" />
+          </Field>
         </div>
         {badAmount && <p className="text-xs text-red-300">invalid amount</p>}
         {badCollateral && <p className="text-xs text-red-300">invalid collateral amount</p>}
