@@ -552,6 +552,7 @@ function BorrowPanel() {
   const action = useAction();
   const [busy, setBusy] = useState(false);
   const [signError, setSignError] = useState<string | undefined>();
+  const { data: availableLiquidity } = useRead<bigint>("loan", "availableLiquidity", undefined, { refetchInterval: 15_000 });
 
   const { data: score } = useRead<bigint>("loan", "creditScore", [address ?? LOAN], {
     enabled: !!address,
@@ -629,6 +630,7 @@ function BorrowPanel() {
           </select>
         </Field>
         <div className="rounded-xl border border-ink-800 bg-ink-950/40 p-3">
+          <Row k="Available to borrow now" v={availableLiquidity !== undefined ? `${fmt(availableLiquidity, 18, 4)} OBS` : "—"} />
           <Row
             k="Your credit score"
             v={!address ? "Connect a wallet" : score !== undefined && score !== null ? String(score) : "—"}
@@ -1202,7 +1204,7 @@ export default function LoansPage() {
 
       <StatGrid>
         <Stat label="Pool assets (OBS)" value={fmt(data?.totalPoolAssets as bigint, 18, 2)} sub="All staked OBS" tone="ok" />
-        <Stat label="Available liquidity" value={fmt(data?.availableLiquidity as bigint, 18, 2)} sub="Borrowable now" tone="violet" />
+        <Stat label="Available to borrow (OBS)" value={fmt(data?.availableLiquidity as bigint, 18, 2)} sub="Pool liquidity available now" tone="violet" />
         <Stat label="Staker APR (net)" value={apr ? `${pct(apr[1])}` : "—"} sub={apr ? `gross ${pct(apr[0])}` : "No loans yet"} tone="warn" />
         <Stat label="Principal out" value={fmt(data?.totalPrincipalOut as bigint, 18, 2)} sub="Borrowed across pool" />
       </StatGrid>
