@@ -292,6 +292,13 @@ export const specDaoAbi = [
   },
   {
     "type": "function",
+    "name": "syncVault",
+    "inputs": [],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
     "name": "executeProposalWithRobotAuth",
     "inputs": [
       {

@@ -265,6 +265,17 @@ contract HempOffGridDAO {
         emit VaultDeposit(OBS_TOKEN, msg.sender, amount);
     }
 
+
+    /// @notice Credits OBS already held by this contract (direct transfer or PQC pqcTransfer) into vault accounting.
+    /// @dev Safe: only increases accounting to actual balance; never withdraws.
+    function syncVault() external {
+        uint256 bal = IERC20(OBS_TOKEN).balanceOf(address(this));
+        if (bal > obsVaultBalance) {
+            uint256 credited = bal - obsVaultBalance;
+            obsVaultBalance = bal;
+            emit VaultDeposit(OBS_TOKEN, msg.sender, credited);
+        }
+    }
     /// @notice Reads real OBS bonding-curve DAI raised. Tries totalDaiCollected() then daiReserve().
     function obsBondingCurveDaiRaised() public view returns (uint256 raised) {
         (bool ok, bytes memory ret) = OBS_TOKEN.staticcall(abi.encodeWithSignature("totalDaiCollected()"));

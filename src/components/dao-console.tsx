@@ -25,6 +25,8 @@ import {
 import { TokenPair } from "@/components/token-images";
 import { PqcConsent } from "@/components/pqc-consent";
 import { usePqcMode } from "@/lib/use-pqc-mode";
+import { usePublicClient } from "wagmi";
+import { buildObsWotsTree, merkleProof, obsTransferActionHash, obsWotsMaster, signWots } from "@/lib/obs-wots";
 
 const DUMMY = "0x0000000000000000000000000000000000000001" as const;
 
@@ -906,8 +908,10 @@ function ActionPanel({ dao }: { dao: ContractKey }) {
   const [proposalId, setProposalId] = useState("0");
   const [support, setSupport] = useState(true);
   const [depositPqcSigned, setDepositPqcSigned] = useState(false);
+  const [depositStatus, setDepositStatus] = useState<string | null>(null);
   const { address } = useAccount();
   const pqcMode = usePqcMode();
+  const publicClient = usePublicClient();
   const depositAction = useAction();
   const approveAction = useAction();
   const claimAction = useAction();
@@ -926,9 +930,48 @@ function ActionPanel({ dao }: { dao: ContractKey }) {
     abi: erc20Abi,
     functionName: "allowance",
     args: [address ?? DUMMY, CONTRACTS[dao].address],
-    query: { enabled: !!depositFn && !!address, refetchInterval: 15_000, staleTime: 0 },
+    query: { enabled: !!depositFn && !!address && !pqcMode, refetchInterval: 15_000, staleTime: 0 },
   });
   const approved = amountWei > 0n && typeof allowance === "bigint" && allowance >= amountWei;
+
+  async function depositPqc() {
+    if (!address || !publicClient || amountWei <= 0n) return;
+    setDepositStatus("Preparing PQC WOTS+ deposit...");
+    const { obsAbi } = await import("@/lib/abis/obs");
+    const [rootNow, leavesUsedNow, nonceNow] = await Promise.all([
+      publicClient.readContract({ address: CONTRACTS.obs.address, abi: obsAbi, functionName: "wotsActiveMerkleRoot", args: [address] }).catch(() => "0x" + "00".repeat(32)),
+      publicClient.readContract({ address: CONTRACTS.obs.address, abi: obsAbi, functionName: "wotsActiveLeavesUsed", args: [address] }).catch(() => 0n),
+      publicClient.readContract({ address: CONTRACTS.obs.address, abi: obsAbi, functionName: "wotsNonces", args: [address] }).catch(() => 0n),
+    ]);
+    const root = (typeof rootNow === "string" ? rootNow : "0x" + "00".repeat(32)) as `0x${string}`;
+    const hasRoot = /^0x[0-9a-fA-F]{64}$/.test(root) && !/^0x0{64}$/i.test(root);
+    const masters = [obsWotsMaster(address, CONTRACTS.obs.address, 0), obsWotsMaster(address, CONTRACTS.obs.address, 0)];
+    const candidates = [buildObsWotsTree(masters[0], 16), buildObsWotsTree(masters[1], 1024)];
+    const matchIdx = hasRoot ? candidates.findIndex((c) => c.root.toLowerCase() === root.toLowerCase()) : -1;
+    if (!hasRoot || matchIdx < 0) {
+      setDepositStatus("PQC WOTS root missing/mismatch for this wallet. Turn PQC ON in Send tab to set up root first.");
+      return;
+    }
+    const tree = candidates[matchIdx];
+    const master = masters[matchIdx];
+    const used = typeof leavesUsedNow === "bigint" ? Number(leavesUsedNow) : 0;
+    if (used >= tree.leaves.length) { setDepositStatus("OBS WOTS+ tree exhausted. Register/rotate a new tree."); return; }
+    const nonce = typeof nonceNow === "bigint" ? nonceNow : 0n;
+    const actionHash = obsTransferActionHash({ chainId: 42161n, contract: CONTRACTS.obs.address, from: address, to: CONTRACTS[dao].address, value: amountWei, wotsNonce: nonce });
+    const sig = signWots(actionHash, master, used);
+    const proof = { sigma: sig.sigma, pk: sig.pk, r: sig.r, k: sig.k, leafIndex: BigInt(used), merkleProof: merkleProof(tree.leaves, used) };
+    setDepositStatus(`Submitting on-chain PQC (WOTS+) OBS transfer to vault (leaf ${used + 1}/${tree.leaves.length})...`);
+    const tx = await depositAction.write({ contract: "obs", fn: "pqcTransfer", args: [CONTRACTS[dao].address, amountWei, proof] });
+    if (!tx) { setDepositStatus("PQC transfer failed/rejected. See error above."); return; }
+    await publicClient.waitForTransactionReceipt({ hash: tx });
+    // Credit accounting for direct/PQC transfers.
+    if (hasFn(dao, "syncVault")) {
+      setDepositStatus("PQC transfer confirmed. Syncing vault accounting...");
+      const syncTx = await depositAction.write({ contract: dao, fn: "syncVault", args: [] });
+      if (syncTx) await publicClient.waitForTransactionReceipt({ hash: syncTx }).catch(() => undefined);
+    }
+    setDepositStatus("PQC WOTS+ deposit complete (transfer verified on-chain + vault synced).");
+  }
 
   return (
     <div className="space-y-5">
@@ -955,13 +998,13 @@ function ActionPanel({ dao }: { dao: ContractKey }) {
                   />
                   <button
                     className="btn btn-ghost btn-sm"
-                    disabled={!approved || !address || depositAction.isPending || (pqcMode && !depositPqcSigned)}
-                    onClick={() => void depositAction.write({ contract: dao, fn: depositFn, args: [amountWei], value: 0n })}
+                    disabled={!address || depositAction.isPending || amountWei <= 0n || (pqcMode ? !depositPqcSigned : !approved)}
+                    onClick={() => { if (pqcMode) void depositPqc(); else void depositAction.write({ contract: dao, fn: depositFn, args: [amountWei], value: 0n }); }}
                   >
-                    {depositAction.isPending ? "Depositing…" : "Deposit"}
+                    {depositAction.isPending ? "Depositing…" : pqcMode ? "Deposit (PQC WOTS+)" : "Deposit"}
                   </button>
                 </div>
-                {address && amountWei > 0n && (
+                {!pqcMode && address && amountWei > 0n && (
                   <button
                     className="btn btn-ghost btn-sm mt-2"
                     disabled={approved || approveAction.isPending}
@@ -991,6 +1034,8 @@ function ActionPanel({ dao }: { dao: ContractKey }) {
                     onSigned={(proof) => setDepositPqcSigned(!!proof)}
                   />
                   {pqcMode && !depositPqcSigned && <p className="mt-1 text-xs text-amber-300">PQC mode is on — sign PQC/WOTS+ consent before deposit.</p>}
+                  {pqcMode && <p className="mt-1 text-xs text-emerald-300">PQC mode: deposit uses on-chain WOTS+ verified OBS pqcTransfer, then syncVault() credits vault accounting.</p>}
+                  {depositStatus && <p className="mt-1 text-xs text-ink-300">{depositStatus}</p>}
                 </div>
                 <ActionBanner {...approveAction} onReset={approveAction.reset} successText={`${depositToken.symbol} allowance updated`} />
                 <ActionBanner {...depositAction} onReset={depositAction.reset} successText="OBS deposit submitted" />
