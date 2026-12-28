@@ -193,6 +193,9 @@ function SendPanel() {
     <Card>
       <SectionTitle right={<span className="chip chip-ok">wallet transaction</span>}>Send</SectionTitle>
       <div className="space-y-4">
+        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs leading-5 text-amber-100">
+          <span className="font-semibold">PQC tip:</span> To store OBS with PQC, turn PQC ON in this wallet, send OBS to a new wallet that also has PQC ON, then send it back to your original wallet (with PQC ON) if you want it stored there.
+        </div>
         <PqcToggle />
         <Field label="Asset" hint={`balance ${fmt(balance, 18, 4)} ${selectedAsset.symbol}`}>
           <div className="grid grid-cols-2 gap-2">
