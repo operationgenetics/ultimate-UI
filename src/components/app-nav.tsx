@@ -30,6 +30,7 @@ const LINKS = [
   { href: "/pos", label: "Point of Sale" },
   { href: "/activity", label: "Activity" },
   { href: "/console", label: "Console" },
+  { href: "/contact", label: "Contact" },
 ];
 
 function isActive(pathname: string, href: string) {
