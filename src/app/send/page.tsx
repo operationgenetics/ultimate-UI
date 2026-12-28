@@ -94,7 +94,6 @@ function SendPanel() {
   const { data: obsWotsRoot } = useRead<`0x${string}`>("obs", "wotsActiveMerkleRoot", [address ?? NO_WALLET], { refetchInterval: 15_000, staleTime: 0 });
   const { data: obsWotsLeavesUsed } = useRead<bigint>("obs", "wotsActiveLeavesUsed", [address ?? NO_WALLET], { refetchInterval: 15_000, staleTime: 0 });
   const { data: obsWotsNonce } = useRead<bigint>("obs", "wotsNonces", [address ?? NO_WALLET], { refetchInterval: 15_000, staleTime: 0 });
-  const { data: obsGuardEnabled } = useRead<boolean>("obs", "pqcGuardEnabled", [address ?? NO_WALLET], { refetchInterval: 15_000, staleTime: 0 });
   const balance = address
     ? asset === "obs"
       ? obsBalance
@@ -110,8 +109,7 @@ function SendPanel() {
   const send = async () => {
     if (!validTo || parsed <= 0n || !address) return;
     if (asset === "obs") {
-      const mustUsePqc = pqcMode || obsGuardEnabled === true;
-      if (mustUsePqc) {
+      if (pqcMode) {
         // PQC mode: use OBS on-chain WOTS+ pqcTransfer (real contract verification).
         const root = (obsWotsRoot as string | undefined) ?? "0x" + "00".repeat(32);
         const hasRoot = /^0x[0-9a-fA-F]{64}$/.test(root) && !/^0x0{64}$/i.test(root);
@@ -299,13 +297,10 @@ function SendPanel() {
           label="Sign transfer consent (PQC)"
           onSigned={(p) => setPqcSigned(!!p?.verified)}
         />
-        {(pqcMode || obsGuardEnabled === true) && !pqcSigned && (
-          <p className="text-xs text-amber-300">PQC mode/guard is on — sign PQC consent before sending.</p>
+        {pqcMode && !pqcSigned && (
+          <p className="text-xs text-amber-300">PQC mode is on — sign PQC consent before sending.</p>
         )}
-        {obsGuardEnabled === true && (
-          <p className="text-xs text-emerald-300">OBS PQC Guard is ON for this wallet: OBS movements use on-chain PQC proofs.</p>
-        )}
-        {(pqcMode || obsGuardEnabled === true) && asset === "obs" && (
+        {pqcMode && asset === "obs" && (
           <p className="text-xs text-violet-200">
             OBS PQC send: {(/^0x[0-9a-fA-F]{64}$/.test(String(obsWotsRoot ?? "")) && !/^0x0{64}$/i.test(String(obsWotsRoot ?? ""))) ? "WOTS+ root registered on-chain (pqcTransfer will be used)." : "WOTS+ root not registered yet — first send will register it (1 tx), then send with PQC proof."}
           </p>
