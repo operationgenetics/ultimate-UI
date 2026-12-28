@@ -111,13 +111,17 @@ function SendPanel() {
     if (asset === "obs") {
       if (pqcMode) {
         // PQC mode: use OBS on-chain WOTS+ pqcTransfer (real contract verification).
-        const root = (obsWotsRoot as string | undefined) ?? "0x" + "00".repeat(32);
+        if (!publicClient) { setPqcStatus("Wallet client not ready. Reconnect wallet."); return; }
+        const { obsAbi } = await import("@/lib/abis/obs");
+        const [rootNow, leavesUsedNow, nonceNow] = await Promise.all([
+          publicClient.readContract({ address: CONTRACTS.obs.address, abi: obsAbi, functionName: "wotsActiveMerkleRoot", args: [address] }).catch(() => "0x" + "00".repeat(32)),
+          publicClient.readContract({ address: CONTRACTS.obs.address, abi: obsAbi, functionName: "wotsActiveLeavesUsed", args: [address] }).catch(() => 0n),
+          publicClient.readContract({ address: CONTRACTS.obs.address, abi: obsAbi, functionName: "wotsNonces", args: [address] }).catch(() => 0n),
+        ]);
+        const root = (typeof rootNow === "string" ? rootNow : "0x" + "00".repeat(32)) as `0x${string}`;
         const hasRoot = /^0x[0-9a-fA-F]{64}$/.test(root) && !/^0x0{64}$/i.test(root);
-        // Detect which local tree matches the on-chain root (supports legacy 16-leaf and new 1024-leaf trees).
-        const masters = [
-          obsWotsMaster(address, CONTRACTS.obs.address, 0),
-          obsWotsMaster(address, CONTRACTS.obs.address, 0),
-        ];
+        // Match on-chain root to a locally derivable tree (legacy 16-leaf or 1024-leaf).
+        const masters = [obsWotsMaster(address, CONTRACTS.obs.address, 0), obsWotsMaster(address, CONTRACTS.obs.address, 0)];
         const candidates = [buildObsWotsTree(masters[0], 16), buildObsWotsTree(masters[1], 1024)];
         const matchIdx = hasRoot ? candidates.findIndex((c) => c.root.toLowerCase() === root.toLowerCase()) : -1;
         const tree = matchIdx >= 0 ? candidates[matchIdx] : candidates[1];
@@ -125,16 +129,20 @@ function SendPanel() {
         if (!hasRoot) {
           setPqcStatus("Registering OBS WOTS+ root on-chain (1-time setup)...");
           const reg = await action.write({ contract: "obs", fn: "registerWotsMerkleRoot", args: [tree.root, tree.height] });
-          if (reg) setPqcStatus("OBS WOTS+ root registered. Press Send again to send with on-chain PQC proof.");
+          if (reg) { await publicClient.waitForTransactionReceipt({ hash: reg }); setPqcStatus("OBS WOTS+ root registered. Press Send again to send with on-chain PQC proof."); }
           else setPqcStatus("Root registration failed or was rejected. Fix wallet/chain and try again.");
           return;
         }
-        const used = typeof obsWotsLeavesUsed === "bigint" ? Number(obsWotsLeavesUsed) : 0;
-        if (used >= tree.leaves.length) {
-          setPqcStatus("OBS WOTS+ tree exhausted (16/16 used). Rotate/register a new tree in the contract console.");
+        if (matchIdx < 0) {
+          setPqcStatus("On-chain WOTS root does not match this wallet's local PQC tree. Re-register/setup PQC for this wallet.");
           return;
         }
-        const nonce = typeof obsWotsNonce === "bigint" ? obsWotsNonce : 0n;
+        const used = typeof leavesUsedNow === "bigint" ? Number(leavesUsedNow) : 0;
+        if (used >= tree.leaves.length) {
+          setPqcStatus(`OBS WOTS+ tree exhausted (${used}/${tree.leaves.length}). Register/rotate a new tree.`);
+          return;
+        }
+        const nonce = typeof nonceNow === "bigint" ? nonceNow : 0n;
         const actionHash = obsTransferActionHash({
           chainId: 42161n,
           contract: CONTRACTS.obs.address,
@@ -154,8 +162,8 @@ function SendPanel() {
         };
         setPqcStatus(`Submitting on-chain PQC transfer (WOTS+ leaf ${used + 1}/${tree.leaves.length})...`);
         const tx = await action.write({ contract: "obs", fn: "pqcTransfer", args: [to as Address, parsed, proof] });
-        if (tx) setPqcStatus("On-chain PQC transfer submitted/confirmed. Tokens should move after confirmation.");
-        else setPqcStatus("PQC transfer failed or was rejected. See error above (common: wrong root/proof, no OBS balance, or guard/nonce mismatch).");
+        if (tx) setPqcStatus("On-chain PQC transfer submitted. Tokens move after confirmation.");
+        else setPqcStatus("PQC transfer failed/rejected. Check wallet error above (common: wrong root/proof, insufficient OBS balance, or nonce/leaf mismatch).");
         return;
       }
       // 0xa9059cbb transfer(address,uint256): the recovered ABI has no resolved
