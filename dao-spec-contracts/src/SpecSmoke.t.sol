@@ -6,8 +6,8 @@ import "./AntarcticICE.sol";
 
 contract SpecSmoke is Test {
     AntarcticICE dao;
-    address constant OBS = 0x57f77AeD5605Be539C055A56fB267D38d794Ec4A;
-    address constant PQC = 0x5158443984BC23AAEdcc920Ee39e3f2fEA1E4588;
+    address constant OBS = 0xD3D049BcD4db4203F6c632c6c87D4cE28AF0DD6c;
+    address constant PQC = 0x82D56641ed1ddac0B97DFCCe3f7f37dFcc3BB91A;
     address constant ADMIN = 0xaF570ce3b32D765b1236635B0f541a7487A1fB8e;
     address robot = address(0xB07);
     address member = address(0xA11CE);

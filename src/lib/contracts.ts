@@ -97,7 +97,7 @@ const CONTRACTS_BASE: Record<ContractKey, ContractMeta> = {
     key: "obs",
     name: "Obscura (OBS)",
     short: "OBS",
-    address: "0x57f77AeD5605Be539C055A56fB267D38d794Ec4A",
+    address: "0xD3D049BcD4db4203F6c632c6c87D4cE28AF0DD6c",
     role: "Core token",
     blurb:
       "ERC-20 with a DAI bonding curve, EIP-2612 permits and delegated voting power. Buy against the curve, exit back to DAI, delegate votes to any address.",
@@ -108,7 +108,7 @@ const CONTRACTS_BASE: Record<ContractKey, ContractMeta> = {
     key: "wots",
     name: "PQC WOTS+ Verifier",
     short: "WOTS+",
-    address: "0x5158443984BC23AAEdcc920Ee39e3f2fEA1E4588",
+    address: "0x82D56641ed1ddac0B97DFCCe3f7f37dFcc3BB91A",
     role: "Post-quantum verifier",
     blurb:
       "On-chain Winternitz One-Time Signature (WOTS+) and Merkle proof verifier — the quantum-resistant signature layer used by OBS, the PoS terminal and Corral Farm DAO.",

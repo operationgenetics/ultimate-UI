@@ -8,8 +8,8 @@ import "./ObscuraPQC.sol";
  * @notice Production DAO contract for Arbitrum One.
  *
  * Spec (hardcoded, zero-arg deploy):
- * - OBS token: 0x57f77AeD5605Be539C055A56fB267D38d794Ec4A (vault receive/hold/spend)
- * - PQC verifier (PqcHotsVerifier): 0x5158443984BC23AAEdcc920Ee39e3f2fEA1E4588
+ * - OBS token: 0xD3D049BcD4db4203F6c632c6c87D4cE28AF0DD6c (vault receive/hold/spend)
+ * - PQC verifier (PqcHotsVerifier): 0x82D56641ed1ddac0B97DFCCe3f7f37dFcc3BB91A
  * - Robot admin (robot setup/update only): 0xaF570ce3b32D765b1236635B0f541a7487A1fB8e
  * - 100 LP issued monthly to every member (no admin). LP expires at end of month if not used.
  * - 50 LP required to create a proposal. 1 LP = 1 vote.
@@ -34,9 +34,9 @@ interface IPqcHotsVerifier {
 
 contract VerticalGrowIndiaIskonDAO {
     // --- Immutable spec constants ---
-    address public constant OBS_TOKEN = 0x57f77AeD5605Be539C055A56fB267D38d794Ec4A;
+    address public constant OBS_TOKEN = 0xD3D049BcD4db4203F6c632c6c87D4cE28AF0DD6c;
     address public constant OBS_ARBITRUM_ONE = OBS_TOKEN;
-    address public constant PQC_VERIFIER = 0x5158443984BC23AAEdcc920Ee39e3f2fEA1E4588;
+    address public constant PQC_VERIFIER = 0x82D56641ed1ddac0B97DFCCe3f7f37dFcc3BB91A;
     address public constant PQCHOTS_VERIFIER = PQC_VERIFIER;
     address public constant ROBOT_ADMIN = 0xaF570ce3b32D765b1236635B0f541a7487A1fB8e;
 

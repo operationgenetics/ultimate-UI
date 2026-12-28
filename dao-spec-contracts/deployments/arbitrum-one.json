@@ -36,8 +36,8 @@
     }
   ],
   "spec": {
-    "obsToken": "0x57f77AeD5605Be539C055A56fB267D38d794Ec4A",
-    "pqcWotsVerifier": "0x5158443984BC23AAEdcc920Ee39e3f2fEA1E4588",
+    "obsToken": "0xD3D049BcD4db4203F6c632c6c87D4cE28AF0DD6c",
+    "pqcWotsVerifier": "0x82D56641ed1ddac0B97DFCCe3f7f37dFcc3BB91A",
     "robotAdmin": "0xaF570ce3b32D765b1236635B0f541a7487A1fB8e",
     "bondingCurveThresholdDai": "5000000000000000000000000000",
     "lpMonthlyAmount": "100000000000000000000",
