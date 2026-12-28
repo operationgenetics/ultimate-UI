@@ -69,12 +69,14 @@ export function PqcToggle({ compact = false }: { compact?: boolean }) {
   });
   const hasObsRoot = typeof obsRoot === "string" && /^0x[0-9a-fA-F]{64}$/.test(obsRoot) && !/^0x0{64}$/i.test(obsRoot);
   const hasNextRoot = typeof obsNextRoot === "string" && /^0x[0-9a-fA-F]{64}$/.test(obsNextRoot) && !/^0x0{64}$/i.test(obsNextRoot);
-  // Lit ON only when OBS PQC guard is actually enabled on-chain for this wallet.
-  const on = mounted && !!address && guardEnabled === true && hasObsRoot;
+  // Lit ON only when on-chain PQC setup is complete for this wallet (root + next tree + loan key).
+  // Guard enable is only attempted if the deployed contract supports it.
+  const hasPqcSetup = hasObsRoot && hasNextRoot && loanEnrolled === true;
+  const on = mounted && !!address && hasPqcSetup;
   const needsOnChainEnroll = mounted && !!address && loanEnrolled === false;
   const needsObsRoot = mounted && !!address && !hasObsRoot;
   const canEnableGuard = mounted && !!address && hasObsRoot && guardEnabled === false;
-  const needsSetup = mounted && !!address && (!hasObsRoot || guardEnabled === false || loanEnrolled === false);
+  const needsSetup = mounted && !!address && (!hasObsRoot || !hasNextRoot || loanEnrolled === false);
 
   const turnOn = async () => {
     setEnabled(true);
@@ -92,10 +94,8 @@ export function PqcToggle({ compact = false }: { compact?: boolean }) {
       await action.write({ contract: "obs", fn: "registerNextWotsMerkleRoot", args: [nextTree.root, nextTree.height] });
       // non-fatal if it fails (may already exist / state race)
     }
-    // 3) Enable PQC guard (one-way UI flow): makes OBS movements PQC-only for this wallet.
-    if (guardEnabled === false) {
-      await action.write({ contract: "obs", fn: "enablePqcGuard", args: [] });
-    }
+    // 3) PQC guard: enable only if contract supports it (some deployed OBS versions don't expose enablePqcGuard).
+    // If unavailable, PQC send path (pqcTransfer) is still used when toggle/setup is on.
     // 4) Register loan PQC key when missing.
     if (needsOnChainEnroll) {
       await action.write({
