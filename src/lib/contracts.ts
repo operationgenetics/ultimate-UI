@@ -119,7 +119,7 @@ const CONTRACTS_BASE: Record<ContractKey, ContractMeta> = {
     key: "loan",
     name: "Loan App",
     short: "LOANS",
-    address: "0x704E66Cd783F0C5892bC649876f470a04331cA9E",
+    address: "0x546bEE1B2F384a1968f9928c47c13e56457F54Af",
     role: "Lending market",
     blurb:
       "Over-collateralised OBS lending with credit-score tiers, dynamic LTV, interest accrual, insurance reserve, liquidations and PQC key registration.",
@@ -130,7 +130,7 @@ const CONTRACTS_BASE: Record<ContractKey, ContractMeta> = {
     key: "pos",
     name: "Point of Sale",
     short: "POS",
-    address: "0xaFeBD23Dc7b908bfB0C6eE411d6A6dBb7BBc364c",
+    address: "0xBc97b8a07414e41BF84a308d1974465A0895aE8F",
     role: "Payments terminal",
     blurb:
       "Merchant checkout that accepts OBS and records post-quantum consent proofs so each payment can be replayed and audited on-chain.",
