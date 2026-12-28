@@ -69,10 +69,12 @@ export function PqcToggle({ compact = false }: { compact?: boolean }) {
   });
   const hasObsRoot = typeof obsRoot === "string" && /^0x[0-9a-fA-F]{64}$/.test(obsRoot) && !/^0x0{64}$/i.test(obsRoot);
   const hasNextRoot = typeof obsNextRoot === "string" && /^0x[0-9a-fA-F]{64}$/.test(obsNextRoot) && !/^0x0{64}$/i.test(obsNextRoot);
-  const on = enabled || (mounted && loanEnrolled === true);
+  // Lit ON only when OBS PQC guard is actually enabled on-chain for this wallet.
+  const on = mounted && !!address && guardEnabled === true && hasObsRoot;
   const needsOnChainEnroll = mounted && !!address && loanEnrolled === false;
   const needsObsRoot = mounted && !!address && !hasObsRoot;
   const canEnableGuard = mounted && !!address && hasObsRoot && guardEnabled === false;
+  const needsSetup = mounted && !!address && (!hasObsRoot || guardEnabled === false || loanEnrolled === false);
 
   const turnOn = async () => {
     setEnabled(true);
@@ -121,7 +123,7 @@ export function PqcToggle({ compact = false }: { compact?: boolean }) {
           aria-checked={on}
           aria-label="Enable PQC for all contracts"
           disabled={action.isPending}
-          onClick={() => { if (!on || needsOnChainEnroll || needsObsRoot || canEnableGuard) void turnOn(); else { setEnabled(false); writeStored(false); } }}
+          onClick={() => { if (!on || needsSetup) void turnOn(); /* no UI disable when guard is on */ }}
           className={`relative h-7 w-12 shrink-0 rounded-full transition ${on ? "bg-violet-500 shadow-[0_0_12px_rgba(139,92,246,0.7)]" : "bg-ink-700"} ${action.isPending ? "opacity-70" : "cursor-pointer"}`}
           title={detail}
         >
@@ -156,7 +158,7 @@ export function PqcToggle({ compact = false }: { compact?: boolean }) {
           aria-checked={on}
           aria-label="Enable PQC for all contracts"
           disabled={action.isPending}
-          onClick={() => { if (!on || needsOnChainEnroll || needsObsRoot || canEnableGuard) void turnOn(); else { setEnabled(false); writeStored(false); } }}
+          onClick={() => { if (!on || needsSetup) void turnOn(); /* no UI disable when guard is on */ }}
           className={`relative h-10 w-14 shrink-0 rounded-full transition ${on ? "bg-violet-500 shadow-[0_0_14px_rgba(139,92,246,0.75)]" : "bg-ink-700"} ${action.isPending ? "opacity-70" : "cursor-pointer hover:bg-violet-400/70"}`}
           title={on ? "PQC enabled - click to turn off UI mode" : "Enable PQC"}
         >
