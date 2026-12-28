@@ -2142,21 +2142,28 @@ export const obsAbi = [
   },
   {
     "type": "function",
-    "name": "wotsMerkleRoot",
+    "name": "wotsActiveMerkleRoot",
     "inputs": [{"name":"account","type":"address"}],
     "outputs": [{"name":"","type":"bytes32"}],
     "stateMutability": "view"
   },
   {
     "type": "function",
-    "name": "wotsTreeHeight",
+    "name": "wotsActiveTreeHeight",
     "inputs": [{"name":"account","type":"address"}],
     "outputs": [{"name":"","type":"uint8"}],
     "stateMutability": "view"
   },
   {
     "type": "function",
-    "name": "wotsLeavesUsed",
+    "name": "wotsActiveLeavesUsed",
+    "inputs": [{"name":"account","type":"address"}],
+    "outputs": [{"name":"","type":"uint256"}],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "wotsNonces",
     "inputs": [{"name":"account","type":"address"}],
     "outputs": [{"name":"","type":"uint256"}],
     "stateMutability": "view"

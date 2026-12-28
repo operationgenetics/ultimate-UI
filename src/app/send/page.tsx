@@ -91,8 +91,8 @@ function SendPanel() {
     // error, painting the fresh page red. Wait for a wallet instead.
     query: { enabled: !!address },
   });
-  const { data: obsWotsRoot } = useRead<`0x${string}`>("obs", "wotsMerkleRoot", [address ?? NO_WALLET], { refetchInterval: 15_000, staleTime: 0 });
-  const { data: obsWotsLeavesUsed } = useRead<bigint>("obs", "wotsLeavesUsed", [address ?? NO_WALLET], { refetchInterval: 15_000, staleTime: 0 });
+  const { data: obsWotsRoot } = useRead<`0x${string}`>("obs", "wotsActiveMerkleRoot", [address ?? NO_WALLET], { refetchInterval: 15_000, staleTime: 0 });
+  const { data: obsWotsLeavesUsed } = useRead<bigint>("obs", "wotsActiveLeavesUsed", [address ?? NO_WALLET], { refetchInterval: 15_000, staleTime: 0 });
   const { data: obsWotsNonce } = useRead<bigint>("obs", "wotsNonces", [address ?? NO_WALLET], { refetchInterval: 15_000, staleTime: 0 });
   const balance = address
     ? asset === "obs"
@@ -117,8 +117,9 @@ function SendPanel() {
         const tree = buildObsWotsTree(master);
         if (!hasRoot) {
           setPqcStatus("Registering OBS WOTS+ root on-chain (1-time setup)...");
-          await action.write({ contract: "obs", fn: "registerWotsMerkleRoot", args: [tree.root, tree.height] });
-          setPqcStatus("OBS WOTS+ root registered. Press Send again to send with on-chain PQC proof.");
+          const reg = await action.write({ contract: "obs", fn: "registerWotsMerkleRoot", args: [tree.root, tree.height] });
+          if (reg) setPqcStatus("OBS WOTS+ root registered. Press Send again to send with on-chain PQC proof.");
+          else setPqcStatus("Root registration failed or was rejected. Fix wallet/chain and try again.");
           return;
         }
         const used = typeof obsWotsLeavesUsed === "bigint" ? Number(obsWotsLeavesUsed) : 0;
@@ -145,8 +146,9 @@ function SendPanel() {
           merkleProof: merkleProof(tree.leaves, used),
         };
         setPqcStatus(`Submitting on-chain PQC transfer (WOTS+ leaf ${used + 1}/${tree.leaves.length})...`);
-        await action.write({ contract: "obs", fn: "pqcTransfer", args: [to as Address, parsed, proof] });
-        setPqcStatus("On-chain PQC transfer submitted.");
+        const tx = await action.write({ contract: "obs", fn: "pqcTransfer", args: [to as Address, parsed, proof] });
+        if (tx) setPqcStatus("On-chain PQC transfer submitted/confirmed. Tokens should move after confirmation.");
+        else setPqcStatus("PQC transfer failed or was rejected. See error above (common: wrong root/proof, no OBS balance, or guard/nonce mismatch).");
         return;
       }
       // 0xa9059cbb transfer(address,uint256): the recovered ABI has no resolved

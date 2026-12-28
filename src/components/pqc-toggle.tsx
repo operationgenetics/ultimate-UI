@@ -55,7 +55,7 @@ export function PqcToggle({ compact = false }: { compact?: boolean }) {
     refetchInterval: 15_000,
     staleTime: 0,
   });
-  const { data: obsRoot } = useRead<`0x${string}`>("obs", "wotsMerkleRoot", [address ?? NO_WALLET], {
+  const { data: obsRoot } = useRead<`0x${string}`>("obs", "wotsActiveMerkleRoot", [address ?? NO_WALLET], {
     refetchInterval: 15_000,
     staleTime: 0,
   });
