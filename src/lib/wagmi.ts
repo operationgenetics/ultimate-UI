@@ -89,39 +89,36 @@ function mobileSafeInjectedWallet() {
  */
 const memoryStorage = new Map<string, string>();
 
+// Clear any previously persisted wagmi/rainbowkit wallet session so a stale
+// address from an old session cannot be restored for a different user.
+if (typeof window !== "undefined") {
+  try {
+    for (const k of Object.keys(window.localStorage)) {
+      if (k.startsWith("wagmi") || k.startsWith("rk-") || k === "recentConnectorId") {
+        window.localStorage.removeItem(k);
+      }
+    }
+  } catch {
+    // ignore
+  }
+}
+
 /**
- * localStorage wrapper that never throws. Reading `window.localStorage` itself
- * can throw a SecurityError (Safari "Block all cookies", sandboxed/partitioned
- * webviews), so every access is guarded and falls back to memory. SSR-safe:
- * during prerender there is no window and the memory store is simply empty.
+ * Memory-only storage (no localStorage persistence).
+ * Prevents a previous user's wallet session/address from being auto-restored
+ * for a different user on the same browser/device.
  */
 const safeStorage = {
   getItem(key: string): string | null {
-    try {
-      if (typeof window !== "undefined") return window.localStorage.getItem(key);
-    } catch {
-      // Blocked storage: use the memory fallback below.
-    }
     return memoryStorage.get(key) ?? null;
   },
   setItem(key: string, value: string): void {
-    // No writes during prerender: module state must not leak between pages.
     if (typeof window === "undefined") return;
     memoryStorage.set(key, value);
-    try {
-      window.localStorage.setItem(key, value);
-    } catch {
-      // Blocked storage: the memory copy above is the fallback.
-    }
   },
   removeItem(key: string): void {
     if (typeof window === "undefined") return;
     memoryStorage.delete(key);
-    try {
-      window.localStorage.removeItem(key);
-    } catch {
-      // Blocked storage: the memory copy above is the fallback.
-    }
   },
 };
 
@@ -180,9 +177,8 @@ export const config = getDefaultConfig({
   // cookieToInitialState if SSR state is ever wired in), but browsers/webviews
   // that block storage make even reading document.cookie throw, which killed
   // hydration on mount. safeStorage never throws and degrades to memory.
-  // `ssr: true` stays so the static shell prerenders; without initialState
-  // wagmi hydrates from storage on mount (reconnectOnMount), so at most one
-  // frame can show "Connect wallet".
+  // Memory-only storage: avoids restoring a previous user's wallet/address on
+  // shared browsers/devices. Users connect explicitly each session.
   storage: createStorage({ storage: safeStorage }),
   ssr: true,
 });
