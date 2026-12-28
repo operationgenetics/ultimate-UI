@@ -438,10 +438,8 @@ export default function TokenPage() {
             <Row k="DAI" v={<span className="mono text-xs">{ARB_DAI}</span>} />
             <Row k="WOTS+ verifier (on-chain)" v={<span className="mono text-xs">{String(data?.WOTS_VERIFIER ?? "—")}</span>} />
             <Row k="Hybrid PQ attestor role" v={<span className="mono text-xs">{String(data?.pqVerifier ?? "—")}</span>} />
-            <Row k="Token image" v={<span className="mono text-xs">{OBS_IMAGE_CID}</span>} />
             <p className="mt-5 text-xs leading-5 text-ink-500">
-              Reads are decoded against the recovered ABI. Unresolved bytecode selectors
-              are preserved and called by their exact 4-byte selector.
+              Live on-chain contract addresses (Arbitrum One).
             </p>
           </Card>
         </div>
