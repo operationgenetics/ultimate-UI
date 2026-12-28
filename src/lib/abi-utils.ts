@@ -3,8 +3,9 @@ import {
   decodeErrorResult,
   encodeAbiParameters,
   keccak256,
-  stringToBytes,
-  slice,
+  toBytes,
+  toEventSelector,
+  toFunctionSelector,
   type Abi,
   type AbiEvent,
   type AbiFunction,
@@ -123,7 +124,7 @@ export function functionSelector(key: ContractKey, functionName: string): Hex {
     (i): i is AbiFunction => i.type === "function" && i.name === functionName,
   );
   if (!fn) throw new Error(`Unknown function ${functionName} on ${key}`);
-  return slice(keccak256(stringToBytes(`${fn.name}(${fn.inputs.map((i) => i.type).join(",")})`)), 0, 4);
+  return toFunctionSelector(fn);
 }
 
 export function getFunction(key: ContractKey, functionName: string): AbiFunction {
@@ -198,9 +199,7 @@ for (const key of Object.keys(REGISTRY) as ContractKey[]) {
   for (const item of abi) {
     if (item.type !== "event") continue;
     const ev = item as AbiEvent;
-    const topic =
-      topics[ev.name] ??
-      slice(keccak256(stringToBytes(`${ev.name}(${ev.inputs.map((i) => i.type).join(",")})`)), 0, 32);
+    const topic = topics[ev.name] ?? toEventSelector(ev);
     topicIndex.set(`${key}:${topic}`, { key, event: ev, topic });
   }
 }
@@ -293,4 +292,4 @@ export function eventCatalogue(): Array<{ topic: Hex; contract: ContractKey; nam
 }
 
 /** keccak of an arbitrary string — handy for hashing proposal descriptions etc. */
-export const hashString = (s: string) => keccak256(stringToBytes(s));
+export const hashString = (s: string) => keccak256(toBytes(s));
