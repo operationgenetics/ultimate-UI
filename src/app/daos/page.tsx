@@ -4,6 +4,18 @@ import Link from "next/link";
 import { DAOS } from "@/lib/contracts";
 import { PageHeader, Card, LinkPill } from "@/components/ui";
 import { TokenPair } from "@/components/token-images";
+import { useRead } from "@/lib/hooks";
+import { fmt } from "@/lib/format";
+
+function VaultBalance({ address }: { address: `0x${string}` }) {
+  const { data, isLoading } = useRead<bigint>("obs", "balanceOf", [address], { refetchInterval: 15_000 });
+  return (
+    <div className="mt-3 rounded-lg border border-ink-800 bg-ink-950/40 px-3 py-2">
+      <div className="text-[11px] uppercase tracking-wide text-ink-500">Live vault balance (OBS)</div>
+      <div className="mono mt-1 text-sm text-emerald-300">{isLoading ? "…" : data !== undefined ? fmt(data, 18, 4) : "unavailable"}</div>
+    </div>
+  );
+}
 
 const THEMES: Record<string, string> = {
   bee: "from-yellow-400/20 to-amber-500/5",
@@ -58,6 +70,7 @@ export default function DaosPage() {
               <h2 className="mt-5 text-lg font-bold text-ink-50 group-hover:text-emerald-300">{dao.name}</h2>
               <div className="mt-1 text-xs font-medium uppercase tracking-[0.12em] text-ink-400">{dao.role}</div>
               <p className="mt-4 min-h-20 text-sm leading-6 text-ink-300">{dao.blurb}</p>
+              <VaultBalance address={dao.address} />
               <div className="mt-5 flex items-center justify-between border-t border-ink-700/70 pt-4">
                 <span className="mono text-xs text-ink-500">{dao.address.slice(0, 10)}…{dao.address.slice(-6)}</span>
                 <span className="text-sm font-semibold text-emerald-300 transition group-hover:translate-x-1">Open →</span>
