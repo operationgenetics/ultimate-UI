@@ -90,12 +90,9 @@ export function PqcToggle({ compact = false }: { compact?: boolean }) {
       await action.write({ contract: "obs", fn: "registerNextWotsMerkleRoot", args: [nextTree.root, nextTree.height] });
       // non-fatal if it fails (may already exist / state race)
     }
-    // 3) Enable PQC guard (makes OBS movements PQC-only for this wallet).
+    // 3) Enable PQC guard (one-way UI flow): makes OBS movements PQC-only for this wallet.
     if (guardEnabled === false) {
-      const ok = window.confirm("Enable OBS PQC Guard for this wallet? This makes OBS movements PQC-only (normal ECDSA transfers will be blocked). Guard can only be disabled with a PQC proof. Continue?");
-      if (ok) {
-        await action.write({ contract: "obs", fn: "enablePqcGuard", args: [] });
-      }
+      await action.write({ contract: "obs", fn: "enablePqcGuard", args: [] });
     }
     // 4) Register loan PQC key when missing.
     if (needsOnChainEnroll) {
