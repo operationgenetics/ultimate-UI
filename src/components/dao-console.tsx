@@ -78,11 +78,11 @@ const READ_LABELS: Record<string, string> = {
   proposalCount: "Proposals",
   getProjectCount: "Projects",
   projectCount: "Projects",
-  getVaultBalance: "Vault",
-  vaultBalance: "Vault",
-  obsVaultBalance: "OBS vault",
-  vaultOBSBalance: "OBS vault",
-  getVaultOBSBalance: "OBS vault",
+  getVaultBalance: "Amount in vault (OBS)",
+  vaultBalance: "Amount in vault (OBS)",
+  obsVaultBalance: "Amount in vault (OBS)",
+  vaultOBSBalance: "Amount in vault (OBS)",
+  getVaultOBSBalance: "Amount in vault (OBS)",
   getVaultDAIBalance: "DAI vault",
   getVaultDaiBalance: "DAI vault",
   totalDaiRaised: "DAI raised",
@@ -214,7 +214,7 @@ function DaoStats({ dao }: { dao: ContractKey }) {
                       : valueDisplay(raw, name)
               }
               sub={"verified" in call ? `${call.verified}() · verified` : name}
-              tone={/power|lp|member/i.test(name) || /member/i.test(label) ? "violet" : undefined}
+              tone={/vault/i.test(name) || /vault/i.test(label) ? "ok" : /power|lp|member/i.test(name) || /member/i.test(label) ? "violet" : undefined}
             />
           );
         })}
