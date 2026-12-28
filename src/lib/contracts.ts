@@ -141,7 +141,7 @@ const CONTRACTS_BASE: Record<ContractKey, ContractMeta> = {
     key: "bee",
     name: "Bee Habitat DAO",
     short: "BEE",
-    address: "0x57623246681aa94bc829be0a1c729c62047d3220",
+    address: "0x7967Bf83A841E5d0DcB7b75be4818211dbb159A2",
     role: "Funding DAO",
     blurb:
       "Spec-compliant Bee Habitat DAO: 100 monthly LP (expires each 30-day epoch), 50 LP to propose, 1:1 LP voting, and an OBS vault unlocked only when the OBS bonding curve reaches 5,000,000,000 DAI.",
@@ -152,7 +152,7 @@ const CONTRACTS_BASE: Record<ContractKey, ContractMeta> = {
     key: "corral",
     name: "OBS Corral Farm DAO",
     short: "CORRAL",
-    address: "0xa4ae508edc0e9699da625a220c645f2b005d8bd0",
+    address: "0x97A7A215c8b402CE37E5c048c5F2aac46ad425e3",
     role: "Farm DAO",
     blurb:
       "Spec-compliant Corral Farm DAO: monthly LP governance, project-tranche proposals, and robot-authorized milestone spending gated by ECDSA + PQC/WOTS after the 5B DAI curve unlock.",
@@ -163,7 +163,7 @@ const CONTRACTS_BASE: Record<ContractKey, ContractMeta> = {
     key: "grow",
     name: "USA Vertical Grow DAO",
     short: "GROW",
-    address: "0x27b4249f96ca0a055591eac7a1ff5fda9868a3bc",
+    address: "0x74e5120BB0Fc58F10795B0ba29b4ec422C9BE5F9",
     role: "Grow-op DAO",
     blurb:
       "Spec-compliant USA Vertical Grow DAO: join to claim 100 LP per month, propose with 50 LP, vote 1 LP = 1 vote, and fund OBS vault tranches released by the robot under hardcoded rules.",
@@ -174,7 +174,7 @@ const CONTRACTS_BASE: Record<ContractKey, ContractMeta> = {
     key: "iskon",
     name: "Vertical Grow India Iskon DAO",
     short: "ISKON",
-    address: "0x69b1bb152aa53946ff5e733de3313d5f1dbd73d0",
+    address: "0xE469dD9f00b4f4d69Cbf2304AF81b0B03AC2Cc2F",
     role: "Grow-op DAO",
     blurb:
       "Spec-compliant Vertical Grow India Iskon DAO: open membership, expiring monthly LP, project/milestone proposals and a locked OBS vault with hybrid PQC robot authorization.",
@@ -185,7 +185,7 @@ const CONTRACTS_BASE: Record<ContractKey, ContractMeta> = {
     key: "dac",
     name: "Direct Air Capture DAO",
     short: "DAC",
-    address: "0x7038eac444333361d50888f2ea9b0f3e012a523f",
+    address: "0xEffB87ed5833Dbf5a0CF039d4924E6B79599c0Ac",
     role: "Direct air capture DAO",
     blurb:
       "Spec-compliant Direct Air Capture DAO: 100 LP issued monthly (expires if unused), 50 LP proposal cost, 1:1 LP voting and a vault that unlocks at 5,000,000,000 DAI on the OBS bonding curve.",
@@ -196,7 +196,7 @@ const CONTRACTS_BASE: Record<ContractKey, ContractMeta> = {
     key: "forest",
     name: "Arizona Forestation DAO",
     short: "FOREST",
-    address: "0x8ff8b865a29d433f957d4f9f063a68b072013e93",
+    address: "0xEB657a89B7a48d9DB13a3E385bd1521596eAae35",
     role: "Reforestation DAO",
     blurb:
       "Spec-compliant Arizona Forestation DAO: monthly LP ballots on planting proposals, OBS vault deposits, and robot-executed project tranches after curve unlock.",
@@ -207,7 +207,7 @@ const CONTRACTS_BASE: Record<ContractKey, ContractMeta> = {
     key: "ant",
     name: "Antarctic ICE DAO",
     short: "ANT",
-    address: "0xf4f0009520dd8ed319ab6b2c2021a27a01d527e7",
+    address: "0xD0B2C9EB0D8D7C1e98D79459B6803Bf0b712c955",
     role: "Antarctic research DAO",
     blurb:
       "Spec-compliant Antarctic ICE DAO: monthly LP governance, project/milestone proposals, and a locked OBS vault released only by hybrid ECDSA + PQC robot authorization once the curve reaches 5B DAI.",
@@ -218,7 +218,7 @@ const CONTRACTS_BASE: Record<ContractKey, ContractMeta> = {
     key: "art",
     name: "Arizona Art DAO",
     short: "ART",
-    address: "0x325cab606eaaae9691dcc57b9b0e685c6ef0e183",
+    address: "0x143FD467D9FB581bE302c938C88D78a54cc6b2a5",
     role: "Community art DAO",
     blurb:
       "Spec-compliant Arizona Art DAO: open membership with 100 expiring LP per month, 50 LP proposals, 1:1 LP voting, and an OBS vault with robot-authorized milestone tranches.",
@@ -229,7 +229,7 @@ const CONTRACTS_BASE: Record<ContractKey, ContractMeta> = {
     key: "water",
     name: "Arizona Watergen DAO",
     short: "WATER",
-    address: "0x81d642336d35cc6fe3a1b04c5f68f7b0572a40c7",
+    address: "0xF8DC9E9DB234687a7c8c57C73d3005D7538C0E18",
     role: "Water generation DAO",
     blurb:
       "Spec-compliant Arizona Watergen DAO: monthly LP governance, milestone-based project proposals and a curve-locked OBS vault with hybrid PQC robot execution.",
@@ -240,7 +240,7 @@ const CONTRACTS_BASE: Record<ContractKey, ContractMeta> = {
     key: "ecobrick",
     name: "EcoBrick DAO",
     short: "ECOBRICK",
-    address: "0xb7fd11450b59d1219e98e3321341580b41c64efa",
+    address: "0x3849ED5CEC6F7D5b8031B6699c2D4Bd07774566E",
     role: "Eco-building DAO",
     blurb:
       "Spec-compliant EcoBrick DAO: joinDAO issues 100 LP for the current epoch, proposals cost 50 LP, votes weight 1:1 by LP, and OBS vault spending follows hardcoded project rules.",
@@ -251,7 +251,7 @@ const CONTRACTS_BASE: Record<ContractKey, ContractMeta> = {
     key: "hemp",
     name: "Hemp Off-Grid DAO",
     short: "HEMP",
-    address: "0x354ccf6b931ea31279c0851460482c3330187760",
+    address: "0x6290460f02A718Ed68cE8B5C6643386262763f18",
     role: "Off-grid hemp DAO",
     blurb:
       "Spec-compliant Hemp Off-Grid DAO: expiring monthly LP, LP-weighted governance, and a locked OBS vault unlocked at 5,000,000,000 DAI on the OBS bonding curve.",
@@ -262,7 +262,7 @@ const CONTRACTS_BASE: Record<ContractKey, ContractMeta> = {
     key: "leyline",
     name: "Ley Line Ziggurat DAO",
     short: "LEYLINE",
-    address: "0xf22c3c374586fdb4d16400cc5b2c9380547e3b70",
+    address: "0x0008D6dd14BedBc06cFB596403A60A9Ae1896685",
     role: "Community project DAO",
     blurb:
       "Spec-compliant Ley Line Ziggurat DAO: monthly LP issuance, 50 LP proposals, 1:1 LP voting, and robot-authorized project tranches from the OBS vault.",
@@ -273,7 +273,7 @@ const CONTRACTS_BASE: Record<ContractKey, ContractMeta> = {
     key: "mexico",
     name: "Mexico Off Grid Vertical Grows",
     short: "Mexico",
-    address: "0x350bf52336638daaf0cf80b8ef1e581aa364dc40",
+    address: "0x078b9a100DB2734Da85500bfAF3168c441CE83f6",
     role: "Off-grid vertical grows",
     blurb:
       "Spec-compliant Mexico Off Grid Vertical Grows DAO: monthly LP governance, milestone proposals and a curve-locked OBS vault with hybrid ECDSA + PQC robot spending rules.",
@@ -284,7 +284,7 @@ const CONTRACTS_BASE: Record<ContractKey, ContractMeta> = {
     key: "vault",
     name: "Non-Perishable World Vault DAO",
     short: "VAULT",
-    address: "0x77ca4fd1b3b7fb03a8831be30127c67a527269a3",
+    address: "0x18b95Ce3115442b9489b1a03Ac073711aC1D0797",
     role: "World vault DAO",
     blurb:
       "Spec-compliant Non-Perishable World Vault DAO: monthly LP governance, project/milestone proposals, and an OBS vault that unlocks at 5B DAI on the bonding curve.",
