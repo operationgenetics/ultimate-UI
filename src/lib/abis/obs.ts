@@ -2170,6 +2170,34 @@ export const obsAbi = [
   },
   {
     "type": "function",
+    "name": "pqcGuardEnabled",
+    "inputs": [{"name":"account","type":"address"}],
+    "outputs": [{"name":"","type":"bool"}],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "enablePqcGuard",
+    "inputs": [],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "registerNextWotsMerkleRoot",
+    "inputs": [{"name":"merkleRoot","type":"bytes32"},{"name":"height","type":"uint8"}],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "wotsNextMerkleRoot",
+    "inputs": [{"name":"account","type":"address"}],
+    "outputs": [{"name":"","type":"bytes32"}],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "registerWotsMerkleRoot",
     "inputs": [{"name":"merkleRoot","type":"bytes32"},{"name":"height","type":"uint8"}],
     "outputs": [],

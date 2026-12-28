@@ -35,7 +35,7 @@ import { QrCode } from "@/components/qr-code";
 import { PqcConsent } from "@/components/pqc-consent";
 import { PqcToggle } from "@/components/pqc-toggle";
 import { usePqcMode } from "@/lib/use-pqc-mode";
-import { OBS_PQC_ACTION_TRANSFER, buildObsWotsTree, merkleProof, obsTransferActionHash, obsWotsMaster, signWots } from "@/lib/obs-wots";
+import { buildObsWotsTree, merkleProof, obsTransferActionHash, obsWotsMaster, signWots } from "@/lib/obs-wots";
 import { usePublicClient } from "wagmi";
 import { QrScanner } from "@/components/qr-scanner";
 
@@ -94,6 +94,7 @@ function SendPanel() {
   const { data: obsWotsRoot } = useRead<`0x${string}`>("obs", "wotsActiveMerkleRoot", [address ?? NO_WALLET], { refetchInterval: 15_000, staleTime: 0 });
   const { data: obsWotsLeavesUsed } = useRead<bigint>("obs", "wotsActiveLeavesUsed", [address ?? NO_WALLET], { refetchInterval: 15_000, staleTime: 0 });
   const { data: obsWotsNonce } = useRead<bigint>("obs", "wotsNonces", [address ?? NO_WALLET], { refetchInterval: 15_000, staleTime: 0 });
+  const { data: obsGuardEnabled } = useRead<boolean>("obs", "pqcGuardEnabled", [address ?? NO_WALLET], { refetchInterval: 15_000, staleTime: 0 });
   const balance = address
     ? asset === "obs"
       ? obsBalance
@@ -109,12 +110,20 @@ function SendPanel() {
   const send = async () => {
     if (!validTo || parsed <= 0n || !address) return;
     if (asset === "obs") {
-      if (pqcMode) {
+      const mustUsePqc = pqcMode || obsGuardEnabled === true;
+      if (mustUsePqc) {
         // PQC mode: use OBS on-chain WOTS+ pqcTransfer (real contract verification).
         const root = (obsWotsRoot as string | undefined) ?? "0x" + "00".repeat(32);
         const hasRoot = /^0x[0-9a-fA-F]{64}$/.test(root) && !/^0x0{64}$/i.test(root);
-        const master = obsWotsMaster(address, CONTRACTS.obs.address);
-        const tree = buildObsWotsTree(master);
+        // Detect which local tree matches the on-chain root (supports legacy 16-leaf and new 1024-leaf trees).
+        const masters = [
+          obsWotsMaster(address, CONTRACTS.obs.address, 0),
+          obsWotsMaster(address, CONTRACTS.obs.address, 0),
+        ];
+        const candidates = [buildObsWotsTree(masters[0], 16), buildObsWotsTree(masters[1], 1024)];
+        const matchIdx = hasRoot ? candidates.findIndex((c) => c.root.toLowerCase() === root.toLowerCase()) : -1;
+        const tree = matchIdx >= 0 ? candidates[matchIdx] : candidates[1];
+        const master = matchIdx >= 0 ? masters[matchIdx] : masters[1];
         if (!hasRoot) {
           setPqcStatus("Registering OBS WOTS+ root on-chain (1-time setup)...");
           const reg = await action.write({ contract: "obs", fn: "registerWotsMerkleRoot", args: [tree.root, tree.height] });
@@ -290,10 +299,13 @@ function SendPanel() {
           label="Sign transfer consent (PQC)"
           onSigned={(p) => setPqcSigned(!!p?.verified)}
         />
-        {pqcMode && !pqcSigned && (
-          <p className="text-xs text-amber-300">PQC mode is on — sign PQC consent before sending.</p>
+        {(pqcMode || obsGuardEnabled === true) && !pqcSigned && (
+          <p className="text-xs text-amber-300">PQC mode/guard is on — sign PQC consent before sending.</p>
         )}
-        {pqcMode && asset === "obs" && (
+        {obsGuardEnabled === true && (
+          <p className="text-xs text-emerald-300">OBS PQC Guard is ON for this wallet: OBS movements use on-chain PQC proofs.</p>
+        )}
+        {(pqcMode || obsGuardEnabled === true) && asset === "obs" && (
           <p className="text-xs text-violet-200">
             OBS PQC send: {(/^0x[0-9a-fA-F]{64}$/.test(String(obsWotsRoot ?? "")) && !/^0x0{64}$/i.test(String(obsWotsRoot ?? ""))) ? "WOTS+ root registered on-chain (pqcTransfer will be used)." : "WOTS+ root not registered yet — first send will register it (1 tx), then send with PQC proof."}
           </p>

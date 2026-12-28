@@ -5,7 +5,7 @@ export const OBS_WOTS_W_MINUS_1 = 3;
 export const OBS_WOTS_L1 = 128;
 export const OBS_WOTS_L2 = 5;
 export const OBS_WOTS_L = 133; // 128 + 5
-export const OBS_WOTS_TREE_HEIGHT = 4; // 16 one-time signatures (small, automatic)
+export const OBS_WOTS_TREE_HEIGHT = 10; // 1024 one-time signatures (auto)
 export const OBS_WOTS_LEAVES = 1 << OBS_WOTS_TREE_HEIGHT;
 
 export type B32 = Hex;
@@ -24,11 +24,20 @@ function rand32(seed: B32, label: string): B32 {
   return H(concat([seed, toHex(label)]));
 }
 
-/** Deterministic per-user OBS WOTS master seed (same trust model as loan: address-derived). */
-export function obsWotsMaster(user: Address, contract: Address): B32 {
+/** Legacy master (gen-0) — keeps compatibility with already-registered on-chain roots. */
+export function obsWotsMasterLegacy(user: Address, contract: Address): B32 {
   return H(encodeAbiParameters(
     [{ type: "string" }, { type: "address" }, { type: "address" }, { type: "uint256" }],
     ["obs-wots-master-v1", user, contract, 42161n],
+  )) as B32;
+}
+
+/** Deterministic per-user OBS WOTS master seed (address-derived; no secret storage). */
+export function obsWotsMaster(user: Address, contract: Address, generation = 0): B32 {
+  if (generation === 0) return obsWotsMasterLegacy(user, contract);
+  return H(encodeAbiParameters(
+    [{ type: "string" }, { type: "address" }, { type: "address" }, { type: "uint256" }, { type: "uint256" }],
+    ["obs-wots-master-v1", user, contract, 42161n, BigInt(generation)],
   )) as B32;
 }
 

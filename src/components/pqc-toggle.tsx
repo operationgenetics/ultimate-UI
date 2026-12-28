@@ -6,7 +6,7 @@ import { CONTRACTS } from "@/lib/contracts";
 import { useAction, useRead } from "@/lib/hooks";
 import { loanPkHashFor } from "@/lib/wots";
 import { ActionBanner } from "@/components/ui";
-import { buildObsWotsTree, obsWotsMaster } from "@/lib/obs-wots";
+import { buildObsWotsTree, obsWotsMaster, obsWotsMasterLegacy } from "@/lib/obs-wots";
 
 const STORAGE_KEY = "obscura:pqc-enabled:v1";
 const NO_WALLET = "0x0000000000000000000000000000000000000001" as const;
@@ -59,25 +59,46 @@ export function PqcToggle({ compact = false }: { compact?: boolean }) {
     refetchInterval: 15_000,
     staleTime: 0,
   });
+  const { data: obsNextRoot } = useRead<`0x${string}`>("obs", "wotsNextMerkleRoot", [address ?? NO_WALLET], {
+    refetchInterval: 15_000,
+    staleTime: 0,
+  });
+  const { data: guardEnabled } = useRead<boolean>("obs", "pqcGuardEnabled", [address ?? NO_WALLET], {
+    refetchInterval: 15_000,
+    staleTime: 0,
+  });
   const hasObsRoot = typeof obsRoot === "string" && /^0x[0-9a-fA-F]{64}$/.test(obsRoot) && !/^0x0{64}$/i.test(obsRoot);
+  const hasNextRoot = typeof obsNextRoot === "string" && /^0x[0-9a-fA-F]{64}$/.test(obsNextRoot) && !/^0x0{64}$/i.test(obsNextRoot);
   const on = enabled || (mounted && loanEnrolled === true);
   const needsOnChainEnroll = mounted && !!address && loanEnrolled === false;
   const needsObsRoot = mounted && !!address && !hasObsRoot;
+  const canEnableGuard = mounted && !!address && hasObsRoot && guardEnabled === false;
 
   const turnOn = async () => {
     setEnabled(true);
     writeStored(true);
-    // Register OBS WOTS+ root on-chain (enables real pqcTransfer proofs for this wallet).
-    if (needsObsRoot && address) {
-      const tree = buildObsWotsTree(obsWotsMaster(address, CONTRACTS.obs.address));
-      await action.write({
-        contract: "obs",
-        fn: "registerWotsMerkleRoot",
-        args: [tree.root, tree.height],
-      });
+    if (!address) return;
+    // 1) Register OBS WOTS+ root (enables real pqcTransfer proofs).
+    if (needsObsRoot) {
+      const tree = buildObsWotsTree(obsWotsMaster(address, CONTRACTS.obs.address, 0));
+      const reg = await action.write({ contract: "obs", fn: "registerWotsMerkleRoot", args: [tree.root, tree.height] });
+      if (!reg) return;
     }
-    // Register the on-chain loan PQC key when missing.
-    if (needsOnChainEnroll && address) {
+    // 2) Queue next tree while guard is OFF (auto-rollover).
+    if (!hasNextRoot && guardEnabled === false) {
+      const nextTree = buildObsWotsTree(obsWotsMaster(address, CONTRACTS.obs.address, 1));
+      await action.write({ contract: "obs", fn: "registerNextWotsMerkleRoot", args: [nextTree.root, nextTree.height] });
+      // non-fatal if it fails (may already exist / state race)
+    }
+    // 3) Enable PQC guard (makes OBS movements PQC-only for this wallet).
+    if (guardEnabled === false) {
+      const ok = window.confirm("Enable OBS PQC Guard for this wallet? This makes OBS movements PQC-only (normal ECDSA transfers will be blocked). Guard can only be disabled with a PQC proof. Continue?");
+      if (ok) {
+        await action.write({ contract: "obs", fn: "enablePqcGuard", args: [] });
+      }
+    }
+    // 4) Register loan PQC key when missing.
+    if (needsOnChainEnroll) {
       await action.write({
         contract: "loan",
         fn: "registerPqcKey",
@@ -88,8 +109,10 @@ export function PqcToggle({ compact = false }: { compact?: boolean }) {
 
   const label = on ? "PQC on" : "PQC off";
   const detail = !address
-    ? "Connect a wallet to register PQC on-chain (OBS WOTS root + loan registry)."
-    : "When ON: registers OBS WOTS+ root and loan PQC key on-chain (wallet txs), and enables PQC mode across UI. Turning OFF only disables UI mode; on-chain registrations remain."
+    ? "Connect a wallet to set up PQC on-chain (OBS WOTS root + guard + loan key)."
+    : guardEnabled === true
+      ? "OBS PQC guard is ON: this wallet’s OBS moves by PQC proof (pqcTransfer). Keep toggle ON. Turning UI off does not disable on-chain guard."
+      : "When ON: registers OBS WOTS root, queues next tree, asks to enable PQC Guard (PQC-only OBS moves), and registers loan PQC key.";
 
 
   if (compact) {
@@ -101,7 +124,7 @@ export function PqcToggle({ compact = false }: { compact?: boolean }) {
           aria-checked={on}
           aria-label="Enable PQC for all contracts"
           disabled={action.isPending}
-          onClick={() => { if (!on || needsOnChainEnroll || needsObsRoot) void turnOn(); else { setEnabled(false); writeStored(false); } }}
+          onClick={() => { if (!on || needsOnChainEnroll || needsObsRoot || canEnableGuard) void turnOn(); else { setEnabled(false); writeStored(false); } }}
           className={`relative h-7 w-12 shrink-0 rounded-full transition ${on ? "bg-violet-500 shadow-[0_0_12px_rgba(139,92,246,0.7)]" : "bg-ink-700"} ${action.isPending ? "opacity-70" : "cursor-pointer"}`}
           title={detail}
         >
@@ -136,7 +159,7 @@ export function PqcToggle({ compact = false }: { compact?: boolean }) {
           aria-checked={on}
           aria-label="Enable PQC for all contracts"
           disabled={action.isPending}
-          onClick={() => { if (!on || needsOnChainEnroll || needsObsRoot) void turnOn(); else { setEnabled(false); writeStored(false); } }}
+          onClick={() => { if (!on || needsOnChainEnroll || needsObsRoot || canEnableGuard) void turnOn(); else { setEnabled(false); writeStored(false); } }}
           className={`relative h-10 w-14 shrink-0 rounded-full transition ${on ? "bg-violet-500 shadow-[0_0_14px_rgba(139,92,246,0.75)]" : "bg-ink-700"} ${action.isPending ? "opacity-70" : "cursor-pointer hover:bg-violet-400/70"}`}
           title={on ? "PQC enabled - click to turn off UI mode" : "Enable PQC"}
         >
@@ -147,6 +170,8 @@ export function PqcToggle({ compact = false }: { compact?: boolean }) {
         <span className={`chip ${on ? "chip-ok" : ""}`}>UI PQC mode: {on ? "on" : "off"}</span>
         <span className="chip chip-ok">OBS WOTS verifier: connected</span>
         <span className={`chip ${hasObsRoot ? "chip-ok" : ""}`}>OBS WOTS root: {hasObsRoot ? "registered on-chain" : "not registered"}</span>
+        <span className={`chip ${guardEnabled === true ? "chip-ok" : ""}`}>OBS PQC guard: {guardEnabled === true ? "ON (PQC-only)" : guardEnabled === false ? "OFF" : "checking"}</span>
+        <span className={`chip ${hasNextRoot ? "chip-ok" : ""}`}>Next tree: {hasNextRoot ? "queued" : "not queued"}</span>
         <span className={`chip ${loanEnrolled === true ? "chip-ok" : ""}`}>Loan registry: {loanEnrolled === true ? "enrolled on-chain" : loanEnrolled === false ? "not enrolled" : "checking"}</span>
         <span className="chip">DAO robot PQC: admin-set on-chain</span>
       </div>
