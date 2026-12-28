@@ -398,7 +398,7 @@ export default function TokenPage() {
         }
       />
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <Tabs tabs={[{ id: "trade", label: "Trade" }, { id: "governance", label: "Delegation" }, { id: "contract", label: "Contract facts" }]} active={tab} onChange={setTab} />
+        <Tabs tabs={[{ id: "trade", label: "Trade" }, { id: "contract", label: "Contract facts" }]} active={tab} onChange={setTab} />
         <span className="chip chip-ok">Arbitrum One · 42161</span>
       </div>
 
