@@ -1045,8 +1045,8 @@ function LiquidationsCard() {
     try {
       const loanAddr = CONTRACTS.loan.address as `0x${string}`;
       const latest = await client.getBlockNumber();
-      // scan last ~500k blocks in 50k chunks (public RPC friendly)
-      const lookback = 500_000n;
+      // scan last ~2M blocks in 50k chunks (public RPC friendly)
+      const lookback = 2_000_000n;
       const start = latest > lookback ? latest - lookback : 0n;
       const event = {
         type: "event",
@@ -1117,7 +1117,7 @@ function LiquidationsCard() {
     <Card>
       <SectionTitle right={<span className="chip chip-warn">permissionless</span>}>Outstanding loans / liquidations</SectionTitle>
       <p className="text-sm leading-6 text-ink-400">
-        Loans become liquidatable when undercollateralized or unpaid past maturity + 7-day grace. <b className="text-ink-100">Anyone can call <span className="mono">liquidate(borrower)</span></b> and earn the 5% bounty from seized collateral (on-chain). This is not self-executing; a liquidator tx is required.
+        Loans become liquidatable when undercollateralized or unpaid past maturity + 7-day grace. <b className="text-ink-100">Anyone can call <span className="mono">liquidate(borrower)</span></b> and the <b className="text-emerald-300">5% bounty is paid to your wallet</b> (from seized collateral, on-chain). This is not self-executing; a liquidator tx is required.
       </p>
 
       <div className="mt-4 flex flex-wrap gap-2">
@@ -1184,7 +1184,7 @@ function LiquidationsCard() {
         )}
         {noLoan && <p className="text-xs text-amber-300">No open loan for this account — nothing to liquidate.</p>}
         {action.error && <p className="text-xs text-red-300">{action.error}</p>}
-        {action.hash && <p className="text-xs text-emerald-300">Liquidation tx: <span className="mono">{action.hash}</span></p>}
+        {action.hash && <p className="text-xs text-emerald-300">Liquidation tx confirmed/submitted: <span className="mono">{action.hash}</span> — bounty (5%) paid to your wallet on-chain.</p>}
       </div>
     </Card>
   );
