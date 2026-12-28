@@ -359,54 +359,6 @@ function ExitPanel() {
   );
 }
 
-function GovernancePanel() {
-  const { address } = useAccount();
-  const [delegate, setDelegate] = useState("");
-  const { data, error } = useReadMany(
-    "obs",
-    [
-      { fn: "delegates", args: [address ?? NO_WALLET] },
-      { fn: "getVotes", args: [address ?? NO_WALLET] },
-      { fn: "nonces", args: [address ?? NO_WALLET] },
-    ],
-    // These are all wallet-scoped: never read (or show) the placeholder's data.
-    { enabled: !!address, allowFailure: true },
-  );
-  const action = useAction();
-  return (
-    <Card>
-      <SectionTitle right={<span className="chip chip-violet">ERC-20 Votes</span>}>Governance identity</SectionTitle>
-      <p className="mb-4 text-sm leading-5 text-ink-400">
-        Delegate OBS voting power to yourself or another address. Delegation is on-chain and
-        enables the DAO interfaces to read your historical vote weight.
-      </p>
-      <div className="rounded-xl border border-ink-800 bg-ink-950/40 p-3">
-        <Row k="Current delegate" v={address ? <span title={String(data?.delegates ?? "")}>{shortAddr(String(data?.delegates ?? ""), 6)}</span> : "Connect a wallet"} />
-        <Row k="Current votes" v={address ? `${fmt(data?.getVotes as bigint, 18, 4)} OBS` : "Connect a wallet"} />
-        <Row k="Permit nonce" v={address ? String(data?.nonces ?? "—") : "Connect a wallet"} />
-      </div>
-      <div className="mt-4">
-        <Field label="Delegate address" hint="0x…">
-          <input className="input" value={delegate} onChange={(e) => setDelegate(e.target.value)} placeholder={address ?? "0x0000…"} spellCheck={false} autoCapitalize="none" autoCorrect="off" />
-        </Field>
-        <button
-          className="btn btn-violet mt-3 w-full"
-          disabled={!/^0x[0-9a-fA-F]{40}$/.test(delegate) || action.isPending}
-          onClick={() => void action.write({ contract: "obs", fn: "delegate", args: [delegate] })}
-        >
-          {action.isPending ? "Delegating…" : "Delegate votes"}
-        </button>
-      </div>
-      {error && (
-        <p className="mt-2 text-xs text-red-300">
-          Could not read governance state: {error.message.split("\n")[0]}
-        </p>
-      )}
-      <ActionBanner {...action} onReset={action.reset} successText="Voting power delegated" />
-    </Card>
-  );
-}
-
 export default function TokenPage() {
   const { data, isLoading, error } = useReadMany("obs", [
     { fn: "name" },
@@ -465,25 +417,6 @@ export default function TokenPage() {
         <div className="mt-5 grid gap-5 lg:grid-cols-2">
           <BuyPanel />
           <ExitPanel />
-        </div>
-      )}
-      {tab === "governance" && (
-        <div className="mt-5 grid gap-5 lg:grid-cols-2">
-          <GovernancePanel />
-          <Card>
-            <SectionTitle>Why delegation matters</SectionTitle>
-            <p className="text-sm leading-6 text-ink-300">
-              OBS exposes OpenZeppelin-style delegation and vote checkpoints. Delegate
-              before a proposal snapshot to make voting power available to the governance
-              layer without transferring your tokens.
-            </p>
-            <div className="mt-5 space-y-2 text-sm text-ink-400">
-              <Row k="Permit" v="EIP-2612" />
-              <Row k="Votes" v="ERC-5805 style checkpoints" />
-              <Row k="WOTS+ verifier" v={<span className="mono text-xs">{String(data?.WOTS_VERIFIER ?? "—")}</span>} />
-              <Row k="Hybrid PQ attestor role" v={<span className="mono text-xs">{String(data?.pqVerifier ?? "—")}</span>} />
-            </div>
-          </Card>
         </div>
       )}
       {tab === "contract" && (
