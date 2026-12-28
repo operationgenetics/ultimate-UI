@@ -587,6 +587,8 @@ function BorrowPanel() {
   const eligBlocked = eligTuple?.[0] === false;
   const ltv = coll > 0n && amt > 0n ? Number((amt * 10000n) / coll) / 100 : undefined;
   const maxAmt = ceiling && coll > 0n ? (coll * (ceiling as bigint)) / 10000n : undefined;
+  const availableBorrow = typeof availableLiquidity === "bigint" ? availableLiquidity : undefined;
+  const actualBorrowable = maxAmt !== undefined && availableBorrow !== undefined ? (maxAmt < availableBorrow ? maxAmt : availableBorrow) : maxAmt ?? availableBorrow;
 
   const borrow = async () => {
     if (!amt || !coll || busy) return;
@@ -638,7 +640,8 @@ function BorrowPanel() {
           <Row k="Your LTV ceiling" v={!address ? "Connect a wallet" : pct(ceiling as bigint)} />
           <Row k="Rate for this term" v={`${pct(rate as bigint)} / year`} />
           <Row k="Loan-to-value" v={ltv !== undefined ? `${ltv.toFixed(2)}%` : "Enter amount + collateral"} />
-          <Row k="Max borrow at ceiling" v={!address ? "Connect a wallet" : maxAmt ? `${fmt(maxAmt, 18, 4)} OBS` : "Enter collateral"} />
+          <Row k="Max by collateral/score" v={!address ? "Connect a wallet" : maxAmt ? `${fmt(maxAmt, 18, 4)} OBS` : "Enter collateral"} />
+          <Row k="Available to borrow now" v={actualBorrowable !== undefined ? `${fmt(actualBorrowable, 18, 4)} OBS` : "—"} />
           <Row
             k="Contract eligibility"
             v={
@@ -679,7 +682,7 @@ function BorrowPanel() {
           disabled={
             !enrolled || !amt || !coll || busy || action.isPending ||
             badAmount || badCollateral ||
-            eligBlocked || !!gatesError || (maxAmt !== undefined && amt > maxAmt)
+            eligBlocked || !!gatesError || (maxAmt !== undefined && amt > maxAmt) || (availableBorrow !== undefined && amt > availableBorrow)
           }
           onClick={() => void borrow()}
         >
@@ -690,6 +693,9 @@ function BorrowPanel() {
         )}
         {maxAmt !== undefined && amt > maxAmt && (
           <p className="mt-2 text-xs text-amber-300">Amount exceeds your LTV ceiling ({fmt(maxAmt, 18, 2)} OBS for this collateral).</p>
+        )}
+        {availableBorrow !== undefined && amt > availableBorrow && (
+          <p className="mt-2 text-xs text-amber-300">Amount exceeds available pool liquidity ({fmt(availableBorrow, 18, 4)} OBS available to borrow now).</p>
         )}
       </div>
       {signError && <p className="mt-2 text-xs text-red-300">Signing failed: {signError}</p>}
