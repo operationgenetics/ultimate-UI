@@ -36,16 +36,37 @@ const DAO_ADDRS = DAOS.map((d) => ({ key: d.key, addr: d.address as Address, sho
 
 type DaoLog = Log & { __dao: string; args: Record<string, unknown> };
 
+async function getLogsChunked<T>(fn: (from: bigint, to: bigint) => Promise<T[]>): Promise<T[]> {
+  const latest = await client.getBlockNumber();
+  // Public RPCs (e.g. publicnode) limit getLogs ranges; scan recent blocks in small chunks.
+  const total = 1000n;
+  const step = 100n;
+  const start = latest > total ? latest - total : 0n;
+  const out: T[] = [];
+  for (let from = start; from <= latest; from += step) {
+    const to = from + step - 1n > latest ? latest : from + step - 1n;
+    try {
+      const part = await fn(from, to);
+      out.push(...part);
+    } catch {
+      // skip chunk (RPC range/rate limit) and continue
+    }
+  }
+  return out;
+}
+
 async function fetchRecent() {
   const latest = await client.getBlockNumber();
-  const fromBlock = latest > 20000n ? latest - 20000n : 0n;
+  const fromBlock = latest > 1000n ? latest - 1000n : 0n;
   const obs = CONTRACTS.obs.address as Address;
+  const daoAddrs = DAO_ADDRS.map((d) => d.addr);
+  const daoByAddr = new Map(DAO_ADDRS.map((d) => [d.addr.toLowerCase(), d.key]));
 
   const [transfers, proposalLogs, joinLogs, claimLogs] = await Promise.all([
-    client.getLogs({ address: obs, event: TRANSFER, fromBlock, toBlock: latest }).catch(() => []),
-    Promise.all(DAO_ADDRS.map((d) => client.getLogs({ address: d.addr, event: PROPOSAL_CREATED, fromBlock, toBlock: latest }).then(logs => logs.map(l => ({...l, __dao:d.key}))).catch(() => []))).then(r => r.flat()),
-    Promise.all(DAO_ADDRS.map((d) => client.getLogs({ address: d.addr, event: MEMBER_JOINED, fromBlock, toBlock: latest }).then(logs => logs.map(l => ({...l, __dao:d.key}))).catch(() => []))).then(r => r.flat()),
-    Promise.all(DAO_ADDRS.map((d) => client.getLogs({ address: d.addr, event: LP_CLAIMED, fromBlock, toBlock: latest }).then(logs => logs.map(l => ({...l, __dao:d.key}))).catch(() => []))).then(r => r.flat()),
+    getLogsChunked((fromBlock, toBlock) => client.getLogs({ address: obs, event: TRANSFER, fromBlock, toBlock })),
+    getLogsChunked((fromBlock, toBlock) => client.getLogs({ address: daoAddrs, event: PROPOSAL_CREATED, fromBlock, toBlock }).then(logs => logs.map(l => ({...l, __dao: daoByAddr.get(l.address.toLowerCase()) ?? l.address})))),
+    getLogsChunked((fromBlock, toBlock) => client.getLogs({ address: daoAddrs, event: MEMBER_JOINED, fromBlock, toBlock }).then(logs => logs.map(l => ({...l, __dao: daoByAddr.get(l.address.toLowerCase()) ?? l.address})))),
+    getLogsChunked((fromBlock, toBlock) => client.getLogs({ address: daoAddrs, event: LP_CLAIMED, fromBlock, toBlock }).then(logs => logs.map(l => ({...l, __dao: daoByAddr.get(l.address.toLowerCase()) ?? l.address})))),
   ]);
 
   const tItems: TransferItem[] = transfers.slice(-80).reverse().map((l) => ({

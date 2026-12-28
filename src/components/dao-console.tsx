@@ -189,6 +189,8 @@ function DaoStats({ dao }: { dao: ContractKey }) {
     allowFailure: true,
     refetchInterval: 15_000,
   });
+  // Source of truth: actual OBS ERC20 balance held by this DAO contract (includes direct transfers).
+  const obsVault = useRead<bigint>("obs", "balanceOf", [CONTRACTS[dao].address], { refetchInterval: 15_000 });
   const anyPublicUnavailable = calls.some(
     (c) => !WALLET_SCOPED_READ.test(callName(c)) && isReadCallError(data[metricDataKey(c)]),
   );
@@ -200,26 +202,29 @@ function DaoStats({ dao }: { dao: ContractKey }) {
           const name = callName(call);
           const label = callLabel(call);
           const raw = data[metricDataKey(call)];
+          const isVault = /vault/i.test(name) || /vault/i.test(label);
           return (
             <Stat
               key={label}
               label={label}
               value={
-                isLoading
-                  ? undefined
-                  : !address && WALLET_SCOPED_READ.test(name)
-                    ? "Connect a wallet"
-                    : isReadCallError(raw)
-                      ? "unavailable"
-                      : valueDisplay(raw, name)
+                isVault
+                  ? (obsVault.isLoading ? undefined : obsVault.data !== undefined ? fmt(obsVault.data, 18, 4) : "unavailable")
+                  : isLoading
+                    ? undefined
+                    : !address && WALLET_SCOPED_READ.test(name)
+                      ? "Connect a wallet"
+                      : isReadCallError(raw)
+                        ? "unavailable"
+                        : valueDisplay(raw, name)
               }
-              sub={"verified" in call ? `${call.verified}() · verified` : name}
-              tone={/vault/i.test(name) || /vault/i.test(label) ? "ok" : /power|lp|member/i.test(name) || /member/i.test(label) ? "violet" : undefined}
+              sub={isVault ? `OBS.balanceOf(${CONTRACTS[dao].short}) · live` : ("verified" in call ? `${call.verified}() · verified` : name)}
+              tone={isVault ? "ok" : /power|lp|member/i.test(name) || /member/i.test(label) ? "violet" : undefined}
             />
           );
         })}
       </div>
-      <button onClick={() => void refetch()} className="mt-3 inline-flex min-h-10 items-center text-xs text-ink-500 underline decoration-dotted hover:text-ink-300">Refresh reads</button>
+      <button onClick={() => { void refetch(); void obsVault.refetch(); }} className="mt-3 inline-flex min-h-10 items-center text-xs text-ink-500 underline decoration-dotted hover:text-ink-300">Refresh reads</button>
     </div>
   );
 }
