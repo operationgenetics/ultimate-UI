@@ -390,7 +390,7 @@ export default function TokenPage() {
             OBS token terminal
           </span>
         }
-        subtitle="Obscura is the ecosystem asset: a capped ERC-20 with DAI bonding-curve minting, exits, permit approvals and delegated voting."
+        subtitle="Obscura is the ecosystem asset: a capped ERC-20 with DAI bonding-curve minting, exits, and permit approvals."
         right={
           <a className="btn btn-ghost btn-sm" href={`https://arbiscan.io/address/${CONTRACTS.obs.address}`} target="_blank" rel="noreferrer">
             View contract ↗
