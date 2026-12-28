@@ -75,6 +75,7 @@ function TerminalCard() {
       <SectionTitle right={<span className="chip chip-violet">contract state</span>}>Terminal</SectionTitle>
       <Row k="Status" v={<span className={data?.paused === true ? "text-amber-300" : data?.paused === false ? "text-emerald-300" : "text-ink-400"}>{data?.paused === true ? "Paused" : data?.paused === false ? "Online" : "Unknown"}<Unknown known={known("paused")} /></span>} />
       <Row k="Owner" v={owner ? <span className="mono text-xs">{shortAddr(owner, 6)}</span> : "—"} />
+      <Row k="POS contract" v={<span className="mono text-xs">{CONTRACTS.pos.address}</span>} />
       <Row k="OBS token" v={<span className="mono text-xs">{asAddress(data?.obsToken) || "—"}</span>} />
       <Row
         k="PQC verifier"
@@ -626,7 +627,7 @@ function Storefront() {
       try {
         if (!/^0x[0-9a-fA-F]{40}$/.test(receiveTo) || total <= 0) { setQrDataUrl(""); return; }
         const amountWei = (BigInt(Math.round(total * 1000000)) * 10n**12n).toString();
-        const payUrl = `ethereum:0x57f77AeD5605Be539C055A56fB267D38d794Ec4A@42161/transfer?address=${receiveTo}&uint256=${amountWei}`;
+        const payUrl = `ethereum:${CONTRACTS.obs.address}@42161/transfer?address=${receiveTo}&uint256=${amountWei}`;
         const url = await QRCode.toDataURL(payUrl, { width: 220, margin: 1, color: { dark: "#111827", light: "#ffffff" } });
         setQrDataUrl(url);
       } catch { setQrDataUrl(""); }
@@ -635,6 +636,7 @@ function Storefront() {
   }, [receiveTo, total]);
 
   const { writeContractAsync } = useWriteContract();
+  const pqcPay = useAction();
   const [pqcPayStatus, setPqcPayStatus] = useState("");
   const [pqcPayBusy, setPqcPayBusy] = useState(false);
   const payWithPqc = async () => {
@@ -642,6 +644,7 @@ function Storefront() {
       if (!address) { setPqcPayStatus("Connect wallet first."); return; }
       if (!/^0x[0-9a-fA-F]{40}$/.test(receiveTo)) { setPqcPayStatus("Set owner/merchant receive address."); return; }
       if (total <= 0) { setPqcPayStatus("Add items to set an amount."); return; }
+      // chain is enforced by useAction simulation/send; no extra hook needed here
       setPqcPayBusy(true);
       setPqcPayStatus("Signing PQC consent...");
       const amountWei = BigInt(Math.round(total * 1000000)) * 10n**12n;
@@ -662,11 +665,15 @@ function Storefront() {
       const consentHex = encodeConsentProof(proof);
       const head = encodeCall("pos", CHECKOUT_FN, [receiveTo, amountWei]);
       const data = `${head}${consentHex.slice(2)}` as Hex;
-      setPqcPayStatus("Confirm PQC checkout in wallet...");
-      const eth = (window as any).ethereum;
-      if (!eth) throw new Error("No wallet provider found.");
-      const tx = await eth.request({ method: "eth_sendTransaction", params: [{ from: address, to: CONTRACTS.pos.address, data, value: "0x0" }] });
-      setPqcPayStatus(`PQC checkout submitted: ${tx}`);
+      setPqcPayStatus("Simulating + confirming PQC checkout in wallet...");
+      const tx = await pqcPay.write({
+        contract: "pos",
+        fn: CHECKOUT_FN,
+        to: CONTRACTS.pos.address,
+        data,
+      });
+      if (tx) setPqcPayStatus(`PQC checkout submitted: ${tx}`);
+      else setPqcPayStatus(pqcPay.error || "PQC checkout not sent (simulation/wallet rejected).");
     } catch (e:any) {
       setPqcPayStatus(e?.shortMessage || e?.message || "PQC checkout failed");
     } finally { setPqcPayBusy(false); }
@@ -959,7 +966,7 @@ function Storefront() {
                 disabled={pqcPayBusy || !address || !/^0x[0-9a-fA-F]{40}$/.test(receiveTo) || total <= 0}
                 onClick={payWithPqc}
               >{pqcPayBusy ? "Processing PQC checkout…" : `Pay ${total.toFixed(2)} OBS (PQC Checkout)`}</button>
-              {pqcPayStatus && <p className={`mt-2 text-xs ${pqcPayStatus.toLowerCase().includes("fail") || pqcPayStatus.toLowerCase().includes("error") ? "text-red-300" : "text-emerald-300"}`}>{pqcPayStatus}</p>}
+              {(pqcPayStatus || pqcPay.error) && <p className={`mt-2 text-xs ${(pqcPay.error || pqcPayStatus).toLowerCase().includes("fail") || (pqcPay.error || pqcPayStatus).toLowerCase().includes("error") || (pqcPay.error || pqcPayStatus).toLowerCase().includes("revert") || (pqcPay.error || pqcPayStatus).toLowerCase().includes("reject") ? "text-red-300" : "text-emerald-300"}`}>{pqcPay.error || pqcPayStatus}</p>}
               {chainStatus && <p className={`mt-2 text-xs ${chainStatus.toLowerCase().includes("fail") || chainStatus.toLowerCase().includes("error") ? "text-red-300" : "text-emerald-300"}`}>{chainStatus}</p>}
               <p className={`mt-2 text-xs ${sub}`}>One button: signs PQC consent and submits the POS contract checkout on-chain (Arbitrum One). Owner wallet must be connected.</p>
             </div>
