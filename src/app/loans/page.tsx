@@ -589,11 +589,32 @@ function BorrowPanel() {
   const maxAmt = ceiling && coll > 0n ? (coll * (ceiling as bigint)) / 10000n : undefined;
   const availableBorrow = typeof availableLiquidity === "bigint" ? availableLiquidity : undefined;
   const actualBorrowable = maxAmt !== undefined && availableBorrow !== undefined ? (maxAmt < availableBorrow ? maxAmt : availableBorrow) : maxAmt ?? availableBorrow;
-  useEffect(() => {
-    if (actualBorrowable !== undefined && actualBorrowable > 0n && collateral.trim() && !amount.trim()) {
-      setAmount(formatUnits(actualBorrowable, 18));
+  const ceilingBps = typeof ceiling === "bigint" && ceiling > 0n ? ceiling : undefined;
+  const requiredCollateral = (a: bigint) => {
+    if (!ceilingBps || a <= 0n) return undefined;
+    // ceil(a * 10000 / ceilingBps)
+    return (a * 10000n + ceilingBps - 1n) / ceilingBps;
+  };
+
+  const onAmountChange = (v: string) => {
+    const next = normalizeAmountInput(v);
+    setAmount(next);
+    const a = parseAmount(next);
+    if (a > 0n && !collateral.trim()) {
+      const req = requiredCollateral(a);
+      if (req !== undefined) setCollateral(formatUnits(req, 18));
     }
-  }, [actualBorrowable, collateral, amount]);
+  };
+  const onCollateralChange = (v: string) => {
+    const next = normalizeAmountInput(v);
+    setCollateral(next);
+    const c = parseAmount(next);
+    if (c > 0n && !amount.trim() && ceilingBps) {
+      const borrow = (c * ceilingBps) / 10000n;
+      const capped = availableBorrow !== undefined && borrow > availableBorrow ? availableBorrow : borrow;
+      if (capped > 0n) setAmount(formatUnits(capped, 18));
+    }
+  };
 
   const borrow = async () => {
     if (!amt || !coll || busy) return;
@@ -622,14 +643,17 @@ function BorrowPanel() {
       </p>
       <div className="space-y-3">
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Amount to borrow" hint={actualBorrowable !== undefined ? `Max available now: ${fmt(actualBorrowable, 18, 4)} OBS` : "Enter collateral to auto-calculate"}>
+          <Field label="Amount to borrow" hint={actualBorrowable !== undefined ? `Max available now: ${fmt(actualBorrowable, 18, 4)} OBS` : "Enter amount or collateral to auto-calculate"}>
             <div className="flex gap-2">
-              <input className="input" value={amount} onChange={(e) => setAmount(normalizeAmountInput(e.target.value))} placeholder="0.0" inputMode="decimal" />
-              <button type="button" className="btn btn-ghost btn-sm" disabled={actualBorrowable === undefined || actualBorrowable <= 0n} onClick={() => actualBorrowable !== undefined && setAmount(formatUnits(actualBorrowable, 18))}>Max</button>
+              <input className="input" value={amount} onChange={(e) => onAmountChange(e.target.value)} placeholder="0.0" inputMode="decimal" />
+              <button type="button" className="btn btn-ghost btn-sm" disabled={actualBorrowable === undefined || actualBorrowable <= 0n} onClick={() => { if (actualBorrowable !== undefined) { setAmount(formatUnits(actualBorrowable, 18)); const req = requiredCollateral(actualBorrowable); if (req !== undefined) setCollateral(formatUnits(req, 18)); } }}>Max</button>
             </div>
           </Field>
-          <Field label="Collateral (OBS)" hint={maxAmt !== undefined ? `LTV allows up to ${fmt(maxAmt, 18, 4)} OBS` : "OBS locked as collateral"}>
-            <input className="input" value={collateral} onChange={(e) => { const v = normalizeAmountInput(e.target.value); setCollateral(v); }} placeholder="0.0" inputMode="decimal" />
+          <Field label="Collateral (OBS)" hint={amt > 0n && requiredCollateral(amt) !== undefined ? `Required for amount: ${fmt(requiredCollateral(amt)!, 18, 4)} OBS` : "OBS locked as collateral"}>
+            <div className="flex gap-2">
+              <input className="input" value={collateral} onChange={(e) => onCollateralChange(e.target.value)} placeholder="0.0" inputMode="decimal" />
+              <button type="button" className="btn btn-ghost btn-sm" disabled={amt <= 0n || requiredCollateral(amt) === undefined} onClick={() => { const req = requiredCollateral(amt); if (req !== undefined) setCollateral(formatUnits(req, 18)); }}>Calc</button>
+            </div>
           </Field>
         </div>
         {badAmount && <p className="text-xs text-red-300">invalid amount</p>}
