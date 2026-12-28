@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useHydratedAccount as useAccount } from "@/lib/use-hydrated-account";
 import { CONTRACTS } from "@/lib/contracts";
 import { useAction, useRead } from "@/lib/hooks";
+import { usePublicClient } from "wagmi";
 import { loanPkHashFor } from "@/lib/wots";
 import { ActionBanner } from "@/components/ui";
 import { buildObsWotsTree, obsWotsMaster } from "@/lib/obs-wots";
@@ -33,6 +34,7 @@ function writeStored(on: boolean) {
 export function PqcToggle({ compact = false }: { compact?: boolean }) {
   const { address } = useAccount();
   const action = useAction();
+  const publicClient = usePublicClient();
   const [enabled, setEnabled] = useState(false);
   const [mounted, setMounted] = useState(false);
 
@@ -57,18 +59,29 @@ export function PqcToggle({ compact = false }: { compact?: boolean }) {
   const turnOn = async () => {
     setEnabled(true);
     writeStored(true);
-    if (!address) return;
-    if (!hasObsRoot) {
+    if (!address || !publicClient) return;
+    const { obsAbi } = await import("@/lib/abis/obs");
+    const { loanAbi } = await import("@/lib/abis/loan");
+    const [rootNow, nextNow, enrolledNow] = await Promise.all([
+      publicClient.readContract({ address: CONTRACTS.obs.address, abi: obsAbi, functionName: "wotsActiveMerkleRoot", args: [address] }).catch(() => "0x" + "00".repeat(32)),
+      publicClient.readContract({ address: CONTRACTS.obs.address, abi: obsAbi, functionName: "wotsNextMerkleRoot", args: [address] }).catch(() => "0x" + "00".repeat(32)),
+      publicClient.readContract({ address: CONTRACTS.loan.address, abi: loanAbi, functionName: "isPqcEnrolled", args: [address] }).catch(() => false),
+    ]);
+    const hasRootNow = typeof rootNow === "string" && /^0x[0-9a-fA-F]{64}$/.test(rootNow) && !/^0x0{64}$/i.test(rootNow);
+    const hasNextNow = typeof nextNow === "string" && /^0x[0-9a-fA-F]{64}$/.test(nextNow) && !/^0x0{64}$/i.test(nextNow);
+
+    if (!hasRootNow) {
       const tree = buildObsWotsTree(obsWotsMaster(address, CONTRACTS.obs.address, 0));
       const reg = await action.write({ contract: "obs", fn: "registerWotsMerkleRoot", args: [tree.root, tree.height] });
       if (!reg) return;
+      await publicClient.waitForTransactionReceipt({ hash: reg });
     }
-    // Queue next tree for rollover (best-effort).
-    if (!hasNextRoot) {
+    if (!hasNextNow) {
       const nextTree = buildObsWotsTree(obsWotsMaster(address, CONTRACTS.obs.address, 1));
-      await action.write({ contract: "obs", fn: "registerNextWotsMerkleRoot", args: [nextTree.root, nextTree.height] });
+      const nextTx = await action.write({ contract: "obs", fn: "registerNextWotsMerkleRoot", args: [nextTree.root, nextTree.height] });
+      if (nextTx) await publicClient.waitForTransactionReceipt({ hash: nextTx }).catch(() => undefined);
     }
-    if (loanEnrolled === false) {
+    if (!enrolledNow) {
       await action.write({ contract: "loan", fn: "registerPqcKey", args: [loanPkHashFor(address, CONTRACTS.loan.address, 0)] });
     }
   };
@@ -88,7 +101,7 @@ export function PqcToggle({ compact = false }: { compact?: boolean }) {
           aria-checked={on}
           aria-label="Enable PQC for all contracts"
           disabled={action.isPending}
-          onClick={() => { if (!on || needsSetup) void turnOn(); else { setEnabled(false); writeStored(false); } }}
+          onClick={() => { if (!on || needsSetup) void turnOn(); }}
           className={`relative h-7 w-12 shrink-0 rounded-full transition ${on ? "bg-violet-500 shadow-[0_0_12px_rgba(139,92,246,0.7)]" : "bg-ink-700"} ${action.isPending ? "opacity-70" : "cursor-pointer"}`}
           title={detail}
         >
@@ -121,7 +134,7 @@ export function PqcToggle({ compact = false }: { compact?: boolean }) {
           aria-checked={on}
           aria-label="Enable PQC for all contracts"
           disabled={action.isPending}
-          onClick={() => { if (!on || needsSetup) void turnOn(); else { setEnabled(false); writeStored(false); } }}
+          onClick={() => { if (!on || needsSetup) void turnOn(); }}
           className={`relative h-10 w-14 shrink-0 rounded-full transition ${on ? "bg-violet-500 shadow-[0_0_14px_rgba(139,92,246,0.75)]" : "bg-ink-700"} ${action.isPending ? "opacity-70" : "cursor-pointer hover:bg-violet-400/70"}`}
           title={on ? "PQC enabled (click to turn UI mode off)" : "Enable PQC"}
         >
