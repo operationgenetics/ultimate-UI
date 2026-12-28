@@ -420,20 +420,9 @@ export default function TokenPage() {
         </div>
       )}
       {tab === "contract" && (
-        <div className="mt-5 grid gap-5 lg:grid-cols-2">
+        <div className="mt-5 grid gap-5 lg:grid-cols-1">
           <Card>
-            <SectionTitle>On-chain facts</SectionTitle>
-            <Row k="Name" v={String(data?.name ?? "—")} />
-            <Row k="Symbol" v={String(data?.symbol ?? "—")} />
-            <Row k="Decimals" v={String(data?.decimals ?? "—")} />
-            <Row k="Base price" v={fmt(data?.BASE_PRICE as bigint, 18, 8)} />
-            <Row k="Slope" v={fmt(data?.SLOPE as bigint, 18, 8)} />
-            <Row k="Total minted" v={fmt(data?.totalMinted as bigint, 18, 2)} />
-            <Row k="Total exited" v={fmt(data?.totalExited as bigint, 18, 2)} />
-            <Row k="Total burned" v={fmt(data?.totalBurned as bigint, 18, 2)} />
-          </Card>
-          <Card>
-            <SectionTitle>Addresses</SectionTitle>
+            <SectionTitle>Contract facts</SectionTitle>
             <Row k="OBS" v={<span className="mono text-xs">{CONTRACTS.obs.address}</span>} />
             <Row k="DAI" v={<span className="mono text-xs">{ARB_DAI}</span>} />
             <Row k="WOTS+ verifier (on-chain)" v={<span className="mono text-xs">{String(data?.WOTS_VERIFIER ?? "—")}</span>} />
