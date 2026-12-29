@@ -36,9 +36,9 @@ const DAO_ADDRS = DAOS.map((d) => ({ key: d.key, addr: d.address as Address, sho
 
 type DaoLog = Log & { __dao: string; args: Record<string, unknown> };
 
-// Keep scan lightweight for public RPCs: 4 chunks/type (16 getLogs calls/refresh).
-const SCAN_BLOCKS = 4_000n;
-const SCAN_STEP = 1_000n;
+// Scan recent blocks in moderate chunks for public RPCs (10 chunks/type = 40 getLogs/refresh).
+const SCAN_BLOCKS = 20_000n;
+const SCAN_STEP = 2_000n;
 
 async function getLogsChunked<T>(latest: bigint, fn: (from: bigint, to: bigint) => Promise<T[]>): Promise<T[]> {
   const start = latest > SCAN_BLOCKS ? latest - SCAN_BLOCKS : 0n;
@@ -144,12 +144,12 @@ export default function ActivityPage() {
         right={<a className="btn btn-ghost btn-sm" href={`https://arbiscan.io/address/${CONTRACTS.obs.address}`} target="_blank" rel="noreferrer">OBS on Arbiscan ↗</a>}
       />
       <div className="mb-5 rounded-xl border border-ink-800 bg-ink-900/40 px-4 py-3 text-xs leading-5 text-ink-400">
-        Live on-chain reads active. Showing recent OBS transfers and DAO events from the last ~4,000 blocks (~16 min, RPC scan). Auto-refreshes every 30s.
+        Live on-chain reads active. Showing recent OBS transfers and DAO events from the last ~20,000 blocks (RPC scan). Auto-refreshes every 30s.
       </div>
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Latest block" value={data ? String(data.latest) : "—"} sub="Arbitrum One" />
-        <Stat label="Scanned from" value={data ? String(data.fromBlock) : "—"} sub="last ~4k blocks" />
+        <Stat label="Scanned from" value={data ? String(data.fromBlock) : "—"} sub="last ~20k blocks" />
         <Stat label="OBS transfers found" value={data ? String(data.transferCount) : "—"} sub="in scan range" />
         <Stat label="DAO events found" value={data ? String(data.eventCount) : "—"} sub="in scan range" />
       </div>
