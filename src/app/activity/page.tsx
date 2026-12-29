@@ -36,37 +36,42 @@ const DAO_ADDRS = DAOS.map((d) => ({ key: d.key, addr: d.address as Address, sho
 
 type DaoLog = Log & { __dao: string; args: Record<string, unknown> };
 
-async function getLogsChunked<T>(fn: (from: bigint, to: bigint) => Promise<T[]>): Promise<T[]> {
-  const latest = await client.getBlockNumber();
-  // Public RPCs (e.g. publicnode) limit getLogs ranges; scan recent blocks in small chunks.
-  const total = 1000n;
-  const step = 100n;
-  const start = latest > total ? latest - total : 0n;
+// Keep scan lightweight for public RPCs: 4 chunks/type (16 getLogs calls/refresh).
+const SCAN_BLOCKS = 4_000n;
+const SCAN_STEP = 1_000n;
+
+async function getLogsChunked<T>(latest: bigint, fn: (from: bigint, to: bigint) => Promise<T[]>): Promise<T[]> {
+  const start = latest > SCAN_BLOCKS ? latest - SCAN_BLOCKS : 0n;
   const out: T[] = [];
-  for (let from = start; from <= latest; from += step) {
-    const to = from + step - 1n > latest ? latest : from + step - 1n;
+  let ok = 0;
+  let failed = 0;
+  for (let from = start; from <= latest; from += SCAN_STEP) {
+    const to = from + SCAN_STEP - 1n > latest ? latest : from + SCAN_STEP - 1n;
     try {
-      const part = await fn(from, to);
-      out.push(...part);
+      out.push(...(await fn(from, to)));
+      ok++;
     } catch {
-      // skip chunk (RPC range/rate limit) and continue
+      failed++; // skip chunk (RPC range/rate limit) and continue
     }
+  }
+  if (ok === 0 && failed > 0) {
+    throw new Error("RPC log scan failed (rate-limited or block-range limited). Try Refresh.");
   }
   return out;
 }
 
 async function fetchRecent() {
   const latest = await client.getBlockNumber();
-  const fromBlock = latest > 1000n ? latest - 1000n : 0n;
+  const fromBlock = latest > SCAN_BLOCKS ? latest - SCAN_BLOCKS : 0n;
   const obs = CONTRACTS.obs.address as Address;
   const daoAddrs = DAO_ADDRS.map((d) => d.addr);
   const daoByAddr = new Map(DAO_ADDRS.map((d) => [d.addr.toLowerCase(), d.key]));
 
   const [transfers, proposalLogs, joinLogs, claimLogs] = await Promise.all([
-    getLogsChunked((fromBlock, toBlock) => client.getLogs({ address: obs, event: TRANSFER, fromBlock, toBlock })),
-    getLogsChunked((fromBlock, toBlock) => client.getLogs({ address: daoAddrs, event: PROPOSAL_CREATED, fromBlock, toBlock }).then(logs => logs.map(l => ({...l, __dao: daoByAddr.get(l.address.toLowerCase()) ?? l.address})))),
-    getLogsChunked((fromBlock, toBlock) => client.getLogs({ address: daoAddrs, event: MEMBER_JOINED, fromBlock, toBlock }).then(logs => logs.map(l => ({...l, __dao: daoByAddr.get(l.address.toLowerCase()) ?? l.address})))),
-    getLogsChunked((fromBlock, toBlock) => client.getLogs({ address: daoAddrs, event: LP_CLAIMED, fromBlock, toBlock }).then(logs => logs.map(l => ({...l, __dao: daoByAddr.get(l.address.toLowerCase()) ?? l.address})))),
+    getLogsChunked(latest, (from, to) => client.getLogs({ address: obs, event: TRANSFER, fromBlock: from, toBlock: to })),
+    getLogsChunked(latest, (from, to) => client.getLogs({ address: daoAddrs, event: PROPOSAL_CREATED, fromBlock: from, toBlock: to }).then(logs => logs.map(l => ({...l, __dao: daoByAddr.get(l.address.toLowerCase()) ?? l.address})))),
+    getLogsChunked(latest, (from, to) => client.getLogs({ address: daoAddrs, event: MEMBER_JOINED, fromBlock: from, toBlock: to }).then(logs => logs.map(l => ({...l, __dao: daoByAddr.get(l.address.toLowerCase()) ?? l.address})))),
+    getLogsChunked(latest, (from, to) => client.getLogs({ address: daoAddrs, event: LP_CLAIMED, fromBlock: from, toBlock: to }).then(logs => logs.map(l => ({...l, __dao: daoByAddr.get(l.address.toLowerCase()) ?? l.address})))),
   ]);
 
   const tItems: TransferItem[] = transfers.slice(-80).reverse().map((l) => ({
@@ -119,7 +124,7 @@ function EventTable({ events, loading, error }: { events: EventItem[]; loading: 
 
 export default function ActivityPage() {
   const [tab, setTab] = useState<string>("all");
-  const q = useQuery({ queryKey: ["activity-rpc"], queryFn: fetchRecent, staleTime: 30_000, refetchInterval: 60_000 });
+  const q = useQuery({ queryKey: ["activity-rpc", String(SCAN_BLOCKS)], queryFn: fetchRecent, staleTime: 0, refetchInterval: 30_000, refetchOnWindowFocus: true });
 
   const data = q.data;
   const events = data?.events ?? [];
@@ -139,12 +144,12 @@ export default function ActivityPage() {
         right={<a className="btn btn-ghost btn-sm" href={`https://arbiscan.io/address/${CONTRACTS.obs.address}`} target="_blank" rel="noreferrer">OBS on Arbiscan ↗</a>}
       />
       <div className="mb-5 rounded-xl border border-ink-800 bg-ink-900/40 px-4 py-3 text-xs leading-5 text-ink-400">
-        Live on-chain reads active. Showing recent OBS transfers and DAO events from the last ~20,000 blocks (RPC scan).
+        Live on-chain reads active. Showing recent OBS transfers and DAO events from the last ~4,000 blocks (~16 min, RPC scan). Auto-refreshes every 30s.
       </div>
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Latest block" value={data ? String(data.latest) : "—"} sub="Arbitrum One" />
-        <Stat label="Scanned from" value={data ? String(data.fromBlock) : "—"} sub="last ~20k blocks" />
+        <Stat label="Scanned from" value={data ? String(data.fromBlock) : "—"} sub="last ~4k blocks" />
         <Stat label="OBS transfers found" value={data ? String(data.transferCount) : "—"} sub="in scan range" />
         <Stat label="DAO events found" value={data ? String(data.eventCount) : "—"} sub="in scan range" />
       </div>
