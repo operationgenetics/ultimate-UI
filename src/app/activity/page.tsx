@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useAccount } from "wagmi";
 import { useQuery } from "@tanstack/react-query";
 import { createPublicClient, parseAbiItem, type Address, type Log } from "viem";
 import { arbitrum } from "viem/chains";
@@ -123,12 +124,20 @@ function EventTable({ events, loading, error }: { events: EventItem[]; loading: 
 }
 
 export default function ActivityPage() {
+  const { address } = useAccount();
   const [tab, setTab] = useState<string>("all");
+  const [walletFilter, setWalletFilter] = useState("");
   const q = useQuery({ queryKey: ["activity-rpc", String(SCAN_BLOCKS)], queryFn: fetchRecent, staleTime: 0, refetchInterval: 30_000, refetchOnWindowFocus: true });
 
   const data = q.data;
-  const events = data?.events ?? [];
-  const transfers = data?.transfers ?? [];
+  const filterAddr = (walletFilter || address || "").toLowerCase().trim();
+  const matchAddr = (a?: unknown) => !filterAddr || String(a ?? "").toLowerCase() === filterAddr;
+  const events = (data?.events ?? []).filter((e) => {
+    if (!filterAddr) return true;
+    const args = e.args as any;
+    return matchAddr(args?.member) || matchAddr(args?.proposer) || matchAddr(args?.recipient) || matchAddr(e.address);
+  });
+  const transfers = (data?.transfers ?? []).filter((t) => !filterAddr || t.from.toLowerCase() === filterAddr || t.to.toLowerCase() === filterAddr);
   const leaders = data?.leaders ?? [];
 
   const filtered = tab === "all" ? events
@@ -145,6 +154,12 @@ export default function ActivityPage() {
       />
       <div className="mb-5 rounded-xl border border-ink-800 bg-ink-900/40 px-4 py-3 text-xs leading-5 text-ink-400">
         Live on-chain reads active. Showing recent OBS transfers and DAO events from the last ~20,000 blocks (RPC scan). Auto-refreshes every 30s.
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <input className="input max-w-[420px]" value={walletFilter} onChange={(e)=>setWalletFilter(e.target.value.trim())} placeholder={address ?? "Filter by wallet (0x...)"} spellCheck={false} autoCapitalize="none" autoCorrect="off" />
+          {address && <button className="btn btn-ghost btn-sm" onClick={()=>setWalletFilter(address)}>{walletFilter.toLowerCase()===address.toLowerCase() ? "Showing my wallet" : "My wallet"}</button>}
+          {walletFilter && <button className="btn btn-ghost btn-sm" onClick={()=>setWalletFilter("")}>Clear filter</button>}
+        </div>
+        {filterAddr && <div className="mt-2 text-ink-500">Filtering for <span className="mono text-ink-300">{filterAddr}</span></div>}
       </div>
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
