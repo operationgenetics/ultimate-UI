@@ -37,12 +37,12 @@ const DAO_ADDRS = DAOS.map((d) => ({ key: d.key, addr: d.address as Address, sho
 
 type DaoLog = Log & { __dao: string; args: Record<string, unknown> };
 
-// Scan recent blocks in moderate chunks for public RPCs (10 chunks/type = 40 getLogs/refresh).
-const SCAN_BLOCKS = 20_000n;
+// Scan recent blocks in moderate chunks for public RPCs.
+const SCAN_BLOCKS_DEFAULT = 20_000n;
 const SCAN_STEP = 2_000n;
+const OBS_CREATION_BLOCK = 537_341_451n; // OBS deploy/mint block
 
-async function getLogsChunked<T>(latest: bigint, fn: (from: bigint, to: bigint) => Promise<T[]>): Promise<T[]> {
-  const start = latest > SCAN_BLOCKS ? latest - SCAN_BLOCKS : 0n;
+async function getLogsChunked<T>(latest: bigint, start: bigint, fn: (from: bigint, to: bigint) => Promise<T[]>): Promise<T[]> {
   const out: T[] = [];
   let ok = 0;
   let failed = 0;
@@ -61,18 +61,18 @@ async function getLogsChunked<T>(latest: bigint, fn: (from: bigint, to: bigint) 
   return out;
 }
 
-async function fetchRecent() {
+async function fetchRecent(mode: "recent" | "full") {
   const latest = await client.getBlockNumber();
-  const fromBlock = latest > SCAN_BLOCKS ? latest - SCAN_BLOCKS : 0n;
+  const fromBlock = mode === "full" ? OBS_CREATION_BLOCK : (latest > SCAN_BLOCKS_DEFAULT ? latest - SCAN_BLOCKS_DEFAULT : 0n);
   const obs = CONTRACTS.obs.address as Address;
   const daoAddrs = DAO_ADDRS.map((d) => d.addr);
   const daoByAddr = new Map(DAO_ADDRS.map((d) => [d.addr.toLowerCase(), d.key]));
 
   const [transfers, proposalLogs, joinLogs, claimLogs] = await Promise.all([
-    getLogsChunked(latest, (from, to) => client.getLogs({ address: obs, event: TRANSFER, fromBlock: from, toBlock: to })),
-    getLogsChunked(latest, (from, to) => client.getLogs({ address: daoAddrs, event: PROPOSAL_CREATED, fromBlock: from, toBlock: to }).then(logs => logs.map(l => ({...l, __dao: daoByAddr.get(l.address.toLowerCase()) ?? l.address})))),
-    getLogsChunked(latest, (from, to) => client.getLogs({ address: daoAddrs, event: MEMBER_JOINED, fromBlock: from, toBlock: to }).then(logs => logs.map(l => ({...l, __dao: daoByAddr.get(l.address.toLowerCase()) ?? l.address})))),
-    getLogsChunked(latest, (from, to) => client.getLogs({ address: daoAddrs, event: LP_CLAIMED, fromBlock: from, toBlock: to }).then(logs => logs.map(l => ({...l, __dao: daoByAddr.get(l.address.toLowerCase()) ?? l.address})))),
+    getLogsChunked(latest, fromBlock, (from, to) => client.getLogs({ address: obs, event: TRANSFER, fromBlock: from, toBlock: to })),
+    getLogsChunked(latest, fromBlock, (from, to) => client.getLogs({ address: daoAddrs, event: PROPOSAL_CREATED, fromBlock: from, toBlock: to }).then(logs => logs.map(l => ({...l, __dao: daoByAddr.get(l.address.toLowerCase()) ?? l.address})))),
+    getLogsChunked(latest, fromBlock, (from, to) => client.getLogs({ address: daoAddrs, event: MEMBER_JOINED, fromBlock: from, toBlock: to }).then(logs => logs.map(l => ({...l, __dao: daoByAddr.get(l.address.toLowerCase()) ?? l.address})))),
+    getLogsChunked(latest, fromBlock, (from, to) => client.getLogs({ address: daoAddrs, event: LP_CLAIMED, fromBlock: from, toBlock: to }).then(logs => logs.map(l => ({...l, __dao: daoByAddr.get(l.address.toLowerCase()) ?? l.address})))),
   ]);
 
   const tItems: TransferItem[] = transfers.slice(-80).reverse().map((l) => ({
@@ -127,7 +127,8 @@ export default function ActivityPage() {
   const { address } = useAccount();
   const [tab, setTab] = useState<string>("all");
   const [walletFilter, setWalletFilter] = useState("");
-  const q = useQuery({ queryKey: ["activity-rpc", String(SCAN_BLOCKS)], queryFn: fetchRecent, staleTime: 0, refetchInterval: 30_000, refetchOnWindowFocus: true });
+  const [mode, setMode] = useState<"recent" | "full">("recent");
+  const q = useQuery({ queryKey: ["activity-rpc", mode], queryFn: () => fetchRecent(mode), staleTime: 0, refetchInterval: mode === "recent" ? 30_000 : false, refetchOnWindowFocus: false });
 
   const data = q.data;
   const filterAddr = (walletFilter || address || "").toLowerCase().trim();
@@ -153,18 +154,21 @@ export default function ActivityPage() {
         right={<a className="btn btn-ghost btn-sm" href={`https://arbiscan.io/address/${CONTRACTS.obs.address}`} target="_blank" rel="noreferrer">OBS on Arbiscan ↗</a>}
       />
       <div className="mb-5 rounded-xl border border-ink-800 bg-ink-900/40 px-4 py-3 text-xs leading-5 text-ink-400">
-        Live on-chain reads active. Showing recent OBS transfers and DAO events from the last ~20,000 blocks (RPC scan). Auto-refreshes every 30s.
+        Live on-chain reads active. {mode === "full" ? `Scanning full history from OBS creation block (${OBS_CREATION_BLOCK.toString()}) to latest.` : "Showing recent OBS transfers and DAO events from the last ~20,000 blocks (RPC scan). Auto-refreshes every 30s."}
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <input className="input max-w-[420px]" value={walletFilter} onChange={(e)=>setWalletFilter(e.target.value.trim())} placeholder={address ?? "Filter by wallet (0x...)"} spellCheck={false} autoCapitalize="none" autoCorrect="off" />
           {address && <button className="btn btn-ghost btn-sm" onClick={()=>setWalletFilter(address)}>{walletFilter.toLowerCase()===address.toLowerCase() ? "Showing my wallet" : "My wallet"}</button>}
           {walletFilter && <button className="btn btn-ghost btn-sm" onClick={()=>setWalletFilter("")}>Clear filter</button>}
+          <button className={`btn btn-sm ${mode === "full" ? "btn-primary" : "btn-ghost"}`} onClick={()=>setMode(mode === "full" ? "recent" : "full")} disabled={q.isFetching}>
+            {mode === "full" ? "Showing full history" : "Scan from OBS creation"}
+          </button>
         </div>
         {filterAddr && <div className="mt-2 text-ink-500">Filtering for <span className="mono text-ink-300">{filterAddr}</span></div>}
       </div>
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Latest block" value={data ? String(data.latest) : "—"} sub="Arbitrum One" />
-        <Stat label="Scanned from" value={data ? String(data.fromBlock) : "—"} sub="last ~20k blocks" />
+        <Stat label="Scanned from" value={data ? String(data.fromBlock) : "—"} sub={mode === "full" ? "from OBS creation" : "last ~20k blocks"} />
         <Stat label="OBS transfers found" value={data ? String(data.transferCount) : "—"} sub="in scan range" />
         <Stat label="DAO events found" value={data ? String(data.eventCount) : "—"} sub="in scan range" />
       </div>
@@ -190,7 +194,7 @@ export default function ActivityPage() {
       {tab === "transfers" ? (
         <Card className="mt-4">
           <SectionTitle right={<span className="chip chip-emerald">OBS</span>}>Recent OBS transfers</SectionTitle>
-          {(q.isLoading || (q.isFetching && !q.data)) ? <div className="space-y-2"><div className="text-xs text-ink-400 mb-2">Scanning Arbitrum One logs (last ~20k blocks)…</div><div className="skeleton h-12 w-full" /><div className="skeleton h-12 w-full" /></div> :
+          {(q.isLoading || (q.isFetching && !q.data)) ? <div className="space-y-2"><div className="text-xs text-ink-400 mb-2">Scanning Arbitrum One logs ({mode === "full" ? "from OBS creation — may take a bit" : "last ~20k blocks"})…</div><div className="skeleton h-12 w-full" /><div className="skeleton h-12 w-full" /></div> :
            q.error ? <Empty text={`Could not load transfers: ${(q.error as Error).message}`} /> :
            !transfers.length ? <Empty text="No OBS transfers found in the scanned block range." /> : (
             <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
@@ -229,7 +233,7 @@ export default function ActivityPage() {
       ) : (
         <Card className="mt-4">
           <SectionTitle right={<span className="chip">live RPC</span>}>Recent events</SectionTitle>
-          {(q.isLoading || (q.isFetching && !q.data)) ? <div className="space-y-2"><div className="text-xs text-ink-400 mb-2">Scanning Arbitrum One logs (last ~20k blocks)…</div><div className="skeleton h-12 w-full" /><div className="skeleton h-12 w-full" /></div> : <EventTable events={filtered} loading={false} error={q.error as Error | null} />}
+          {(q.isLoading || (q.isFetching && !q.data)) ? <div className="space-y-2"><div className="text-xs text-ink-400 mb-2">Scanning Arbitrum One logs ({mode === "full" ? "from OBS creation — may take a bit" : "last ~20k blocks"})…</div><div className="skeleton h-12 w-full" /><div className="skeleton h-12 w-full" /></div> : <EventTable events={filtered} loading={false} error={q.error as Error | null} />}
         </Card>
       )}
 
