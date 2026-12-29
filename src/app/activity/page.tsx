@@ -165,13 +165,17 @@ export default function ActivityPage() {
           active={tab}
           onChange={setTab}
         />
-        <button className="btn btn-ghost btn-sm" onClick={() => q.refetch()} disabled={q.isFetching}>{q.isFetching ? "Refreshing…" : "Refresh"}</button>
+        <div className="flex items-center gap-2">
+          <span className="text-xs text-ink-500">{q.isFetching ? "Scanning live RPC…" : q.dataUpdatedAt ? `Updated ${new Date(q.dataUpdatedAt).toLocaleTimeString()}` : "Not loaded yet"}</span>
+          <button className="btn btn-ghost btn-sm" onClick={() => q.refetch()} disabled={q.isFetching}>{q.isFetching ? "Refreshing…" : "Refresh"}</button>
+        </div>
       </div>
+      {q.error && <div className="mt-3 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs text-red-200">Live RPC scan failed: {(q.error as Error).message} <button className="ml-2 underline" onClick={() => q.refetch()}>Try again</button></div>}
 
       {tab === "transfers" ? (
         <Card className="mt-4">
           <SectionTitle right={<span className="chip chip-emerald">OBS</span>}>Recent OBS transfers</SectionTitle>
-          {q.isLoading ? <div className="space-y-2"><div className="skeleton h-12 w-full" /><div className="skeleton h-12 w-full" /></div> :
+          {(q.isLoading || (q.isFetching && !q.data)) ? <div className="space-y-2"><div className="text-xs text-ink-400 mb-2">Scanning Arbitrum One logs (last ~20k blocks)…</div><div className="skeleton h-12 w-full" /><div className="skeleton h-12 w-full" /></div> :
            q.error ? <Empty text={`Could not load transfers: ${(q.error as Error).message}`} /> :
            !transfers.length ? <Empty text="No OBS transfers found in the scanned block range." /> : (
             <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
@@ -210,7 +214,7 @@ export default function ActivityPage() {
       ) : (
         <Card className="mt-4">
           <SectionTitle right={<span className="chip">live RPC</span>}>Recent events</SectionTitle>
-          <EventTable events={filtered} loading={q.isLoading} error={q.error as Error | null} />
+          {(q.isLoading || (q.isFetching && !q.data)) ? <div className="space-y-2"><div className="text-xs text-ink-400 mb-2">Scanning Arbitrum One logs (last ~20k blocks)…</div><div className="skeleton h-12 w-full" /><div className="skeleton h-12 w-full" /></div> : <EventTable events={filtered} loading={false} error={q.error as Error | null} />}
         </Card>
       )}
 
