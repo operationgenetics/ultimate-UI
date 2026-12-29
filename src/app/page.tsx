@@ -356,9 +356,10 @@ export default function Home() {
           <span className="flex flex-wrap items-center gap-3">
             <span>Command center</span>
             <span className="chip">Arbitrum One</span>
+            <span className="chip chip-emerald">RWA project · robot enforcement</span>
           </span>
         }
-        subtitle="A transparent operating layer for OBS, community treasuries, post-quantum payments and monthly DAO decisions."
+        subtitle="A transparent RWA operating layer for OBS, community treasuries, post-quantum payments and robot-enforced DAO decisions."
         right={
           <div className="flex items-center gap-2">
             <span className="chip mono">block {block?.toString() ?? (blockError ? "unavailable" : "—")}</span>
