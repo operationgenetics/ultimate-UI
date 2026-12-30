@@ -201,6 +201,7 @@ function LiveDisputes({ onSelect }: { onSelect: (v: bigint)=>void }) {
 }
 
 function DisputeRow({ id, onSelect }: { id: bigint; onSelect: (v: bigint)=>void }) {
+  const a = useAction(); const pqcMode = usePqcMode(); const [pqcSigned, setPqcSigned] = useState(false); const pqcBlocked = pqcMode && !pqcSigned;
   const rental = useRead<any>("rentx", "rentals", [id], { refetchInterval: 15000 });
   const dispute = useRead<any>("rentx", "disputes", [id], { refetchInterval: 15000 });
   const evCount = useRead<bigint>("rentx", "evidenceCount", [id], { refetchInterval: 15000 });
@@ -229,12 +230,20 @@ function DisputeRow({ id, onSelect }: { id: bigint; onSelect: (v: bigint)=>void 
             <div>Vote deadline: <span className="text-ink-200">{voteDeadline ? new Date(voteDeadline * 1000).toLocaleString() : "—"}</span></div>
           </div>
         </div>
-        <button className="btn btn-secondary btn-sm" onClick={()=>onSelect(id)}>Review / Vote</button>
+        <button className="btn btn-secondary btn-sm" onClick={()=>onSelect(id)}>Load in controls</button>
       </div>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button className="btn btn-secondary btn-sm" disabled={a.isPending} onClick={()=>a.write({ contract:"rentx", fn:"joinDisputeAsJuror", args:[id] })}>Join as Juror</button>
+        <button className="btn btn-primary btn-sm" disabled={a.isPending || pqcBlocked} onClick={()=>a.write({ contract:"rentx", fn:"voteOnDispute", args:[id, true, "0x"] })}>Vote Tenant Wins</button>
+        <button className="btn btn-ghost btn-sm" disabled={a.isPending || pqcBlocked} onClick={()=>a.write({ contract:"rentx", fn:"voteOnDispute", args:[id, false, "0x"] })}>Vote Landlord Wins</button>
+        <button className="btn btn-secondary btn-sm" disabled={a.isPending} onClick={()=>a.write({ contract:"rentx", fn:"resolveDispute", args:[id] })}>Resolve</button>
+      </div>
+      <div className="mt-3"><PqcConsent contract="rentx" action="voteOnDispute" arg1={id} arg2={0n} label="Sign PQC consent" onSigned={(proof)=>setPqcSigned(!!proof)} />{pqcBlocked && <p className="mt-2 text-xs text-amber-300">PQC mode is ON — sign consent before voting.</p>}</div>
+      <ActionBanner {...a} onReset={a.reset} successText="Dispute action complete" />
       <div className="mt-3 border-t border-ink-800 pt-3">
         <div className="text-xs font-semibold text-ink-300 mb-2">Evidence ({count})</div>
         {count === 0 ? <div className="text-xs text-ink-500">No evidence submitted yet.</div> : (
-          <div className="space-y-2">{Array.from({length: Math.min(count, 6)}, (_,i)=>BigInt(i)).map(i => <EvidenceRow key={String(i)} rentalId={id} index={i} />)}</div>
+          <div className="space-y-2">{Array.from({length: Math.min(count, 8)}, (_,i)=>BigInt(i)).map(i => <EvidenceRow key={String(i)} rentalId={id} index={i} />)}</div>
         )}
       </div>
     </div>
