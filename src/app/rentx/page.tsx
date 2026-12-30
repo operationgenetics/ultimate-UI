@@ -76,6 +76,7 @@ export default function RentXPage() {
       <div className="grid gap-6 lg:grid-cols-2"><StakeCard /><RentActionsCard listingId={selected} /></div>
       <div className="grid gap-6 lg:grid-cols-2" id="list-property"><CreateListingCard onCreated={(id)=>setSelected(id)} /><LandlordActionsCard listingId={selected} /></div>
       <div className="grid gap-6 lg:grid-cols-2"><DepositActionsCard rentalId={selected} /><DisputeActionsCard rentalId={selected} /></div>
+      <LiveDisputes onSelect={setSelected} />
     </div>
   );
 }
@@ -182,4 +183,79 @@ function DepositActionsCard({ rentalId }: { rentalId: bigint }) {
 function DisputeActionsCard({ rentalId }: { rentalId: bigint }) {
   const a = useAction(); const pqcMode = usePqcMode(); const [pqcSigned, setPqcSigned] = useState(false); const pqcBlocked = pqcMode && !pqcSigned; const [evidence, setEvidence] = useState("");
   return (<Card><SectionTitle>Disputes & jurors</SectionTitle><p className="text-xs text-ink-500 mb-3">Open dispute, submit IPFS evidence, 100-OBS staker jurors join & vote, then resolve after vote window.</p><div className="flex flex-wrap gap-2 mb-4"><button className="btn btn-secondary" disabled={a.isPending || pqcBlocked} onClick={()=>a.write({ contract:"rentx", fn:"openDispute", args:[rentalId, "0x"] })}>Open Dispute</button><button className="btn btn-secondary" disabled={a.isPending} onClick={()=>a.write({ contract:"rentx", fn:"joinDisputeAsJuror", args:[rentalId] })}>Join as Juror</button><button className="btn btn-primary" disabled={a.isPending || pqcBlocked} onClick={()=>a.write({ contract:"rentx", fn:"voteOnDispute", args:[rentalId, true, "0x"] })}>Vote Tenant Wins</button><button className="btn btn-ghost" disabled={a.isPending || pqcBlocked} onClick={()=>a.write({ contract:"rentx", fn:"voteOnDispute", args:[rentalId, false, "0x"] })}>Vote Landlord Wins</button><button className="btn btn-secondary" disabled={a.isPending} onClick={()=>a.write({ contract:"rentx", fn:"resolveDispute", args:[rentalId] })}>Resolve Dispute</button></div><PqcConsent contract="rentx" action="voteOnDispute" arg1={rentalId} arg2={0n} label="Sign PQC consent" onSigned={(proof)=>setPqcSigned(!!proof)} />{pqcBlocked && <p className="mt-2 text-xs text-amber-300">PQC mode is ON — sign PQC consent before dispute/vote actions.</p>}<Field label="Evidence IPFS CID"><input className="input" value={evidence} onChange={e=>setEvidence(e.target.value)} placeholder="bafy..." /></Field><div className="mt-3"><button className="btn btn-secondary" disabled={a.isPending||!evidence} onClick={()=>a.write({ contract:"rentx", fn:"submitEvidence", args:[rentalId, evidence] })}>Submit Evidence</button></div><ActionBanner {...a} onReset={a.reset} successText="Dispute action complete" /></Card>);
+}
+
+function LiveDisputes({ onSelect }: { onSelect: (v: bigint)=>void }) {
+  const count = useRead<bigint>("rentx", "rentalCount", [], { refetchInterval: 15000 });
+  const total = Number(count.data ?? 0n);
+  const ids = Array.from({ length: Math.min(total, 20) }, (_, i) => BigInt(total - i));
+  return (
+    <Card>
+      <SectionTitle right={<Pill tone="blue">Live RPC</Pill>}>Open disputes (for jurors)</SectionTitle>
+      <p className="text-xs text-ink-500 mb-4">Live on-chain disputes from RentX. Jurors (100+ OBS staked) can review evidence and vote.</p>
+      {ids.length === 0 ? <p className="text-sm text-ink-500">No rentals/disputes yet.</p> : (
+        <div className="space-y-3">{ids.map(id => <DisputeRow key={String(id)} id={id} onSelect={onSelect} />)}</div>
+      )}
+    </Card>
+  );
+}
+
+function DisputeRow({ id, onSelect }: { id: bigint; onSelect: (v: bigint)=>void }) {
+  const rental = useRead<any>("rentx", "rentals", [id], { refetchInterval: 15000 });
+  const dispute = useRead<any>("rentx", "disputes", [id], { refetchInterval: 15000 });
+  const evCount = useRead<bigint>("rentx", "evidenceCount", [id], { refetchInterval: 15000 });
+  const R = rental.data as any;
+  const D = dispute.data as any;
+  if (!R) return null;
+  const status = Number(R[8]);
+  if (status !== 4) return null; // only disputed
+  const tenant = R[2] as Address;
+  const landlord = R[1] as Address;
+  const deposit = R[4] as bigint;
+  const votesForTenant = (D?.[4] as bigint) ?? 0n;
+  const votesForLandlord = (D?.[5] as bigint) ?? 0n;
+  const voteDeadline = Number((D?.[3] as bigint) ?? 0n);
+  const openedBy = (D?.[1] as Address) ?? "0x0000000000000000000000000000000000000000";
+  const count = Number(evCount.data ?? 0n);
+  return (
+    <div className="rounded-2xl border border-amber-500/20 bg-ink-950/40 p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2"><span className="font-semibold text-ink-100">Rental / Dispute #{String(id)}</span><Pill tone="amber">Disputed</Pill></div>
+          <div className="mt-2 grid gap-1 text-xs text-ink-400">
+            <div>Landlord: <span className="font-mono text-ink-200">{shortAddr(landlord)}</span> · Tenant: <span className="font-mono text-ink-200">{shortAddr(tenant)}</span></div>
+            <div>Opened by: <span className="font-mono text-ink-200">{shortAddr(openedBy)}</span> · Deposit: <span className="text-ink-200">{fmt(deposit,18,4)} OBS</span></div>
+            <div>Votes tenant: <span className="text-emerald-glow">{String(votesForTenant)}</span> · Votes landlord: <span className="text-amber-200">{String(votesForLandlord)}</span></div>
+            <div>Vote deadline: <span className="text-ink-200">{voteDeadline ? new Date(voteDeadline * 1000).toLocaleString() : "—"}</span></div>
+          </div>
+        </div>
+        <button className="btn btn-secondary btn-sm" onClick={()=>onSelect(id)}>Review / Vote</button>
+      </div>
+      <div className="mt-3 border-t border-ink-800 pt-3">
+        <div className="text-xs font-semibold text-ink-300 mb-2">Evidence ({count})</div>
+        {count === 0 ? <div className="text-xs text-ink-500">No evidence submitted yet.</div> : (
+          <div className="space-y-2">{Array.from({length: Math.min(count, 6)}, (_,i)=>BigInt(i)).map(i => <EvidenceRow key={String(i)} rentalId={id} index={i} />)}</div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function EvidenceRow({ rentalId, index }: { rentalId: bigint; index: bigint }) {
+  const ev = useRead<any>("rentx", "getEvidence", [rentalId, index], { refetchInterval: 30000 });
+  const E = ev.data as any;
+  if (!E) return <div className="text-xs text-ink-500">Loading evidence...</div>;
+  const submitter = E[0] as Address;
+  const cid = String(E[1] ?? "");
+  const ts = Number(E[2] ?? 0n);
+  const url = ipfsToHttp(cid);
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-ink-800 bg-ink-900/40 px-3 py-2 text-xs">
+      <div className="min-w-0">
+        <div className="text-ink-300">From <span className="font-mono text-ink-200">{shortAddr(submitter)}</span> · {ts ? new Date(ts*1000).toLocaleString() : ""}</div>
+        <div className="truncate text-ink-500">{cid}</div>
+      </div>
+      {url ? <a className="btn btn-ghost btn-sm" href={url} target="_blank" rel="noreferrer">Open evidence ↗</a> : null}
+    </div>
+  );
 }
