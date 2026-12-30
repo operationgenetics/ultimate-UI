@@ -1,10 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { encodeFunctionData, formatUnits, parseAbi, parseUnits } from "viem";
-import { useReadContract } from "wagmi";
+import { usePublicClient, useReadContract } from "wagmi";
 import { useHydratedAccount as useAccount } from "@/lib/use-hydrated-account";
 import { ActionBanner, Card, Field, PageHeader, Row, SectionTitle, Stat, StatGrid, Tabs } from "@/components/ui";
 import { CONTRACTS, OBS_IMAGE_CID, OBS_IMAGE_URL } from "@/lib/contracts";
@@ -242,6 +242,39 @@ function ExitPanel() {
   } = useRead<bigint>("obs", "balanceOf", [address ?? NO_WALLET], { enabled: !!address });
   const balance = typeof balanceData === "bigint" ? balanceData : undefined;
   const overBalance = balance !== undefined && tokens > balance;
+  const { data: reserveData } = useRead<bigint>("obs", "daiReserve");
+  const daiReserve = typeof reserveData === "bigint" ? reserveData : undefined;
+  // Probe a rough max exitable OBS amount (bounded by user balance) via quoteExit.
+  const [maxExitObs, setMaxExitObs] = useState<bigint | undefined>(undefined);
+  const maxProbe = balance !== undefined ? balance : undefined;
+  const publicClient = usePublicClient();
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      if (!publicClient || daiReserve === undefined || daiReserve <= 0n) { setMaxExitObs(undefined); return; }
+      // Binary search max OBS amount that is exitable (quoteExit flag true) within reserve.
+      let lo = 0n;
+      let hi = maxProbe && maxProbe > 0n ? maxProbe : 10n ** 24n; // cap search
+      // quick upper bound: try hi, shrink if not ok
+      const check = async (amt: bigint) => {
+        try {
+          const res = await publicClient.readContract({ address: CONTRACTS.obs.address, abi: exitQuoteAbi, functionName: "quoteExit", args: [amt] as any });
+          const t = res as readonly [boolean, bigint];
+          return { ok: t?.[0] === true, out: t?.[1] ?? 0n };
+        } catch { return { ok: false, out: 0n }; }
+      };
+      const hiRes = await check(hi);
+      if (!hiRes.ok) {
+        // binary search downward
+        let l=0n, r=hi;
+        for(let i=0;i<40;i++){ if(l>=r) break; const mid=(l+r+1n)/2n; const q=await check(mid); if(q.ok) l=mid; else r=mid-1n; }
+        if(!cancelled) setMaxExitObs(l>0n?l:0n);
+      } else {
+        if(!cancelled) setMaxExitObs(hi);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [publicClient, daiReserve, maxProbe]);
   const {
     data: quote,
     isError: quoteError,
@@ -280,10 +313,17 @@ function ExitPanel() {
           <button
             className="btn btn-ghost btn-sm"
             disabled={balance === undefined}
-            onClick={() => balance !== undefined && setAmount(formatUnits(balance, 18))}
+            onClick={() => {
+              if (balance === undefined) return;
+              const max = (maxExitObs !== undefined && maxExitObs > 0n && maxExitObs < balance) ? maxExitObs : balance;
+              setAmount(formatUnits(max, 18));
+            }}
           >
             MAX
           </button>
+          {maxExitObs !== undefined && maxExitObs > 0n && balance !== undefined && maxExitObs < balance && (
+            <span className="self-center text-xs text-ink-500">MAX limited by reserve liquidity ({fmt(maxExitObs, 18, 4)} OBS)</span>
+          )}
         </div>
         {badAmount && <p className="text-xs text-red-300">invalid amount</p>}
         <Field label="Slippage guard" hint="minimum DAI out">
@@ -294,6 +334,8 @@ function ExitPanel() {
         </Field>
         {badSlippage && <p className="text-xs text-red-300">slippage must be between 0 and 50%</p>}
         <div className="rounded-xl border border-ink-800 bg-ink-950/40 p-3">
+          <Row k="DAI reserve available (exit liquidity)" v={daiReserve !== undefined ? `${fmt(daiReserve, 18, 8)} DAI` : "—"} />
+          <Row k="Max exitable OBS now" v={maxExitObs === undefined ? "calculating…" : maxExitObs === 0n ? "0 OBS (no reserve liquidity)" : `${fmt(maxExitObs, 18, 4)} OBS`} />
           <Row
             k="Estimated DAI out (quoteExit)"
             v={quoteLoading ? "quoting…" : daiOut !== undefined ? `${fmt(daiOut, 18, 8)} DAI` : "Enter an amount"}
@@ -303,7 +345,7 @@ function ExitPanel() {
             k="Quote status"
             v={
               quoteTuple && !payoutReady ? (
-                <span className="text-amber-300">zero payout for this amount</span>
+                <span className="text-amber-300">Not exitable (exceeds available reserve/liquidity)</span>
               ) : daiOut !== undefined ? (
                 <span className="text-emerald-300">ok</span>
               ) : (
