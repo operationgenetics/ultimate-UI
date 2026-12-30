@@ -133,12 +133,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {/* Inline and synchronous: it executes while the head is parsed, before
             the async Next chunks (which need the rest of the document) run. */}
         <script dangerouslySetInnerHTML={{ __html: STORAGE_BOOTSTRAP }} />
-        <script dangerouslySetInnerHTML={{ __html: `(function () {
-  try {
-    var clickId = new URLSearchParams(window.location.search).get("hp_clid");
-    if (clickId) localStorage.setItem('hpa_click_id', clickId);
-  } catch (e) {}
-})();` }} />
         {isStaticExport ? (
           <meta httpEquiv="Content-Security-Policy" content={STATIC_EXPORT_CSP} />
         ) : null}

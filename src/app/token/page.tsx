@@ -12,7 +12,6 @@ import { isReadCallError, useAction, useRead, useReadMany } from "@/lib/hooks";
 import { fmt, normalizeAmountInput, shortAddr } from "@/lib/format";
 import { ARB_DAI, erc20Abi } from "@/lib/external";
 import { PqcConsent } from "@/components/pqc-consent";
-import { trackObsPurchase } from "@/lib/track";
 
 /** Placeholder for "no wallet": never a contract or a real holder. */
 const NO_WALLET = "0x0000000000000000000000000000000000000001" as const;
@@ -158,7 +157,6 @@ function BuyPanel() {
       fn: "Unresolved_78c01a9a",
       args: [tokens, maxDai],
     });
-    trackObsPurchase();
   };
 
   return (
