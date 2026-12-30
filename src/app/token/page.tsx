@@ -418,7 +418,7 @@ export default function TokenPage() {
     { fn: "SLOPE" },
     { fn: "WOTS_VERIFIER" },
     { fn: "pqVerifier" },
-  ], { allowFailure: true });
+  ], { allowFailure: true, refetchInterval: 15_000 });
   const [tab, setTab] = useState("trade");
 
   return (
@@ -445,10 +445,11 @@ export default function TokenPage() {
       </div>
 
       <StatGrid>
-        <Stat label="Total supply" value={fmt(data?.totalSupply as bigint, 18, 2)} sub={`${data?.symbol ?? "OBS"}`} tone="ok" />
-        <Stat label="Current price" value={isReadCallError(data?.currentPrice) ? "unavailable" : `${fmt(data?.currentPrice as bigint, 18, 8)} DAI`} sub="Live curve read" tone="violet" />
-        <Stat label="DAI reserve" value={fmt(data?.daiReserve as bigint, 18, 2)} sub="Liquidity backing" tone="warn" />
-        <Stat label="Remaining mintable" value={fmt(data?.remainingMintable as bigint, 18, 2)} sub={`cap ${fmt(data?.MAX_SUPPLY as bigint, 18, 0)}`} />
+        <Stat label="Current price" value={isReadCallError(data?.currentPrice) ? "unavailable" : `${fmt(data?.currentPrice as bigint, 18, 8)} DAI`} sub="Live curve read · Arbitrum DAI" tone="violet" />
+        <Stat label="Total supply" value={fmt(data?.totalSupply as bigint, 18, 2)} sub={`${data?.symbol ?? "OBS"} · live`} tone="ok" />
+        <Stat label="Remaining mintable" value={fmt(data?.remainingMintable as bigint, 18, 2)} sub={`cap ${fmt(data?.MAX_SUPPLY as bigint, 18, 0)} · live`} />
+        <Stat label="DAI reserve" value={fmt(data?.daiReserve as bigint, 18, 2)} sub="Exit liquidity backing" tone="warn" />
+        <Stat label="Exit counter" value={fmt(data?.totalExited as bigint, 18, 4)} sub="OBS exited (burned) · live" tone="warn" />
       </StatGrid>
 
       <div className="mt-5">
