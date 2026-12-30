@@ -17,3 +17,4 @@ export { hempAbi, hempSelectors, hempTopics } from "./hemp";
 export { leylineAbi, leylineSelectors, leylineTopics } from "./leyline";
 export { mexicoAbi, mexicoSelectors, mexicoTopics } from "./mexico";
 export { vaultAbi, vaultSelectors, vaultTopics } from "./vault";
+export { rentxAbi, rentxSelectors, rentxTopics } from "./rentx";

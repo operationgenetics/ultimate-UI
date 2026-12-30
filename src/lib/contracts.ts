@@ -69,7 +69,8 @@ export type ContractKey =
   | "hemp"
   | "leyline"
   | "mexico"
-  | "vault";
+  | "vault"
+  | "rentx";
 
 export interface ContractMeta {
   key: ContractKey;
@@ -291,6 +292,17 @@ const CONTRACTS_BASE: Record<ContractKey, ContractMeta> = {
     accent: "slate",
     href: "/daos/vault",
   },
+  rentx: {
+    key: "rentx",
+    name: "RentX Rental Escrow",
+    short: "RENTX",
+    address: "0x0BBF3089E012765b11397229cf5951985Ca05667",
+    role: "Decentralized rentals",
+    blurb:
+      "OBS-denominated month-to-month rental escrow: on-chain AI credit screening, 100 OBS staker-jurors, 2% fee to juror pot, IPFS evidence, and USA on-chain listings.",
+    accent: "cyan",
+    href: "/rentx",
+  },
 };
 
 /** Validate an address override; bad values are ignored (with a warning) rather than breaking the app. */
@@ -326,6 +338,7 @@ const ENV_ADDRESSES: Partial<Record<ContractKey, Address>> = {
   leyline: envAddress("NEXT_PUBLIC_LEYLINE_ADDRESS", process.env.NEXT_PUBLIC_LEYLINE_ADDRESS),
   mexico: envAddress("NEXT_PUBLIC_MEXICO_ADDRESS", process.env.NEXT_PUBLIC_MEXICO_ADDRESS),
   vault: envAddress("NEXT_PUBLIC_VAULT_ADDRESS", process.env.NEXT_PUBLIC_VAULT_ADDRESS),
+  rentx: envAddress("NEXT_PUBLIC_RENTX_ADDRESS", process.env.NEXT_PUBLIC_RENTX_ADDRESS),
 };
 
 /** Contract registry with env overrides applied: NEXT_PUBLIC_<KEY>_ADDRESS wins over the default. */

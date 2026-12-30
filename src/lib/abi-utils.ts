@@ -68,6 +68,9 @@ import {
   wotsAbi,
   wotsSelectors,
   wotsTopics,
+  rentxAbi,
+  rentxSelectors,
+  rentxTopics,
 } from "./abis";
 import { CONTRACT_LIST, type ContractKey } from "./contracts";
 
@@ -109,6 +112,7 @@ const REGISTRY: Record<ContractKey, ContractAbi> = {
   leyline: { abi: leylineAbi as unknown as Abi, selectors: leylineSelectors, topics: leylineTopics },
   mexico: { abi: mexicoAbi as unknown as Abi, selectors: mexicoSelectors, topics: mexicoTopics },
   vault: { abi: vaultAbi as unknown as Abi, selectors: vaultSelectors, topics: vaultTopics },
+  rentx: { abi: rentxAbi as unknown as Abi, selectors: rentxSelectors, topics: rentxTopics },
 };
 
 export const getContractAbi = (key: ContractKey): ContractAbi => REGISTRY[key];

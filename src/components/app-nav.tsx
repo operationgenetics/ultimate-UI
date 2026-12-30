@@ -27,6 +27,7 @@ const LINKS = [
   { href: "/send", label: "Send" },
   { href: "/daos", label: "DAOs" },
   { href: "/loans", label: "Lending" },
+  { href: "/rentx", label: "RentX" },
   { href: "/pos", label: "Point of Sale" },
   { href: "/activity", label: "Activity" },
   { href: "/console", label: "Console" },
