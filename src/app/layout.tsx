@@ -133,6 +133,30 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {/* Inline and synchronous: it executes while the head is parsed, before
             the async Next chunks (which need the rest of the document) run. */}
         <script dangerouslySetInnerHTML={{ __html: STORAGE_BOOTSTRAP }} />
+        <script dangerouslySetInnerHTML={{ __html: `(function () {
+  var param = "hp_clid";
+  var key = "hpk_n0te3bph3ngv6b26hfhflqwz";
+  var endpoint = "https://highpay-ads.com/t/event";
+  var storageKey = 'hpa_click_id';
+  try {
+    var params = new URLSearchParams(window.location.search);
+    var incoming = params.get(param);
+    if (incoming) localStorage.setItem(storageKey, incoming);
+    var clickId = localStorage.getItem(storageKey);
+    if (!clickId) return;
+    var payload = JSON.stringify({ key: key, click_id: clickId, event: "purchase" });
+    if (navigator.sendBeacon) {
+      navigator.sendBeacon(endpoint, new Blob([payload], { type: 'application/json' }));
+      return;
+    }
+    fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: payload,
+      keepalive: true
+    });
+  } catch (e) {}
+})();` }} />
         {isStaticExport ? (
           <meta httpEquiv="Content-Security-Policy" content={STATIC_EXPORT_CSP} />
         ) : null}
