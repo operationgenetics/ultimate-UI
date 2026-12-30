@@ -1,6 +1,6 @@
 export function trackObsPurchase() {
   try {
-    const key = "hpk_n0te3bph3ngv6b26hfhflqwz";
+    const key = "hp_adv_live_8den6R9LMr64hD6weUgSRM4kfGItecGpPFNAEvIx";
     const endpoint = "https://highpay-ads.com/t/event";
     const clickId = localStorage.getItem("hpa_click_id");
     if (!clickId) return;
