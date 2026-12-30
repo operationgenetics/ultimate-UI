@@ -36,12 +36,11 @@ function invalidAmount(value: string) {
 }
 
 /**
- * quoteExit() actually returns two ABI words: a flag that is true when the
- * payout is zero, and the DAI payout itself. The recovered ABI only recorded
- * the first word as `bool`, so read it with the real shape here.
+ * quoteExit() returns (payoutReady, daiOut): first bool is true when an exit
+ * payout is available, second is the DAI payout amount.
  */
 const exitQuoteAbi = parseAbi([
-  "function quoteExit(uint256) view returns (bool zeroPayout, uint256 daiOut)",
+  "function quoteExit(uint256) view returns (bool payoutReady, uint256 daiOut)",
 ]);
 
 /** Percent input -> basis points, clamped to the 0–50% guard range. */
@@ -256,7 +255,8 @@ function ExitPanel() {
     query: { enabled: tokens > 0n },
   });
   const quoteTuple = Array.isArray(quote) ? (quote as readonly [boolean, bigint]) : undefined;
-  const zeroPayout = quoteTuple?.[0] === true;
+  // On-chain quoteExit returns (ok/payoutAvailable, daiOut). true means exit is possible.
+  const payoutReady = quoteTuple?.[0] === true;
   const daiOut = quoteTuple?.[1];
   const minOut =
     daiOut !== undefined ? (daiOut * (10000n - toSlippageBps(slippage))) / 10000n : undefined;
@@ -302,7 +302,7 @@ function ExitPanel() {
           <Row
             k="Quote status"
             v={
-              zeroPayout ? (
+              quoteTuple && !payoutReady ? (
                 <span className="text-amber-300">zero payout for this amount</span>
               ) : daiOut !== undefined ? (
                 <span className="text-emerald-300">ok</span>
@@ -323,7 +323,7 @@ function ExitPanel() {
           className="btn btn-danger w-full"
           disabled={
             !tokens || badAmount || badSlippage || balance === undefined || overBalance ||
-            zeroPayout || minOut === undefined || action.isPending
+            !payoutReady || minOut === undefined || action.isPending
           }
           onClick={() => {
             const minDaiOut = minOut ?? 0n;
